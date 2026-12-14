@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Rooted and Refresh</title>
+  <base href="/">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ECE5D4">
+  <meta name="robots" content="noindex">
+  <!--
+    Content-Security-Policy. Scripts only from this site; network calls only to this site and Apps Script
+    (script.google.com answers with a redirect to script.googleusercontent.com).
+    style-src needs 'unsafe-inline' because Angular adds component styles as <style> tags.
+    Critical-CSS inlining is off in angular.json (it needs an inline script).
+    frame-ancestors cannot be set here; set it as an HTTP header on the host if it allows.
+  -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" type="image/png" href="camp-logo.png">
+</head>
+<body>
+  <app-root></app-root>
+</body>
+</html>

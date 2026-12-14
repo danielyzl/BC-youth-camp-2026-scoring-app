@@ -1,0 +1,86 @@
+// Shared button styles (from the prototypes).
+
+// Primary action: dark, 56px.
+.btn-primary {
+  height: var(--button-h);
+  padding: 0 20px;
+  border-radius: var(--radius-button);
+  border: none;
+  background: var(--ink);
+  color: var(--on-dark);
+  font-size: 18px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  width: 100%;
+
+  // Off state: dashed outline with the reason as its text.
+  &:disabled,
+  &[aria-disabled='true'] {
+    background: transparent;
+    border: 1.5px dashed var(--dashed);
+    color: var(--muted);
+    font-weight: 600;
+  }
+}
+
+// Secondary: outlined.
+.btn-secondary {
+  height: 52px;
+  padding: 0 20px;
+  border-radius: var(--radius-button);
+  border: 2px solid var(--ink);
+  background: transparent;
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  width: 100%;
+
+  &:disabled {
+    border-style: dashed;
+    border-color: var(--dashed);
+    color: var(--muted);
+  }
+}
+
+// Text button: underlined, 44px tap height.
+.btn-link {
+  min-height: var(--tap);
+  padding: 0 10px;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: underline;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+
+  &:disabled {
+    color: var(--muted);
+  }
+}
+
+// Round pill (Board refresh, filter chips).
+.btn-pill {
+  height: var(--tap);
+  padding: 0 18px;
+  border-radius: 22px;
+  border: 2px solid var(--ink);
+  background: transparent;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+
+  &[aria-pressed='true'] {
+    background: var(--ink);
+    color: var(--on-dark);
+  }
+}

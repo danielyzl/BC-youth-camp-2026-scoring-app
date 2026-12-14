@@ -1,0 +1,178 @@
+[
+  {
+    "id": "livingwater",
+    "kind": "power",
+    "name": "Living Water",
+    "tag": "",
+    "effectText": "Protects you from the next attack.",
+    "playTimingText": "Play at end of day",
+    "targetType": "none",
+    "wordingStatus": "final",
+    "iconPath": "M12 3c3 4 6 7 6 10a6 6 0 0 1-12 0c0-3 3-6 6-10z"
+  },
+  {
+    "id": "sunlight",
+    "kind": "power",
+    "name": "Sunlight",
+    "tag": "",
+    "effectText": "Move up one place automatically in the next game (4th to 3rd).",
+    "playTimingText": "Play at end of day",
+    "targetType": "none",
+    "wordingStatus": "Wording to confirm",
+    "iconPath": "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"
+  },
+  {
+    "id": "deeproots",
+    "kind": "power",
+    "name": "Deep Roots",
+    "tag": "",
+    "effectText": "You are immune to Rocky Ground.",
+    "playTimingText": "Play at end of day",
+    "targetType": "none",
+    "wordingStatus": "Wording to confirm",
+    "iconPath": "M12 3v8M12 11l-5 4M12 11l5 4M12 11v10M9 7l3 4 3-4"
+  },
+  {
+    "id": "goodsoil",
+    "kind": "power",
+    "name": "Good Soil",
+    "tag": "+5%",
+    "effectText": "Gain an extra 5% of the seeds you earned today.",
+    "playTimingText": "Play at end of day",
+    "targetType": "none",
+    "wordingStatus": "final",
+    "iconPath": "M12 21v-8M12 13c0-4 3-6 7-6 0 4-3 6-7 6zM12 15c0-3-2-5-6-5 0 3 2 5 6 5z"
+  },
+  {
+    "id": "bettersoil",
+    "kind": "power",
+    "name": "Better Soil",
+    "tag": "+10%",
+    "effectText": "Gain an extra 10% of the seeds you earned today.",
+    "playTimingText": "Play at end of day",
+    "targetType": "none",
+    "wordingStatus": "final",
+    "iconPath": "M12 21v-8M12 13c0-4 3-6 7-6 0 4-3 6-7 6zM12 15c0-3-2-5-6-5 0 3 2 5 6 5z"
+  },
+  {
+    "id": "bestsoil",
+    "kind": "power",
+    "name": "Best Soil",
+    "tag": "+15%",
+    "effectText": "Gain an extra 15% of the seeds you earned today.",
+    "playTimingText": "Play at end of day",
+    "targetType": "none",
+    "wordingStatus": "final",
+    "iconPath": "M12 21v-8M12 13c0-4 3-6 7-6 0 4-3 6-7 6zM12 15c0-3-2-5-6-5 0 3 2 5 6 5z"
+  },
+  {
+    "id": "shield",
+    "kind": "power",
+    "name": "Shield of Faith",
+    "tag": "",
+    "effectText": "Block any one attack. Play it the moment you are attacked.",
+    "playTimingText": "Play when attacked",
+    "targetType": "none",
+    "wordingStatus": "final",
+    "iconPath": "M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM12 8v6M9 11h6"
+  },
+  {
+    "id": "smallharvest",
+    "kind": "power",
+    "name": "Small Harvest",
+    "tag": "+10",
+    "effectText": "Gain 10 seeds.",
+    "playTimingText": "Play at end of day",
+    "targetType": "none",
+    "wordingStatus": "final",
+    "iconPath": "M12 21V8M12 8c-2-1-3-3-3-5 2 1 3 3 3 5zM12 8c2-1 3-3 3-5-2 1-3 3-3 5zM12 14c-2-1-3-3-3-5M12 14c2-1 3-3 3-5"
+  },
+  {
+    "id": "shared",
+    "kind": "power",
+    "name": "Shared Blessings",
+    "tag": "+8",
+    "effectText": "Pick a tribe: you both gain 8 seeds.",
+    "playTimingText": "Play at end of day",
+    "targetType": "pick",
+    "wordingStatus": "final",
+    "iconPath": "M3 12a5 5 0 1 0 10 0 5 5 0 0 0-10 0zM11 12a5 5 0 1 0 10 0 5 5 0 0 0-10 0z"
+  },
+  {
+    "id": "reap",
+    "kind": "power",
+    "name": "Reap What You Sow",
+    "tag": "",
+    "effectText": "Another tribe receives the same attack you received.",
+    "playTimingText": "Play when attacked",
+    "targetType": "none",
+    "wordingStatus": "Wording to confirm",
+    "iconPath": "M4 12a8 8 0 0 1 14-5l2 2M20 12a8 8 0 0 1-14 5l-2-2M20 5v4h-4M4 19v-4h4"
+  },
+  {
+    "id": "bird",
+    "kind": "attack",
+    "name": "Bird Is Hungry",
+    "tag": "",
+    "effectText": "Steal 5% of the seeds from another tribe.",
+    "playTimingText": "Target: another tribe",
+    "targetType": "other",
+    "wordingStatus": "final",
+    "iconPath": "M4 18c0-8 6-13 16-13 0 8-5 14-12 14zM4 20l8-8"
+  },
+  {
+    "id": "thorn",
+    "kind": "attack",
+    "name": "Thorn Trap",
+    "tag": "",
+    "effectText": "[Effect to be decided]",
+    "playTimingText": "Target: another tribe",
+    "targetType": "other",
+    "wordingStatus": "Rewrite needed",
+    "iconPath": "M3 20l3-10 3 6 3-12 3 12 3-6 3 10z"
+  },
+  {
+    "id": "rocky",
+    "kind": "attack",
+    "name": "Rocky Ground",
+    "tag": "",
+    "effectText": "Halve the points another tribe earns in the next game segment.",
+    "playTimingText": "Target: another tribe",
+    "targetType": "other",
+    "wordingStatus": "final",
+    "iconPath": "M3 20l7-14 4 6 2-3 5 11z"
+  },
+  {
+    "id": "storms",
+    "kind": "attack",
+    "name": "Storms",
+    "tag": "",
+    "effectText": "All other tribes give you 5 seeds.",
+    "playTimingText": "Target: all tribes",
+    "targetType": "all",
+    "wordingStatus": "final",
+    "iconPath": "M7 17a4 4 0 0 1 0-8 5 5 0 0 1 9-1 4 4 0 0 1 1 9zM12 11l-2 4h4l-2 4"
+  },
+  {
+    "id": "busy",
+    "kind": "attack",
+    "name": "Busy Minds",
+    "tag": "",
+    "effectText": "Another tribe cannot swap seeds for fruits this round.",
+    "playTimingText": "Target: another tribe",
+    "targetType": "other",
+    "wordingStatus": "Rewrite needed",
+    "iconPath": "M12 3a8 8 0 0 0-3 15v3l3-2a8 8 0 0 0 0-16zM10 9a2 2 0 1 1 3 2c-1 1-1 1-1 2M12 16h.01"
+  },
+  {
+    "id": "wither",
+    "kind": "attack",
+    "name": "Small Wither",
+    "tag": "",
+    "effectText": "Pick a tribe: they lose one fruit from their tree.",
+    "playTimingText": "Target: another tribe",
+    "targetType": "other",
+    "wordingStatus": "Rewrite needed",
+    "iconPath": "M12 21v-7M12 14c-4 0-6-3-5-7 4 0 6 3 5 7zM12 14c1-3 4-4 7-3"
+  }
+]

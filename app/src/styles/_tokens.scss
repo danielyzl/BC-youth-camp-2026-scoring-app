@@ -1,0 +1,47 @@
+// Design tokens (brief section 5). Final colours will be revisited: change them here only.
+:root {
+  // Grounds and text
+  --ground: #f5f6f1; // app ground (working screens)
+  --cream: #ece5d4; // Welcome, Board, Sign in
+  --surface: #ffffff;
+  --ink: #1d2318;
+  --divider: #d9ddd0;
+  --muted: #5a6354;
+  --hint: #3c4436;
+  --dashed: #8a9381; // dashed and input borders
+  --track: #e6e9df; // bar background
+  --error: #b3321f;
+  --on-dark: #ffffff;
+
+  // Brand
+  --logo-green: #457b53;
+  --deep-green: #2f5a3c;
+
+  // Cards (never tribe colours)
+  --card-power: var(--logo-green);
+  --card-attack: #44566f;
+  --card-on-block: #ece5d4;
+
+  // Tribes, by id. Only for tribes.
+  --tribe-T1: #2d4a9c; // blue
+  --tribe-T2: #d2573f; // red
+  --tribe-T3: #2f6b2f; // green
+  --tribe-T4: #e0a030; // ochre, takes dark text
+  --on-tribe: #ffffff;
+
+  // Shape
+  --radius-control: 14px; // 12 to 16 on controls
+  --radius-button: 16px;
+  --radius-panel: 18px;
+  --tap: 44px; // smallest tap target
+  --button-h: 56px; // primary actions
+
+  // Type
+  --font: 'Bricolage Grotesque Variable', 'Bricolage Grotesque', system-ui, sans-serif;
+  --fs-title: 30px;
+  --fs-body: 16px;
+  --fs-small: 14px;
+
+  --bar-h: 68px; // bottom bar
+  --focus: 0 0 0 3px var(--ground), 0 0 0 6px var(--ink);
+}
