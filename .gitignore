@@ -1,0 +1,15 @@
+# The Angular app has its own app/.gitignore (node_modules, dist, caches).
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Secrets and local settings: never commit these
+.env
+.env.*
+*.pem
+*.key
+
+# Logs
+*.log
