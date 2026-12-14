@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tally</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button,input,select{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 1100px; box-sizing: border-box; padding: 20px 20px 32px; background: #F5F6F1; color: #1D2318; font-family: 'Bricolage Grotesque', system-ui, sans-serif; display: flex; flex-direction: column; gap: 16px">
+
+<div style="display: flex; flex-direction: column; gap: 2px">
+<h1 style="margin: 0; font-size: 30px; line-height: 48px; font-weight: 800; letter-spacing: -0.02em">Tally</h1>
+<div style="font-size: 16px; font-weight: 600; color: #5A6354">After Night Games, Day 2</div>
+</div>
+
+<div role="group" aria-label="Show" style="display: flex; height: 48px; box-sizing: border-box; border: 2px solid #1D2318; border-radius: 14px; overflow: hidden; flex-shrink: 0">
+<button type="button" onClick="{{ showTotals }}" aria-pressed="{{ isTotals }}" style="flex: 1; border: none; font-size: 16px; font-weight: 700; cursor: pointer; background: {{ totalsBg }}; color: {{ totalsFg }}">Seed totals</button>
+<button type="button" onClick="{{ showActivity }}" aria-pressed="{{ isActivity }}" style="flex: 1; border: none; font-size: 16px; font-weight: 700; cursor: pointer; background: {{ actBg }}; color: {{ actFg }}">Activity</button>
+</div>
+
+<sc-if value="{{ isTotals }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div role="group" aria-label="Group seeds by" style="display: flex; gap: 8px">
+<button type="button" onClick="{{ setTribe }}" aria-pressed="{{ isTribe }}" style="height: 44px; padding: 0 18px; border-radius: 22px; border: 2px solid #1D2318; font-size: 15px; font-weight: 700; cursor: pointer; background: {{ tribeBg }}; color: {{ tribeFg }}">Tribes</button>
+<button type="button" onClick="{{ setGroup }}" aria-pressed="{{ isGroup }}" style="height: 44px; padding: 0 18px; border-radius: 22px; border: 2px solid #1D2318; font-size: 15px; font-weight: 700; cursor: pointer; background: {{ groupBg }}; color: {{ groupFg }}">Groups</button>
+</div>
+<p style="margin: 0; font-size: 14px; line-height: 1.35; color: #5A6354">{{ note }}</p>
+<div style="display: flex; flex-direction: column">
+<sc-for list="{{ rows }}" as="r" hint-placeholder-count="4">
+<div style="border-top: 1px solid #D9DDD0">
+<button type="button" onClick="{{ r.toggle }}" aria-expanded="{{ r.isOpen }}" aria-label="{{ r.aria }}" style="width: 100%; box-sizing: border-box; min-height: 72px; padding: 10px 0 8px; border: none; background: transparent; text-align: left; cursor: pointer; color: #1D2318; display: flex; flex-direction: column; gap: 8px">
+<span style="display: flex; align-items: center; gap: 12px; width: 100%">
+<span style="width: 40px; display: flex; flex-direction: column">
+<span style="font-size: 26px; line-height: 1.05; font-weight: 800">{{ r.place }}</span>
+<span style="font-size: 12px; font-weight: 600; color: #5A6354">{{ r.tied }}</span>
+</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 18px; line-height: 1.15; font-weight: 700">{{ r.name }}</span>
+<span style="font-size: 13px; line-height: 1.25; color: #5A6354">{{ r.sub }}</span>
+</span>
+<span style="font-size: 28px; line-height: 1; font-weight: 800; letter-spacing: -0.02em">{{ r.total }}</span>
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5A6354" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: rotate({{ r.rot }}); flex-shrink: 0"><path d="M6 9l6 6 6-6"/></svg>
+</span>
+<span style="display: block; width: 100%; height: 12px; border-radius: 6px; background: #E6E9DF"><span style="display: block; width: {{ r.pct }}; height: 12px; box-sizing: border-box; border-radius: 6px; background: {{ r.bg }}; border: 2px solid {{ r.edge }}"></span></span>
+</button>
+<sc-if value="{{ r.isOpen }}" hint-placeholder-val="{{ false }}">
+<div style="padding: 4px 0 12px; display: flex; flex-direction: column">
+<sc-for list="{{ r.lines }}" as="l" hint-placeholder-count="3">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-height: 36px; padding: 6px 0 6px 52px; border-top: 1px dashed #D9DDD0">
+<span style="display: flex; flex-direction: column">
+<span style="font-size: 15px; font-weight: 600">{{ l.label }}</span>
+<span style="font-size: 12px; color: #5A6354">{{ l.sub }}</span>
+</span>
+<span style="font-size: 17px; font-weight: 700">{{ l.seeds }}</span>
+</div>
+</sc-for>
+</div>
+</sc-if>
+</div>
+</sc-for>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isActivity }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div role="group" aria-label="Filter" style="display: flex; gap: 8px">
+<sc-for list="{{ filters }}" as="f" hint-placeholder-count="3">
+<button type="button" onClick="{{ f.pick }}" aria-pressed="{{ f.on }}" style="height: 44px; padding: 0 18px; border-radius: 22px; border: 2px solid #1D2318; font-size: 15px; font-weight: 700; cursor: pointer; background: {{ f.bg }}; color: {{ f.fg }}">{{ f.label }}</button>
+</sc-for>
+</div>
+<div style="display: flex; flex-direction: column">
+<sc-for list="{{ log }}" as="e" hint-placeholder-count="6">
+<div style="display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid #D9DDD0">
+<span style="width: 14px; height: 36px; box-sizing: border-box; border-radius: 6px; flex-shrink: 0; background: {{ e.bg }}; border: 2px solid {{ e.edge }}"></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 16px; line-height: 1.2; font-weight: 700">{{ e.title }}</span>
+<span style="font-size: 13px; line-height: 1.3; color: #3C4436">{{ e.detail }}</span>
+<span style="font-size: 12px; line-height: 1.3; color: #5A6354">{{ e.meta }}</span>
+</span>
+</div>
+</sc-for>
+</div>
+<p style="margin: 0; font-size: 13px; line-height: 1.35; color: #5A6354">Game awards, fruit awards and card plays, newest first. Each shows the time and the game master who entered it.</p>
+</div>
+</sc-if>
+
+<nav aria-label="Main" style="margin: auto -20px -32px; height: 68px; flex-shrink: 0; box-sizing: border-box; display: flex; background: #FFFFFF; border-top: 1px solid #D9DDD0">
+<a href="Main.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; font-size: 12px; font-weight: 600; color: #5A6354"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg><span>Scores</span></a>
+<a href="Cards.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; font-size: 12px; font-weight: 600; color: #5A6354"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="12" height="14" rx="2"/><path d="M8 3h11a2 2 0 0 1 2 2v12"/></svg><span>Cards</span></a>
+<a href="Games.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; font-size: 12px; font-weight: 600; color: #5A6354"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg><span>Games</span></a>
+<a href="Tally.dc.html" aria-current="page" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; font-size: 12px; font-weight: 800; color: #1D2318; box-shadow: inset 0 3px 0 #1D2318"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg><span>Tally</span></a>
+<a href="Board.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; font-size: 12px; font-weight: 600; color: #5A6354"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M9 20h6"/></svg><span>Board</span></a>
+</nav>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1100}}'>
+class Component extends DCLogic {
+renderVals() {
+  const s = this.state || {};
+  const view = s.view || 'totals';
+  const mode = s.mode || 'tribe';
+  const open = s.open === undefined ? 'lw' : s.open;
+  const filter = s.filter || 'all';
+  const signed = (v) => (v > 0 ? '+' + v : String(v));
+  const T = [
+    { id: 'sf', name: 'Spiritual Fervour', bg: '#D2573F', edge: '#D2573F' },
+    { id: 'lw', name: 'Living Water', bg: '#2D4A9C', edge: '#2D4A9C' },
+    { id: 'mw', name: 'Mighty Wind', bg: '#E0A030', edge: '#E0A030' },
+    { id: 'ff', name: 'Firm Foundation', bg: '#2F6B2F', edge: '#2F6B2F' }
+  ];
+  // Placeholder numbers. Group names are placeholders too.
+  const tribeGames = [{ n: 'Mass Game, Day 1', v: { sf: 80, lw: 100, mw: 60, ff: 120 } }];
+  const groupGames = [
+    { n: 'Dirty Games, Day 2', v: { 'sf-a': 70, 'sf-b': 50, 'lw-a': 90, 'lw-b': 60, 'mw-a': 100, 'mw-b': 40, 'ff-a': 80, 'ff-b': 30 } },
+    { n: 'Night Games, Day 2', v: { 'sf-a': 100, 'sf-b': 60, 'lw-a': 120, 'lw-b': 80, 'mw-a': 60, 'mw-b': 100, 'ff-a': 90, 'ff-b': 70 } }
+  ];
+  let items;
+  if (mode === 'tribe') {
+    // Placeholder numbers. Fruit bonuses are placeholders from the sheet (grape 5%, apple 3%, watermelon 1%).
+    const BONUS = { grapes: 0.05, apples: 0.03, melons: 0.01 };
+    const extra = {
+      sf: { daily: 20, cards: -10, fruit: { grapes: 0, apples: 1, melons: 0 } },
+      lw: { daily: 30, cards: 10, fruit: { grapes: 1, apples: 1, melons: 0 } },
+      mw: { daily: 20, cards: 0, fruit: { grapes: 0, apples: 0, melons: 1 } },
+      ff: { daily: 10, cards: 8, fruit: { grapes: 2, apples: 0, melons: 0 } }
+    };
+    const fruitText = (f) => [f.grapes ? f.grapes + (f.grapes > 1 ? ' grapes' : ' grape') : '', f.apples ? f.apples + (f.apples > 1 ? ' apples' : ' apple') : '', f.melons ? f.melons + (f.melons > 1 ? ' watermelons' : ' watermelon') : ''].filter(Boolean).join(', ');
+    items = T.map(t => {
+      const x = extra[t.id];
+      const lines = [];
+      let pre = 0;
+      tribeGames.forEach(g => { pre += g.v[t.id]; lines.push({ label: g.n, sub: 'Scored by tribe', seeds: g.v[t.id] }); });
+      groupGames.forEach(g => {
+        const a = g.v[t.id + '-a'], b = g.v[t.id + '-b'];
+        pre += a + b;
+        lines.push({ label: g.n, sub: 'Scored by group: A ' + a + ' + B ' + b, seeds: a + b });
+      });
+      pre += x.daily + x.cards;
+      lines.push({ label: 'Daily points', sub: 'Backpack, bird, path and similar', seeds: x.daily });
+      lines.push({ label: 'Card changes', sub: 'Applied plays only', seeds: signed(x.cards) });
+      lines.push({ label: 'Before fruit bonus', sub: 'Games + daily + cards', seeds: pre });
+      const pct = x.fruit.grapes * BONUS.grapes + x.fruit.apples * BONUS.apples + x.fruit.melons * BONUS.melons;
+      const bonus = Math.round(pre * pct);
+      const ft = fruitText(x.fruit);
+      lines.push({ label: 'Fruit bonus', sub: ft ? '+' + Math.round(pct * 100) + '% from ' + ft : 'No fruits yet', seeds: signed(bonus) });
+      lines.push({ label: 'Finale', sub: 'Props and spirit, awarded on the last night', seeds: '–' });
+      return { key: t.id, name: t.name, bg: t.bg, edge: t.edge, total: pre + bonus, lines, sub: ft ? 'Fruits: ' + ft : 'No fruits yet' };
+    });
+  } else {
+    items = [];
+    T.forEach(t => ['a', 'b'].forEach(x => {
+      const k = t.id + '-' + x;
+      let total = 0;
+      const lines = groupGames.map(g => { total += g.v[k]; return { label: g.n, sub: 'Scored by group', seeds: g.v[k] }; });
+      items.push({ key: k, name: t.name + ', Group ' + x.toUpperCase(), bg: t.bg, edge: t.edge, total, lines, sub: 'Group-scored games only' });
+    }));
+  }
+  const sorted = items.slice().sort((p, q) => q.total - p.total);
+  const max = Math.max.apply(null, sorted.map(i => i.total));
+  const rows = sorted.map(i => {
+    const place = 1 + sorted.filter(o => o.total > i.total).length;
+    const tied = sorted.filter(o => o.total === i.total).length > 1;
+    const isOpen = open === i.key;
+    return {
+      place: String(place), tied: tied ? 'tied' : '', name: i.name, sub: i.sub, total: i.total,
+      pct: Math.round(i.total / max * 100) + '%', bg: i.bg, edge: i.edge, isOpen,
+      rot: isOpen ? '180deg' : '0deg', lines: i.lines,
+      aria: i.name + ', ' + i.total + ' seeds, place ' + place + (tied ? ', tied' : ''),
+      toggle: () => this.setState({ open: isOpen ? null : i.key })
+    };
+  });
+  const red = { bg: '#D2573F', edge: '#D2573F' }, blue = { bg: '#2D4A9C', edge: '#2D4A9C' }, ochre = { bg: '#E0A030', edge: '#E0A030' }, green = { bg: '#2F6B2F', edge: '#2F6B2F' }, ink = { bg: '#1D2318', edge: '#1D2318' };
+  const all = [
+    { k: 'seeds', c: ink, title: 'Night Games awarded', detail: 'Scored by group. 1st Living Water A 120, 2nd Mighty Wind B 100, 3rd Spiritual Fervour A 100 (tied)', meta: 'Today 21:40, entered by Grace' },
+    { k: 'fruits', c: blue, title: 'Grape awarded', detail: 'Living Water, for Night Games', meta: 'Today 21:55, entered by Grace' },
+    { k: 'cards', c: red, title: 'Thorn Trap played', detail: 'Living Water on Spiritual Fervour', meta: 'Today 11:35, entered by Daniel' },
+    { k: 'cards', c: blue, title: 'Small Harvest played', detail: 'Living Water', meta: 'Today 10:15, entered by Daniel' },
+    { k: 'cards', c: green, title: 'Good Soil played', detail: 'Firm Foundation', meta: 'Today 09:05, entered by Grace' },
+    { k: 'seeds', c: ink, title: 'Dirty Games awarded', detail: 'Scored by group. 1st Mighty Wind A 100, 2nd Living Water A 90, 3rd Firm Foundation A 80', meta: 'Yesterday 16:20, entered by Grace' },
+    { k: 'fruits', c: red, title: 'Apple awarded', detail: 'Spiritual Fervour, for Dirty Games', meta: 'Yesterday 16:30, entered by Grace' },
+    { k: 'seeds', c: ink, title: 'Mass Game awarded', detail: 'Scored by tribe. 1st Firm Foundation 120, 2nd Living Water 100, 3rd Spiritual Fervour 80', meta: 'Yesterday 11:00, entered by Daniel' }
+  ];
+  const log = all.filter(e => filter === 'all' || e.k === filter).map(e => ({ title: e.title, detail: e.detail, meta: e.meta, bg: e.k === 'seeds' ? '#FFFFFF' : e.c.bg, edge: e.c.edge }));
+  const filters = [['all', 'All'], ['seeds', 'Seeds'], ['fruits', 'Fruits'], ['cards', 'Cards']].map(f => ({
+    label: f[1], on: filter === f[0], bg: filter === f[0] ? '#1D2318' : 'transparent', fg: filter === f[0] ? '#FFFFFF' : '#1D2318',
+    pick: () => this.setState({ filter: f[0] })
+  }));
+  const on = (b) => b ? '#1D2318' : 'transparent', fg = (b) => b ? '#FFFFFF' : '#1D2318';
+  return {
+    isTotals: view === 'totals', isActivity: view === 'activity',
+    totalsBg: on(view === 'totals'), totalsFg: fg(view === 'totals'), actBg: on(view === 'activity'), actFg: fg(view === 'activity'),
+    showTotals: () => this.setState({ view: 'totals' }), showActivity: () => this.setState({ view: 'activity' }),
+    isTribe: mode === 'tribe', isGroup: mode === 'group',
+    tribeBg: on(mode === 'tribe'), tribeFg: fg(mode === 'tribe'), groupBg: on(mode === 'group'), groupFg: fg(mode === 'group'),
+    setTribe: () => this.setState({ mode: 'tribe', open: null }), setGroup: () => this.setState({ mode: 'group', open: null }),
+    note: mode === 'tribe' ? 'Tribe total = games, daily points and card changes, plus the fruit bonus. Tap a tribe to see how it adds up.' : 'Groups show seeds from group-scored games only. Daily points, cards and fruits count for tribes.',
+    rows, filters, log
+  };
+}
+}
+</script>
+</body>
+</html>

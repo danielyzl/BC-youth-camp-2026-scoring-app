@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Game master sign in</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button,input{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: {{ rootH }}; box-sizing: border-box; padding: 32px 24px; background: #ECE5D4; color: #1D2318; font-family: 'Bricolage Grotesque', system-ui, sans-serif; display: flex; flex-direction: column; gap: 20px">
+
+<div style="display: flex; gap: 8px" aria-hidden="true">
+<span style="width: 28px; height: 14px; border-radius: 7px; background: #D2573F"></span>
+<span style="width: 28px; height: 14px; border-radius: 7px; background: #2D4A9C"></span>
+<span style="width: 28px; height: 14px; border-radius: 7px; background: #E0A030"></span>
+<span style="width: 28px; height: 14px; border-radius: 7px; background: #2F6B2F"></span>
+</div>
+
+<sc-if value="{{ expired }}" hint-placeholder-val="{{ false }}">
+<div role="alert" style="padding: 12px 14px; border-radius: 14px; border: 2px solid #1D2318; background: #FFFFFF; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 16px; font-weight: 800">Your session ended</span>
+<span style="font-size: 14px; line-height: 1.35; color: #3C4436">Sign in again to carry on. What you were entering is kept, so nothing is lost.</span>
+</div>
+</sc-if>
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<h1 style="margin: 0; font-size: 34px; line-height: 1.05; font-weight: 800; letter-spacing: -0.02em">Game master sign in</h1>
+<p style="margin: 0; font-size: 16px; line-height: 1.4; color: #3C4436">Your name goes on every score and card you change.</p>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<label for="username" style="font-size: 16px; font-weight: 700">Username</label>
+<input id="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Your username" value="{{ user }}" onInput="{{ setUser }}" style="height: 52px; box-sizing: border-box; padding: 0 16px; border-radius: 12px; border: 1.5px solid #8A9381; background: #FFFFFF; color: #1D2318; font-size: 18px; font-weight: 600">
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="font-size: 16px; font-weight: 700">PIN</div>
+<div role="img" aria-label="{{ dotsLabel }}" style="display: flex; gap: 16px; height: 28px; align-items: center">
+<sc-for list="{{ dots }}" as="d" hint-placeholder-count="4">
+<span style="width: 22px; height: 22px; box-sizing: border-box; border-radius: 11px; border: 2.5px solid {{ d.edge }}; background: {{ d.fill }}"></span>
+</sc-for>
+</div>
+<div role="status" style="min-height: 20px; font-size: 15px; font-weight: 600; color: #B3321F">{{ error }}</div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+<sc-for list="{{ keys }}" as="k" hint-placeholder-count="9">
+<button type="button" onClick="{{ k.tap }}" style="height: 60px; border-radius: 16px; border: 1px solid #D9DDD0; background: #FFFFFF; color: #1D2318; font-size: 28px; font-weight: 700; cursor: pointer">{{ k.label }}</button>
+</sc-for>
+<span></span>
+<button type="button" onClick="{{ zero }}" style="height: 60px; border-radius: 16px; border: 1px solid #D9DDD0; background: #FFFFFF; color: #1D2318; font-size: 28px; font-weight: 700; cursor: pointer">0</button>
+<button type="button" onClick="{{ back }}" aria-label="Delete last digit" style="height: 60px; border-radius: 16px; border: none; background: transparent; color: #1D2318; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 5H9l-6 7 6 7h12z"/><path d="M12 9l5 6M17 9l-5 6"/></svg></button>
+</div>
+
+<sc-if value="{{ ready }}" hint-placeholder-val="{{ false }}">
+<a href="Main.dc.html" style="height: 56px; border-radius: 16px; background: #1D2318; color: #FFFFFF; font-size: 18px; font-weight: 700; text-decoration: none; display: flex; align-items: center; justify-content: center">Sign in</a>
+</sc-if>
+<sc-if value="{{ notReady }}" hint-placeholder-val="{{ true }}">
+<div style="height: 56px; box-sizing: border-box; border-radius: 16px; border: 1.5px dashed #8A9381; color: #5A6354; font-size: 18px; font-weight: 600; display: flex; align-items: center; justify-content: center">{{ missing }}</div>
+</sc-if>
+
+<figure style="margin: 0; display: flex; flex-direction: column; gap: 4px">
+<blockquote style="margin: 0; font-size: 13px; line-height: 1.4; color: #2F5A3C">Those which were sown on the good ground are those who hear the word, and accept it, and bear fruit, some thirty times, some sixty times, and some one hundred times.</blockquote>
+<figcaption style="font-size: 13px; font-weight: 800; color: #2F5A3C">Mark 4:20</figcaption>
+</figure>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"expired":{"editor":"boolean","default":false},"startAttempts":{"editor":"number","default":0},"$preview":{"width":390,"height":880}}'>
+class Component extends DCLogic {
+renderVals() {
+const COMMON_PIN = 'REDACTED'; // prototype only; the real check is on the server
+const pin = (this.state && this.state.pin) || '';
+const expired = !!this.props.expired;
+const attempts = (this.state && this.state.attempts !== undefined) ? this.state.attempts : (Number(this.props.startAttempts) || 0);
+const locked = attempts >= 10;
+const left = 10 - attempts;
+const user = (this.state && this.state.user !== undefined) ? this.state.user : (expired || locked ? 'grace' : '');
+const hasUser = user.trim().length > 0;
+const full = pin.length === 4;
+const wrong = full && pin !== COMMON_PIN;
+const add = (d) => () => {
+if (locked) return;
+const p = (this.state && this.state.pin) || '';
+if (p.length >= 4) return;
+const np = p + d;
+const miss = np.length === 4 && np !== COMMON_PIN;
+this.setState({ pin: np, attempts: miss ? attempts + 1 : attempts });
+};
+const keys = ['1','2','3','4','5','6','7','8','9'].map((d) => ({ label: d, tap: add(d) }));
+const dots = [0, 1, 2, 3].map((i) => ({
+fill: i < pin.length ? (wrong ? '#B3321F' : '#1D2318') : 'transparent',
+edge: wrong ? '#B3321F' : '#1D2318'
+}));
+const ready = hasUser && full && !wrong && !locked;
+let missing = 'Sign in';
+if (!hasUser) missing = 'Enter your username';
+else if (!full) missing = (4 - pin.length) + ' more digit' + (pin.length === 3 ? '' : 's');
+else if (wrong) missing = 'Check your PIN';
+if (locked) missing = 'Account locked';
+return {
+user,
+setUser: (e) => this.setState({ user: e.target.value }),
+keys,
+dots,
+dotsLabel: pin.length + ' of 4 digits entered',
+error: locked ? 'This account is locked. Ask an organizer to unlock it.' : wrong ? 'Wrong PIN. ' + left + (left === 1 ? ' try left.' : ' tries left.') + ' Delete a digit and try again.' : '',
+expired,
+rootH: expired ? '980px' : '880px',zero: add('0'),
+back: () => { if (!locked) this.setState({ pin: ((this.state && this.state.pin) || '').slice(0, -1) }); },
+ready,
+notReady: !ready,
+missing
+};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Board</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: {{ rootW }}; height: {{ rootH }}; box-sizing: border-box; padding: {{ rootPad }}; background: #ECE5D4; color: #1D2318; font-family: 'Bricolage Grotesque', system-ui, sans-serif; display: flex; flex-direction: column; gap: {{ gap }}">
+
+<div style="display: flex; align-items: center; gap: {{ headGap }}">
+<img src="/_blob/831c628b0053787320d84933f497166b" alt="Camp logo" style="height: {{ logoH }}; width: auto; display: block">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<h1 style="margin: 0; font-size: {{ titleSize }}; line-height: 1.05; font-weight: 800; letter-spacing: -0.02em">Seeds so far</h1>
+<div style="font-size: {{ subSize }}; line-height: 1.2; font-weight: 600; color: #2F5A3C">{{ subtitle }}</div>
+</div>
+<sc-if value="{{ wide }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; align-items: flex-end; gap: 6px">
+<button type="button" onClick="{{ refresh }}" style="height: 48px; padding: 0 22px; border-radius: 24px; border: 3px solid #1D2318; background: transparent; color: #1D2318; font-size: 20px; font-weight: 700; cursor: pointer">Refresh</button>
+<span style="font-size: 18px; font-weight: 600; color: #3C4436">{{ updated }}</span>
+</div>
+</sc-if>
+</div>
+
+<sc-if value="{{ wide }}" hint-placeholder-val="{{ true }}">
+<div style="flex: 1; min-height: 0; display: flex; gap: 40px; align-items: flex-end; border-bottom: 3px solid #1D2318">
+<sc-for list="{{ items }}" as="t" hint-placeholder-count="4">
+<div style="flex: 1; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-end; gap: 10px">
+<div style="text-align: center; font-size: 60px; line-height: 1; font-weight: 800; letter-spacing: -0.03em">{{ t.total }}</div>
+<div style="height: {{ t.barH }}; border-radius: 20px 20px 0 0; background: {{ t.bg }}"></div>
+<div style="height: 132px; flex-shrink: 0; text-align: center; display: flex; flex-direction: column; justify-content: flex-start; gap: 2px; padding-top: 4px">
+<span style="font-size: 34px; line-height: 1.05; font-weight: 800">{{ t.name }}</span>
+<span style="font-size: 24px; line-height: 1.1; font-weight: 600; color: #3C4436">{{ t.place }}</span>
+<span style="font-size: 20px; line-height: 1.2; font-weight: 600; color: #3C4436">{{ t.fruit }}</span>
+</div>
+</div>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{ notWide }}" hint-placeholder-val="{{ false }}">
+<div style="flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: space-evenly">
+<sc-for list="{{ items }}" as="t" hint-placeholder-count="4">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: flex-end; gap: 12px">
+<span style="width: 44px; display: flex; flex-direction: column">
+<span style="font-size: 34px; line-height: 1; font-weight: 800">{{ t.rank }}</span>
+<span style="font-size: 13px; font-weight: 600; color: #3C4436">{{ t.tied }}</span>
+</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 22px; line-height: 1.1; font-weight: 800">{{ t.name }}</span>
+<span style="font-size: 14px; line-height: 1.2; font-weight: 600; color: #3C4436">{{ t.fruit }}</span>
+</span>
+<span style="font-size: 44px; line-height: 0.95; font-weight: 800; letter-spacing: -0.03em">{{ t.total }}</span>
+</div>
+<div style="height: 22px; border-radius: 0 11px 11px 0; background: {{ t.bg }}; width: {{ t.pct }}"></div>
+</div>
+</sc-for>
+</div>
+</sc-if>
+
+<div style="height: {{ stripH }}; flex-shrink: 0; box-sizing: border-box; padding: 0 {{ stripPad }}; border-radius: 14px; background: #1D2318; color: #FFFFFF; display: flex; align-items: center; gap: 12px; font-size: {{ stripSize }}; font-weight: 600">
+<span style="font-weight: 800; white-space: nowrap">Just in</span>
+<span>{{ justIn }}</span>
+</div>
+
+<sc-if value="{{ notWide }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
+<span style="font-size: 14px; font-weight: 600; color: #3C4436">{{ updated }}</span>
+<button type="button" onClick="{{ refresh }}" style="height: 44px; padding: 0 20px; border-radius: 22px; border: 2px solid #1D2318; background: transparent; color: #1D2318; font-size: 16px; font-weight: 700; cursor: pointer">Refresh</button>
+</div>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"wide":{"editor":"boolean","default":true},"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+renderVals() {
+  const wide = this.props.wide !== false;
+  const updated = (this.state && this.state.updated) || 'Updated 21:55';
+  // Latest event of any kind: game award, fruit award or card round. Placeholder text.
+  const justIn = wide ? 'Grape awarded to Living Water for Night Games' : 'Grape awarded: Living Water';
+  // Placeholder numbers. Real totals come from the same source as the Tally page.
+  const raw = [
+    { name: 'Living Water', pre: 490, f: { g: 1, a: 1, m: 0 }, bg: '#2D4A9C' },
+    { name: 'Firm Foundation', pre: 408, f: { g: 2, a: 0, m: 0 }, bg: '#2F6B2F' },
+    { name: 'Spiritual Fervour', pre: 370, f: { g: 0, a: 1, m: 0 }, bg: '#D2573F' },
+    { name: 'Mighty Wind', pre: 380, f: { g: 0, a: 0, m: 1 }, bg: '#E0A030' }
+  ].map(r => {
+    const pct = r.f.g * 0.05 + r.f.a * 0.03 + r.f.m * 0.01; // placeholder bonuses
+    const bonus = Math.round(r.pre * pct);
+    const parts = [r.f.g ? r.f.g + (r.f.g > 1 ? ' grapes' : ' grape') : '', r.f.a ? r.f.a + (r.f.a > 1 ? ' apples' : ' apple') : '', r.f.m ? r.f.m + ' watermelon' : ''].filter(Boolean);
+    return { name: r.name, bg: r.bg, total: r.pre + bonus, fruit: parts.length ? parts.join(', ') + ' (+' + bonus + ')' : 'No fruits yet' };
+  }).sort((p, q) => q.total - p.total);
+  const max = Math.max.apply(null, raw.map(r => r.total));
+  const ord = n => n + (n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th');
+  const items = raw.map(r => {
+    const rank = 1 + raw.filter(o => o.total > r.total).length;
+    const tied = raw.filter(o => o.total === r.total).length > 1;
+    return {
+      name: r.name, total: r.total, bg: r.bg, fruit: r.fruit, rank: String(rank), tied: tied ? 'tied' : '',
+      place: ord(rank) + (tied ? ' (tied)' : ''),
+      barH: Math.round(r.total / max * 220) + 'px',
+      pct: Math.round(r.total / max * 100) + '%'
+    };
+  });
+  return {
+    wide, notWide: !wide, items, updated, justIn, refresh: () => this.setState({ updated: 'Updated just now' }),
+    rootW: wide ? '1280px' : '390px', rootH: wide ? '720px' : '844px',
+    rootPad: wide ? '32px 56px 28px' : '24px 20px 20px', gap: wide ? '20px' : '16px',
+    headGap: wide ? '24px' : '12px', logoH: wide ? '104px' : '64px',
+    titleSize: wide ? '52px' : '30px', subSize: wide ? '26px' : '15px',
+    subtitle: wide ? 'Rooted and Refresh. After Night Games, Day 2' : 'After Night Games, Day 2',
+    stripH: wide ? '56px' : '52px', stripPad: wide ? '20px' : '16px', stripSize: wide ? '24px' : '17px'
+  };
+}
+}
+</script>
+</body>
+</html>

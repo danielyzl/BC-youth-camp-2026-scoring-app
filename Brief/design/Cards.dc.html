@@ -1,0 +1,533 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cards: hands and plays</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button,input,select{font-family:inherit}
+.strip::-webkit-scrollbar{display:none}
+</style>
+</helmet>
+<div style="width: {{ rootW }}; height: {{ rootH }}; box-sizing: border-box; padding: {{ rootPad }}; background: #F5F6F1; color: #1D2318; font-family: 'Bricolage Grotesque', system-ui, sans-serif; display: flex; flex-direction: column; align-items: center">
+<div style="width: 100%; max-width: {{ contentMax }}; flex: 1; display: flex; flex-direction: column; gap: 18px">
+
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px">
+<h1 style="margin: 0; font-size: 30px; line-height: 48px; font-weight: 800; letter-spacing: -0.02em">Cards</h1>
+<sc-if value="{{ wide }}" hint-placeholder-val="{{ false }}">
+<nav aria-label="Main" style="display: flex; gap: 20px; font-size: 16px; font-weight: 700">
+<a href="Main.dc.html" style="color: #5A6354; text-decoration: none">Scores</a>
+<a href="Cards.dc.html" aria-current="page" style="color: #1D2318; text-decoration: underline">Cards</a>
+<a href="Games.dc.html" style="color: #5A6354; text-decoration: none">Games</a>
+<a href="Tally.dc.html" style="color: #5A6354; text-decoration: none">Tally</a>
+<a href="Board.dc.html" style="color: #5A6354; text-decoration: none">Board</a>
+</nav>
+</sc-if>
+<sc-if value="{{ notWide }}" hint-placeholder-val="{{ true }}">
+<span style="font-size: 16px; font-weight: 600; color: #5A6354">Day 2</span>
+</sc-if>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat({{ chipCols }}, minmax(0, 1fr)); gap: 12px">
+<sc-for list="{{ tribes }}" as="t" hint-placeholder-count="4">
+<button type="button" onClick="{{ t.tap }}" aria-pressed="{{ t.pressed }}" style="height: 68px; box-sizing: border-box; border-radius: 16px; padding: 8px 14px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; text-align: left; cursor: pointer; border: 3px solid {{ t.edge }}; background: {{ t.bg }}; color: {{ t.fg }}">
+<span style="font-size: 17px; line-height: 1.15; font-weight: 700">{{ t.name }}</span>
+<span style="font-size: 14px; font-weight: 500">{{ t.status }}</span>
+</button>
+</sc-for>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px">
+<h2 style="margin: 0; font-size: 20px; font-weight: 800">{{ teamName }}</h2>
+<sc-if value="{{ isDrawn }}" hint-placeholder-val="{{ true }}">
+<span style="font-size: 15px; font-weight: 600; color: #5A6354">{{ handSummary }}</span>
+</sc-if>
+</div>
+
+<sc-if value="{{ notDrawn }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<p style="margin: 0; font-size: 16px; line-height: 1.4; color: #3C4436">No cards drawn for Day 2 yet. Each tribe draws 3 cards once a day, at random.</p>
+<button type="button" onClick="{{ draw }}" style="height: 56px; border-radius: 16px; border: none; background: #1D2318; color: #FFFFFF; font-size: 18px; font-weight: 700; cursor: pointer">Draw today's 3 cards</button>
+</div>
+</sc-if>
+
+<sc-if value="{{ isDrawn }}" hint-placeholder-val="{{ true }}">
+<div class="strip" style="display: flex; gap: 12px; flex-wrap: {{ wrap }}; overflow-x: {{ overflowX }}; scroll-snap-type: {{ snapType }}; margin: {{ stripMargin }}; padding: {{ stripPad }}; scroll-padding-left: 20px; scrollbar-width: none">
+<sc-for list="{{ hand }}" as="c" hint-placeholder-count="3">
+<div style="flex: 0 0 240px; scroll-snap-align: start; display: flex; flex-direction: column; gap: 8px">
+<div style="height: 340px; box-sizing: border-box; border: 3px solid {{ c.outline }}; border-radius: 16px; background: #FFFFFF; overflow: hidden; display: flex; flex-direction: column; opacity: {{ c.opacity }}; box-shadow: {{ c.ring }}">
+<div style="height: 148px; flex-shrink: 0; position: relative; background: {{ c.blockBg }}; color: #ECE5D4; display: flex; align-items: center; justify-content: center">
+<span style="position: absolute; top: 10px; left: 12px; font-size: 13px; font-weight: 700">{{ c.kindLabel }}</span>
+<span style="position: absolute; top: 10px; right: 12px; font-size: 13px; font-weight: 700">{{ c.tag }}</span>
+<sc-if value="{{ c.k_livingwater }}" hint-placeholder-val="{{ false }}"><svg width="84" height="84" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c3 4 6 7 6 10a6 6 0 0 1-12 0c0-3 3-6 6-10z"/></svg></sc-if>
+<sc-if value="{{ c.k_sunlight }}" hint-placeholder-val="{{ false }}"><svg width="84" height="84" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></sc-if>
+<sc-if value="{{ c.k_deeproots }}" hint-placeholder-val="{{ false }}"><svg width="84" height="84" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v8M12 11l-5 4M12 11l5 4M12 11v10M9 7l3 4 3-4"/></svg></sc-if>
+<sc-if value="{{ c.k_soil }}" hint-placeholder-val="{{ false }}"><svg width="84" height="84" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21v-8M12 13c0-4 3-6 7-6 0 4-3 6-7 6zM12 15c0-3-2-5-6-5 0 3 2 5 6 5z"/></svg></sc-if>
+<sc-if value="{{ c.k_shield }}" hint-placeholder-val="{{ false }}"><svg width="84" height="84" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM12 8v6M9 11h6"/></svg></sc-if>
+<sc-if value="{{ c.k_smallharvest }}" hint-placeholder-val="{{ false }}"><svg width="84" height="84" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21V8M12 8c-2-1-3-3-3-5 2 1 3 3 3 5zM12 8c2-1 3-3 3-5-2 1-3 3-3 5zM12 14c-2-1-3-3-3-5M12 14c2-1 3-3 3-5"/></svg></sc-if>
+<sc-if value="{{ c.k_shared }}" hint-placeholder-val="{{ false }}"><svg width="84" height="84" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a5 5 0 1 0 10 0 5 5 0 0 0-10 0zM11 12a5 5 0 1 0 10 0 5 5 0 0 0-10 0z"/></svg></sc-if>
+<sc-if value="{{ c.k_reap }}" hint-placeholder-val="{{ false }}"><svg width="84" height="84" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5l2 2M20 12a8 8 0 0 1-14 5l-2-2M20 5v4h-4M4 19v-4h4"/></svg></sc-if>
+<sc-if value="{{ c.k_bird }}" hint-placeholder-val="{{ false }}"><svg width="84" height="84" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18c0-8 6-13 16-13 0 8-5 14-12 14zM4 20l8-8"/></svg></sc-if>
+<sc-if value="{{ c.k_thorn }}" hint-placeholder-val="{{ false }}"><svg width="84" height="84" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20l3-10 3 6 3-12 3 12 3-6 3 10z"/></svg></sc-if>
+<sc-if value="{{ c.k_rocky }}" hint-placeholder-val="{{ false }}"><svg width="84" height="84" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20l7-14 4 6 2-3 5 11z"/></svg></sc-if>
+<sc-if value="{{ c.k_storms }}" hint-placeholder-val="{{ false }}"><svg width="84" height="84" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17a4 4 0 0 1 0-8 5 5 0 0 1 9-1 4 4 0 0 1 1 9zM12 11l-2 4h4l-2 4"/></svg></sc-if>
+<sc-if value="{{ c.k_busy }}" hint-placeholder-val="{{ false }}"><svg width="84" height="84" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a8 8 0 0 0-3 15v3l3-2a8 8 0 0 0 0-16zM10 9a2 2 0 1 1 3 2c-1 1-1 1-1 2M12 16h.01"/></svg></sc-if>
+<sc-if value="{{ c.k_wither }}" hint-placeholder-val="{{ false }}"><svg width="84" height="84" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21v-7M12 14c-4 0-6-3-5-7 4 0 6 3 5 7zM12 14c1-3 4-4 7-3"/></svg></sc-if>
+</div>
+<div style="flex: 1; padding: 14px 16px 0; display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 22px; line-height: 1.1; font-weight: 800; color: #1D2318">{{ c.name }}</div>
+<div style="font-size: 14px; line-height: 1.35; color: #3C4436">{{ c.text }}</div>
+<sc-if value="{{ c.showFlag }}" hint-placeholder-val="{{ false }}">
+<span style="align-self: flex-start; height: 22px; box-sizing: border-box; padding: 0 8px; border-radius: 11px; border: 1.5px dashed #8A9381; display: inline-flex; align-items: center; font-size: 12px; font-weight: 700; color: #5A6354">{{ c.flag }}</span>
+</sc-if>
+</div>
+<div style="margin: 0 14px; height: 42px; flex-shrink: 0; border-top: 2px dashed #8A9381; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: {{ c.footColor }}">{{ c.foot }}</div>
+</div>
+<sc-if value="{{ c.showPlay }}" hint-placeholder-val="{{ true }}">
+<button type="button" onClick="{{ c.play }}" style="height: 48px; border-radius: 14px; border: 2px solid #1D2318; background: {{ c.playBg }}; color: {{ c.playFg }}; font-size: 16px; font-weight: 700; cursor: pointer">{{ c.playLabel }}</button>
+</sc-if>
+<sc-if value="{{ c.showPlayed }}" hint-placeholder-val="{{ false }}">
+<div style="height: 48px; border-radius: 14px; border: 1.5px dashed #8A9381; color: #5A6354; font-size: 16px; font-weight: 600; display: flex; align-items: center; justify-content: center">Played today</div>
+</sc-if>
+<sc-if value="{{ fixing }}" hint-placeholder-val="{{ false }}">
+<select aria-label="{{ c.swapLabel }}" value="{{ c.id }}" onChange="{{ c.swap }}" style="height: 48px; box-sizing: border-box; border-radius: 14px; border: 1.5px solid #8A9381; background: #FFFFFF; color: #1D2318; font-size: 16px; font-weight: 600; padding: 0 10px">
+<optgroup label="Power cards">
+<sc-for list="{{ powerOpts }}" as="o" hint-placeholder-count="3"><option value="{{ o.id }}">{{ o.name }}</option></sc-for>
+</optgroup>
+<optgroup label="Attack cards">
+<sc-for list="{{ attackOpts }}" as="o" hint-placeholder-count="3"><option value="{{ o.id }}">{{ o.name }}</option></sc-for>
+</optgroup>
+</select>
+</sc-if>
+</div>
+</sc-for>
+</div>
+<sc-if value="{{ notWide }}" hint-placeholder-val="{{ true }}">
+<div style="font-size: 14px; color: #5A6354">Swipe sideways to see all three cards.</div>
+</sc-if>
+
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px">
+<span style="display: flex; align-items: center; gap: 8px; font-size: 15px; line-height: 1.3; color: #3C4436"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>{{ lockText }}</span>
+<button type="button" onClick="{{ toggleFix }}" aria-pressed="{{ fixing }}" style="height: 44px; white-space: nowrap; padding: 0 4px; border: none; background: transparent; color: #1D2318; font-size: 15px; font-weight: 700; text-decoration: underline; cursor: pointer">{{ fixLabel }}</button>
+</div>
+</sc-if>
+</div>
+
+<sc-if value="{{ showPlay }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 18px; background: #FFFFFF; border: 2px solid #1D2318">
+<h2 style="margin: 0; font-size: 20px; font-weight: 800">Choose {{ playName }}</h2>
+<p style="margin: 0; font-size: 15px; line-height: 1.4; color: #3C4436">{{ playHint }}</p>
+<sc-if value="{{ needsPick }}" hint-placeholder-val="{{ false }}">
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{ targets }}" as="x" hint-placeholder-count="3">
+<button type="button" onClick="{{ x.tap }}" aria-pressed="{{ x.pressed }}" style="min-height: 52px; box-sizing: border-box; border-radius: 14px; padding: 6px 14px; text-align: left; font-size: 16px; line-height: 1.15; font-weight: 700; cursor: pointer; border: 3px solid {{ x.edge }}; background: {{ x.bg }}; color: {{ x.fg }}">{{ x.name }}</button>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{ playReady }}" hint-placeholder-val="{{ false }}">
+<button type="button" onClick="{{ logIt }}" style="height: 56px; border-radius: 16px; border: none; background: #1D2318; color: #FFFFFF; font-size: 18px; font-weight: 700; cursor: pointer">Choose for this round</button>
+</sc-if>
+<sc-if value="{{ playNotReady }}" hint-placeholder-val="{{ true }}">
+<button type="button" disabled style="height: 56px; border-radius: 16px; border: 1.5px dashed #8A9381; background: transparent; color: #5A6354; font-size: 18px; font-weight: 600">Choose a tribe</button>
+</sc-if>
+<button type="button" onClick="{{ cancelPlay }}" style="height: 44px; border: none; background: transparent; color: #1D2318; font-size: 15px; font-weight: 700; text-decoration: underline; cursor: pointer">Cancel</button>
+</div>
+</sc-if>
+
+<sc-if value="{{ showPassRow }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 4px 14px; border-radius: 14px; background: #FFFFFF; border: 1.5px solid #D9DDD0">
+<span style="font-size: 15px; line-height: 1.3; color: #3C4436">{{ passText }}</span>
+<button type="button" onClick="{{ passTap }}" style="height: 44px; white-space: nowrap; padding: 0 4px; border: none; background: transparent; color: #1D2318; font-size: 15px; font-weight: 700; text-decoration: underline; cursor: pointer">{{ passLabel }}</button>
+</div>
+</sc-if>
+
+<sc-if value="{{ stagePick }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 4px; padding: 16px; border-radius: 18px; background: #FFFFFF; border: 2px solid #1D2318">
+<h2 style="margin: 0; font-size: 20px; font-weight: 800">{{ roundTitle }}</h2>
+<p style="margin: 0 0 8px; font-size: 15px; line-height: 1.4; color: #3C4436">{{ roundHint }}</p>
+<sc-if value="{{ submittedMsg }}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0 0 8px; font-size: 15px; font-weight: 700; color: #2F5A3C">{{ submittedMsg }}</p>
+</sc-if>
+<sc-for list="{{ roundRows }}" as="r" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; gap: 12px; min-height: 52px; border-top: 1px solid #D9DDD0">
+<span style="width: 14px; height: 32px; box-sizing: border-box; border-radius: 6px; flex-shrink: 0; background: {{ r.bg }}; border: 2px solid {{ r.edge }}"></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 16px; line-height: 1.15; font-weight: 700">{{ r.name }}</span>
+<span style="font-size: 14px; line-height: 1.25; color: {{ r.color }}">{{ r.what }}</span>
+</span>
+</div>
+</sc-for>
+<sc-if value="{{ canReview }}" hint-placeholder-val="{{ false }}">
+<button type="button" onClick="{{ openReview }}" style="margin-top: 10px; height: 56px; border-radius: 16px; border: none; background: #1D2318; color: #FFFFFF; font-size: 18px; font-weight: 700; cursor: pointer">Review round</button>
+</sc-if>
+<sc-if value="{{ cannotReview }}" hint-placeholder-val="{{ true }}">
+<button type="button" disabled style="margin-top: 10px; min-height: 56px; border-radius: 16px; border: 1.5px dashed #8A9381; background: transparent; color: #5A6354; font-size: 17px; line-height: 1.2; font-weight: 600; padding: 6px 12px">{{ waitText }}</button>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{ stageReview }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 18px; background: #FFFFFF; border: 2px solid #1D2318">
+<h2 style="margin: 0; font-size: 20px; font-weight: 800">{{ reviewTitle }}</h2>
+<p style="margin: 0; font-size: 15px; line-height: 1.4; color: #3C4436">Check the seed changes. You can edit any number before you submit. Submitting applies every play at once.</p>
+<sc-for list="{{ plays }}" as="p" hint-placeholder-count="3">
+<div style="display: flex; flex-direction: column; gap: 4px; padding-top: 12px; border-top: 1px solid #D9DDD0">
+<span style="font-size: 17px; line-height: 1.2; font-weight: 800">{{ p.title }}</span>
+<span style="font-size: 14px; line-height: 1.3; color: {{ p.noteColor }}">{{ p.note }}</span>
+<sc-for list="{{ p.lines }}" as="l" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; gap: 12px; min-height: 48px">
+<span style="width: 10px; height: 28px; box-sizing: border-box; border-radius: 5px; flex-shrink: 0; background: {{ l.bg }}; border: 2px solid {{ l.edge }}"></span>
+<span style="flex: 1; min-width: 0; font-size: 15px; font-weight: 600">{{ l.name }}</span>
+<input type="number" inputmode="numeric" aria-label="{{ l.aria }}" value="{{ l.val }}" onChange="{{ l.setVal }}" style="width: 88px; height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 10px; border: {{ l.border }}; background: #FFFFFF; color: #1D2318; font-size: 17px; font-weight: 700">
+</div>
+</sc-for>
+</div>
+</sc-for>
+<div style="display: flex; flex-direction: column; padding-top: 12px; border-top: 2px solid #1D2318">
+<span style="font-size: 15px; font-weight: 700; margin-bottom: 4px">Net change this round</span>
+<sc-for list="{{ nets }}" as="n" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; justify-content: space-between; min-height: 32px; font-size: 15px"><span>{{ n.name }}</span><span style="font-weight: 800">{{ n.val }}</span></div>
+</sc-for>
+</div>
+<p style="margin: 0; font-size: 14px; color: #5A6354">Recorded as submitted by Grace, with the time.</p>
+<button type="button" onClick="{{ submitRound }}" style="height: 56px; border-radius: 16px; border: none; background: #1D2318; color: #FFFFFF; font-size: 18px; font-weight: 700; cursor: pointer">Submit round</button>
+<button type="button" onClick="{{ backToPick }}" style="height: 44px; border: none; background: transparent; color: #1D2318; font-size: 15px; font-weight: 700; text-decoration: underline; cursor: pointer">Back to choices</button>
+</div>
+</sc-if>
+
+<div style="display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; justify-content: space-between; min-height: 44px">
+<h2 style="margin: 0; font-size: 18px; font-weight: 700">Played today</h2>
+<button type="button" onClick="{{ undo }}" style="height: 44px; padding: 0 4px; border: none; background: transparent; color: #1D2318; font-size: 15px; font-weight: 700; text-decoration: underline; cursor: pointer">Undo last</button>
+</div>
+<sc-for list="{{ recent }}" as="p" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; gap: 12px; min-height: 56px; border-top: 1px solid #D9DDD0">
+<span style="width: 14px; height: 34px; box-sizing: border-box; border-radius: 6px; flex-shrink: 0; background: {{ p.bg }}; border: 2px solid {{ p.edge }}"></span>
+<div style="flex: 1; min-width: 0">
+<div style="font-size: 16px; font-weight: 700">{{ p.card }}</div>
+<div style="font-size: 14px; color: #5A6354">{{ p.detail }}</div>
+</div>
+<span style="font-size: 14px; color: #5A6354">{{ p.time }}</span>
+</div>
+</sc-for>
+<a href="Tally.dc.html" style="min-height: 44px; display: flex; align-items: center; border-top: 1px solid #D9DDD0; color: #1D2318; font-size: 15px; font-weight: 700; text-decoration: underline">Full card history is in Tally</a>
+</div>
+
+</div>
+
+<sc-if value="{{ notWide }}" hint-placeholder-val="{{ true }}">
+<nav aria-label="Main" style="margin: 0 -20px -32px; width: calc(100% + 40px); height: 68px; flex-shrink: 0; box-sizing: border-box; display: flex; background: #FFFFFF; border-top: 1px solid #D9DDD0">
+<a href="Main.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; font-size: 12px; font-weight: 600; color: #5A6354"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg><span>Scores</span></a>
+<a href="Cards.dc.html" aria-current="page" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; font-size: 12px; font-weight: 800; color: #1D2318; box-shadow: inset 0 3px 0 #1D2318"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="12" height="14" rx="2"/><path d="M8 3h11a2 2 0 0 1 2 2v12"/></svg><span>Cards</span></a>
+<a href="Games.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; font-size: 12px; font-weight: 600; color: #5A6354"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg><span>Games</span></a>
+<a href="Tally.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; font-size: 12px; font-weight: 600; color: #5A6354"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg><span>Tally</span></a>
+<a href="Board.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; font-size: 12px; font-weight: 600; color: #5A6354"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M9 20h6"/></svg><span>Board</span></a>
+</nav>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"wide":{"editor":"boolean","default":false},"$preview":{"width":390,"height":2000}}'>
+class Component extends DCLogic {
+renderVals() {
+const INK = '#1D2318';
+const wide = !!this.props.wide;
+const TRIBES = [
+{ id: 1, name: 'Spiritual Fervour', color: '#D2573F', fg: '#FFFFFF', edge: '#D2573F' },
+{ id: 2, name: 'Living Water', color: '#2D4A9C', fg: '#FFFFFF', edge: '#2D4A9C' },
+{ id: 3, name: 'Mighty Wind', color: '#E0A030', fg: INK, edge: '#E0A030' },
+{ id: 4, name: 'Firm Foundation', color: '#2F6B2F', fg: '#FFFFFF', edge: '#2F6B2F' }
+];
+const END = 'Play at end of day';
+const HIT = 'Play when attacked';
+const CARDS = [
+{ id: 'livingwater', kind: 'power', name: 'Living Water', tag: '', text: 'Protects you from the next attack.', foot: END, target: 'none', icon: 'M12 3c3 4 6 7 6 10a6 6 0 0 1-12 0c0-3 3-6 6-10z' },
+{ id: 'sunlight', kind: 'power', name: 'Sunlight', tag: '', text: 'Move up one place automatically in the next game (4th to 3rd).', foot: END, target: 'none', icon: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2' },
+{ id: 'deeproots', kind: 'power', name: 'Deep Roots', tag: '', text: 'You are immune to Rocky Ground.', foot: END, target: 'none', icon: 'M12 3v8M12 11l-5 4M12 11l5 4M12 11v10M9 7l3 4 3-4' },
+{ id: 'goodsoil', kind: 'power', name: 'Good Soil', tag: '+5%', text: 'Gain an extra 5% of the seeds you earned today.', foot: END, target: 'none', icon: 'M12 21v-8M12 13c0-4 3-6 7-6 0 4-3 6-7 6zM12 15c0-3-2-5-6-5 0 3 2 5 6 5z' },
+{ id: 'bettersoil', kind: 'power', name: 'Better Soil', tag: '+10%', text: 'Gain an extra 10% of the seeds you earned today.', foot: END, target: 'none', icon: 'M12 21v-8M12 13c0-4 3-6 7-6 0 4-3 6-7 6zM12 15c0-3-2-5-6-5 0 3 2 5 6 5z' },
+{ id: 'bestsoil', kind: 'power', name: 'Best Soil', tag: '+15%', text: 'Gain an extra 15% of the seeds you earned today.', foot: END, target: 'none', icon: 'M12 21v-8M12 13c0-4 3-6 7-6 0 4-3 6-7 6zM12 15c0-3-2-5-6-5 0 3 2 5 6 5z' },
+{ id: 'shield', kind: 'power', name: 'Shield of Faith', tag: '', text: 'Block any one attack. Play it the moment you are attacked.', foot: HIT, target: 'none', icon: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM12 8v6M9 11h6' },
+{ id: 'smallharvest', kind: 'power', name: 'Small Harvest', tag: '+10', text: 'Gain 10 seeds.', foot: END, target: 'none', icon: 'M12 21V8M12 8c-2-1-3-3-3-5 2 1 3 3 3 5zM12 8c2-1 3-3 3-5-2 1-3 3-3 5zM12 14c-2-1-3-3-3-5M12 14c2-1 3-3 3-5' },
+{ id: 'shared', kind: 'power', name: 'Shared Blessings', tag: '+8', text: 'Pick a tribe: you both gain 8 seeds.', foot: END, target: 'pick', icon: 'M3 12a5 5 0 1 0 10 0 5 5 0 0 0-10 0zM11 12a5 5 0 1 0 10 0 5 5 0 0 0-10 0z' },
+{ id: 'reap', kind: 'power', name: 'Reap What You Sow', tag: '', text: 'Another tribe receives the same attack you received.', foot: HIT, target: 'none', icon: 'M4 12a8 8 0 0 1 14-5l2 2M20 12a8 8 0 0 1-14 5l-2-2M20 5v4h-4M4 19v-4h4' },
+{ id: 'bird', kind: 'attack', name: 'Bird Is Hungry', tag: '', text: 'Steal 5% of the seeds from another tribe.', foot: 'Target: another tribe', target: 'other', icon: 'M4 18c0-8 6-13 16-13 0 8-5 14-12 14zM4 20l8-8' },
+{ id: 'thorn', kind: 'attack', name: 'Thorn Trap', tag: '', text: '[Effect to be decided]', foot: 'Target: another tribe', target: 'other', icon: 'M3 20l3-10 3 6 3-12 3 12 3-6 3 10z' },
+{ id: 'rocky', kind: 'attack', name: 'Rocky Ground', tag: '', text: 'Halve the points another tribe earns in the next game segment.', foot: 'Target: another tribe', target: 'other', icon: 'M3 20l7-14 4 6 2-3 5 11z' },
+{ id: 'storms', kind: 'attack', name: 'Storms', tag: '', text: 'All other tribes give you 5 seeds.', foot: 'Target: all tribes', target: 'all', icon: 'M7 17a4 4 0 0 1 0-8 5 5 0 0 1 9-1 4 4 0 0 1 1 9zM12 11l-2 4h4l-2 4' },
+{ id: 'busy', kind: 'attack', name: 'Busy Minds', tag: '', text: 'Another tribe cannot swap seeds for fruits this round.', foot: 'Target: another tribe', target: 'other', icon: 'M12 3a8 8 0 0 0-3 15v3l3-2a8 8 0 0 0 0-16zM10 9a2 2 0 1 1 3 2c-1 1-1 1-1 2M12 16h.01' },
+{ id: 'wither', kind: 'attack', name: 'Small Wither', tag: '', text: 'Pick a tribe: they lose one fruit from their tree.', foot: 'Target: another tribe', target: 'other', icon: 'M12 21v-7M12 14c-4 0-6-3-5-7 4 0 6 3 5 7zM12 14c1-3 4-4 7-3' }
+];
+const FLAG = { sunlight: 'Wording to confirm', deeproots: 'Wording to confirm', reap: 'Wording to confirm', thorn: 'Rewrite needed', wither: 'Rewrite needed', busy: 'Rewrite needed' };
+const GRP = { goodsoil: 'soil', bettersoil: 'soil', bestsoil: 'soil' };
+const KEYS = ['livingwater', 'sunlight', 'deeproots', 'soil', 'shield', 'smallharvest', 'shared', 'reap', 'bird', 'thorn', 'rocky', 'storms', 'busy', 'wither'];
+const card = (id) => CARDS.find((c) => c.id === id);
+const tribe = (id) => TRIBES.find((t) => t.id === id);
+
+const st = this.state || {};
+const team = st.team || 1;
+const hands = st.hands || { 1: ['bird', 'sunlight', 'shield'], 2: ['thorn', 'smallharvest', 'livingwater'], 4: ['goodsoil', 'storms', 'deeproots'] };
+const log = st.log || [
+{ team: 4, card: 'goodsoil', time: '9:05' },
+{ team: 2, card: 'smallharvest', time: '10:15' },
+{ team: 2, card: 'thorn', target: 1, time: '11:35' }
+];
+const edited = st.edited || {};
+const playing = st.playing || '';
+const target = st.target || 0;
+const fixing = !!st.fixing;
+const me = tribe(team);
+const myHand = hands[team] || null;
+const playedBy = (tid, cid) => log.some((e) => e.team === tid && e.card === cid);
+const picks = st.picks || { 1: { card: 'bird', target: 2 }, 2: { card: 'livingwater', target: 0 }, 4: { card: 'storms', target: 'all' } };
+const stage = st.stage || 'pick';
+const edits = st.edits || {};
+const round = st.round || 3;
+const done = st.done || '';
+const TOT = { 1: 370, 2: 490, 3: 380, 4: 408 };
+const SOIL = { goodsoil: 0.05, bettersoil: 0.1, bestsoil: 0.15 };
+const BLOCKERS = ['shield', 'livingwater'];
+const HITS = ['bird', 'thorn', 'rocky', 'busy', 'wither'];
+const blockedBy = (tid) => { const p = picks[tid]; return p && p.card && BLOCKERS.indexOf(p.card) > -1 ? card(p.card).name : ''; };
+const signed = (v) => (v > 0 ? '+' + v : String(v));
+const chosenText = (tid) => {
+const p = picks[tid];
+if (!p) return '';
+if (p.pass) return 'Passes this round';
+const c = card(p.card);
+return c.name + (p.target === 'all' ? ' on all other tribes' : p.target ? ' on ' + tribe(p.target).name : '');
+};
+
+const tribes = TRIBES.map((t) => {
+const sel = t.id === team;
+const h = hands[t.id];
+const n = log.filter((e) => e.team === t.id).length;
+return {
+name: t.name,
+status: !h ? 'Not drawn yet' : picks[t.id] ? (picks[t.id].pass ? 'Passing' : 'Ready') : 'Needs a play',
+pressed: sel,
+edge: t.edge,
+bg: sel ? t.color : '#FFFFFF',
+fg: sel ? t.fg : INK,
+tap: () => this.setState({ team: t.id, playing: '', target: 0, fixing: false })
+};
+});
+
+const hand = (myHand || []).map((id, i) => {
+const c = card(id);
+const power = c.kind === 'power';
+const played = playedBy(team, id);
+const sel = playing === id;
+const chosen = !!picks[team] && picks[team].card === id;
+const ik = GRP[id] || id;
+const flags = {};
+KEYS.forEach((k) => { flags['k_' + k] = k === ik; });
+return {
+...flags,
+id,
+name: c.name,
+tag: c.tag,
+flag: FLAG[id] || '',
+showFlag: !!FLAG[id],
+text: c.text,
+foot: c.foot,
+kindLabel: power ? 'Power' : 'Attack',
+blockBg: power ? '#457B53' : '#44566F',
+headFg: '#2B2118',
+bodyBg: power ? '#F6EBDD' : '#4A3F36',
+titleColor: power ? '#3E6B3A' : '#EBC973',
+textColor: power ? '#3A3027' : '#F1E6D8',
+footColor: power ? '#2F5A3C' : '#44566F',
+dash: power ? '#D9A93D' : '#8C7B66',
+iconBg: power ? '#E5B94F' : '#C8693B',
+iconInk: power ? '#2B2118' : '#F6EBDD',
+outline: power ? '#3C4436' : '#44566F',
+opacity: played ? '0.55' : '1',
+ring: sel ? '0 0 0 4px #1D2318' : 'none',
+showPlay: !played && !fixing,
+showPlayed: played && !fixing,
+playLabel: chosen ? 'Chosen for round' : sel ? 'Selected' : 'Choose this card',
+playBg: sel || chosen ? '#1D2318' : '#FFFFFF',
+playFg: sel || chosen ? '#FFFFFF' : '#1D2318',
+play: () => this.setState({ playing: sel ? '' : id, target: 0 }),
+swapLabel: 'Replace ' + c.name,
+swap: (e) => {
+const arr = [...myHand];
+arr[i] = e.target.value;
+this.setState({ hands: { ...hands, [team]: arr }, edited: { ...edited, [team]: true }, playing: '' });
+}
+};
+});
+
+const opts = (k) => CARDS.filter((c) => c.kind === k).map((c) => ({ id: c.id, name: c.name }));
+const pc = playing ? card(playing) : null;
+const needsPick = !!pc && (pc.target === 'pick' || pc.target === 'other');
+const targets = TRIBES.filter((t) => t.id !== team).map((t) => {
+const sel = target === t.id;
+return {
+name: t.name,
+pressed: sel,
+edge: t.edge,
+bg: sel ? t.color : '#FFFFFF',
+fg: sel ? t.fg : INK,
+tap: () => this.setState({ target: sel ? 0 : t.id })
+};
+});
+const playReady = !!pc && (!needsPick || !!target);
+const playHint = !pc ? '' : pc.target === 'all' ? 'All other tribes give you 5 seeds. No target to pick.' : pc.target === 'none' ? 'No target needed.' : pc.target === 'pick' ? 'Choose the tribe that shares the blessing.' : 'Choose the tribe it is aimed at.';
+
+const recent = log.slice(-4).reverse().map((e) => {
+const t = tribe(e.team);
+return {
+bg: t.color,
+edge: t.edge,
+card: card(e.card).name,
+detail: t.name + (e.target === 'all' ? ' on all other tribes' : e.target ? ' on ' + tribe(e.target).name : '') + (e.delta ? '. ' + e.delta : ''),
+time: e.time
+};
+});
+
+
+const roundRows = TRIBES.map((t) => {
+const p = picks[t.id];
+const drawn = !!hands[t.id];
+return { name: t.name, bg: t.color, edge: t.edge, what: !drawn ? 'Needs to draw cards first' : p ? chosenText(t.id) : 'Has not chosen yet', color: p ? '#1D2318' : '#5A6354' };
+});
+const waiting = TRIBES.filter((t) => !picks[t.id]).map((t) => t.name);
+const canReview = waiting.length === 0;
+
+// Seed changes for the review step (placeholder rules; the percentage base is still to be decided)
+const plays = [];
+TRIBES.forEach((t) => {
+const p = picks[t.id];
+if (!p || p.pass) return;
+const c = card(p.card);
+const lines = [];
+let note = '';
+let noteColor = '#3C4436';
+const hit = HITS.indexOf(p.card) > -1;
+const blk = p.target && p.target !== 'all' ? blockedBy(p.target) : '';
+if (hit && blk) { note = 'Blocked by ' + blk + '. No seed change.'; noteColor = '#B3321F'; }
+else if (p.card === 'bird') { const r = Math.round(0.05 * TOT[p.target]); lines.push({ t: t.id, v: r }, { t: p.target, v: -r }); note = 'Steals 5% of ' + tribe(p.target).name + ' (taken on their total for now).'; }
+else if (p.card === 'storms') {
+const others = TRIBES.filter((o) => o.id !== t.id);
+const paying = others.filter((o) => !blockedBy(o.id));
+others.filter((o) => blockedBy(o.id)).forEach((o) => { note += o.name + ' blocked it with ' + blockedBy(o.id) + '. '; });
+lines.push({ t: t.id, v: 5 * paying.length });
+paying.forEach((o) => lines.push({ t: o.id, v: -5 }));
+note = note || 'Every other tribe gives 5 seeds.';
+}
+else if (p.card === 'smallharvest') { lines.push({ t: t.id, v: 10 }); note = 'Gains 10 seeds.'; }
+else if (p.card === 'shared') { lines.push({ t: t.id, v: 8 }, { t: p.target, v: 8 }); note = 'Both tribes gain 8 seeds.'; }
+else if (SOIL[p.card]) { lines.push({ t: t.id, v: Math.round(SOIL[p.card] * TOT[t.id]) }); note = c.tag + ' (worked out on the tribe total for now).'; }
+else if (p.card === 'rocky') { note = 'No seeds now. ' + tribe(p.target).name + "'s next award is halved (flagged on Scores)."; }
+else if (p.card === 'thorn') { note = 'Effect still to be decided. Logged only.'; }
+else if (hit) { note = 'Fruit effect, wording to be rewritten. Logged only.'; }
+else { note = 'No seed change. Logged only.'; }
+const key = (tid) => t.id + ':' + tid;
+plays.push({
+title: c.name + ': ' + t.name + (p.target === 'all' ? ' on all other tribes' : p.target ? ' on ' + tribe(p.target).name : ''),
+note, noteColor,
+lines: lines.map((l) => {
+const ed = edits[key(l.t)] !== undefined;
+const val = ed ? Number(edits[key(l.t)]) : l.v;
+l.final = val;
+return { name: tribe(l.t).name, bg: tribe(l.t).color, edge: tribe(l.t).edge, aria: tribe(l.t).name + ' seed change from ' + c.name, val, border: ed ? '3px solid #1D2318' : '1.5px solid #8A9381', setVal: (e) => this.setState({ edits: { ...edits, [key(l.t)]: e.target.value } }) };
+}),
+raw: lines
+});
+});
+const netMap = { 1: 0, 2: 0, 3: 0, 4: 0 };
+plays.forEach((p) => p.raw.forEach((l) => { netMap[l.t] += l.final; }));
+const nets = TRIBES.map((t) => ({ name: t.name, val: signed(netMap[t.id]) }));
+const submitText = (tid) => { const p = plays.find((x) => x.raw.length && false); return ''; };
+
+const myPick = picks[team];
+const passText = !myHand ? '' : myPick ? 'Chosen for round ' + round + ': ' + chosenText(team) : 'No play chosen for round ' + round + ' yet.';
+
+const played = myHand ? myHand.filter((id) => playedBy(team, id)).length : 0;
+return {
+wide,
+notWide: !wide,
+rootW: wide ? '100%' : '390px',
+rootH: wide ? '1500px' : '2000px',
+rootPad: wide ? '32px 40px' : '20px 20px 32px',
+contentMax: wide ? '1040px' : 'none',
+chipCols: wide ? 4 : 2,
+wrap: wide ? 'wrap' : 'nowrap',
+overflowX: wide ? 'visible' : 'auto',
+snapType: wide ? 'none' : 'x mandatory',
+stripMargin: wide ? '0' : '0 -20px',
+stripPad: wide ? '0' : '4px 20px 4px',
+tribes,
+teamName: me.name,
+isDrawn: !!myHand,
+notDrawn: !myHand,
+handSummary: played + ' of 3 played',
+hand,
+powerOpts: opts('power'),
+attackOpts: opts('attack'),
+fixing,
+fixLabel: fixing ? 'Done' : 'Change cards',
+toggleFix: () => this.setState({ fixing: !fixing, playing: '' }),
+lockText: edited[team] ? 'Drawn for Day 2. Changed by a game master.' : 'Drawn for Day 2. One draw per tribe a day.',
+draw: () => {
+if (hands[team]) return;
+const ids = CARDS.map((c) => c.id).sort(() => Math.random() - 0.5).slice(0, 3);
+this.setState({ hands: { ...hands, [team]: ids } });
+},
+showPlay: !!pc && !fixing,
+playName: pc ? pc.name : '',
+playHint,
+needsPick,
+targets,
+playReady,
+playNotReady: !playReady,
+logIt: () => this.setState({ picks: { ...picks, [team]: { card: playing, target: pc.target === 'all' ? 'all' : needsPick ? target : 0 } }, playing: '', target: 0 }),
+cancelPlay: () => this.setState({ playing: '', target: 0 }),
+undo: () => this.setState({ log: log.slice(0, -1) }),
+recent,
+stagePick: stage === 'pick',
+stageReview: stage === 'review',
+roundTitle: 'Round ' + round + ': ' + (TRIBES.length - waiting.length) + ' of 4 tribes ready',
+roundHint: 'Each tribe chooses one play, or passes. When all four are ready, review and submit together.',
+submittedMsg: done,
+roundRows,
+canReview,
+cannotReview: !canReview,
+waitText: 'Waiting for ' + waiting.join(', '),
+openReview: () => this.setState({ stage: 'review', edits: {}, done: '' }),
+backToPick: () => this.setState({ stage: 'pick' }),
+reviewTitle: 'Review round ' + round,
+plays: plays.map((p) => ({ title: p.title, note: p.note, noteColor: p.noteColor, lines: p.lines })),
+nets,
+submitRound: () => {
+const add = plays.map((p, i) => ({ team: TRIBES.filter((t) => picks[t.id] && !picks[t.id].pass)[i].id, card: null, title: p.title }));
+const entries = [];
+let i = 0;
+TRIBES.forEach((t) => {
+const pk = picks[t.id];
+if (!pk || pk.pass) return;
+const pl = plays[i++];
+entries.push({ team: t.id, card: pk.card, target: pk.target, time: 'Now', delta: pl.raw.length ? pl.raw.map((l) => tribe(l.t).name + ' ' + signed(l.final)).join(', ') : pl.note });
+});
+this.setState({ log: [...log, ...entries], picks: {}, stage: 'pick', edits: {}, round: round + 1, done: 'Round ' + round + ' submitted. Seed changes are now in Tally.' });
+},
+showPassRow: !!myHand && !fixing,
+passText,
+passLabel: myPick ? 'Change' : 'Pass this round',
+passTap: () => myPick ? this.setState({ picks: { ...picks, [team]: undefined }, playing: '' }) : this.setState({ picks: { ...picks, [team]: { pass: true } }, playing: '' })
+};
+}
+}
+</script>
+</body>
+</html>

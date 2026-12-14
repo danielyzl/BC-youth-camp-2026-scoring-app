@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Card style options</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 1000px; height: 1400px; box-sizing: border-box; padding: 40px; background: #F5F6F1; color: #1D2318; font-family: 'Bricolage Grotesque', system-ui, sans-serif; display: flex; flex-direction: column; gap: 40px">
+<div style="display: flex; flex-direction: column; gap: 8px; max-width: 720px">
+<h1 style="margin: 0; font-size: 34px; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em">Card styles, three directions</h1>
+<p style="margin: 0; font-size: 16px; line-height: 1.45; color: #3C4436">Each option shows one power card (Living Water) and one attack card (Bird Is Hungry). Tribe colours are left off the cards on purpose, so a card is never mistaken for a tribe. Attack cards use a dark blue (#44566F), a different blue from the Living Water tribe's. Pick a layout and I'll apply it to all 16 cards.</p>
+</div>
+<div style="display: flex; gap: 28px; align-items: flex-start">
+<div style="width: 300px; flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; padding-top: 8px">
+<h2 style="margin: 0; font-size: 24px; line-height: 1.15; font-weight: 800">Option A: Cream and blue</h2>
+<p style="margin: 0; font-size: 16px; line-height: 1.45; color: #3C4436">Follows the welcome screen. Power cards are cream with logo green; attack cards are a dark blue with cream lettering.</p>
+</div>
+<div style="width: 240px; height: 340px; box-sizing: border-box; border: 3px solid #3C4436; border-radius: 16px; background: #ECE5D4; overflow: hidden; display: flex; flex-direction: column">
+<div style="height: 30px; flex-shrink: 0; padding: 0 12px; display: flex; align-items: center; background: #457B53; color: #F7F2E6; font-size: 13px; font-weight: 700">Power</div>
+<div style="flex: 1; padding: 16px 16px 0; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center">
+<span style="width: 76px; height: 76px; flex-shrink: 0; box-sizing: border-box; border-radius: 38px; border: 3px solid #3C4436; background: #457B53; display: flex; align-items: center; justify-content: center"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#ECE5D4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c3 4 6 7 6 10a6 6 0 0 1-12 0c0-3 3-6 6-10z"/></svg></span>
+<div style="font-size: 21px; line-height: 1.1; font-weight: 800; color: #1D2318">Living Water</div>
+<div style="font-size: 14px; line-height: 1.35; color: #3C4436">Protects you from the next attack.</div>
+</div>
+<div style="margin: 0 14px; height: 42px; flex-shrink: 0; border-top: 2px dashed #8A9381; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: #2F5A3C">Play at end of day</div>
+</div>
+<div style="width: 240px; height: 340px; box-sizing: border-box; border: 3px solid #44566F; border-radius: 16px; background: #44566F; overflow: hidden; display: flex; flex-direction: column">
+<div style="height: 30px; flex-shrink: 0; padding: 0 12px; display: flex; align-items: center; background: #ECE5D4; color: #44566F; font-size: 13px; font-weight: 700">Attack</div>
+<div style="flex: 1; padding: 16px 16px 0; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center">
+<span style="width: 76px; height: 76px; flex-shrink: 0; box-sizing: border-box; border-radius: 38px; border: 3px solid #ECE5D4; background: #ECE5D4; display: flex; align-items: center; justify-content: center"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#44566F" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18c0-8 6-13 16-13 0 8-5 14-12 14zM4 20l8-8"/></svg></span>
+<div style="font-size: 21px; line-height: 1.1; font-weight: 800; color: #ECE5D4">Bird Is Hungry</div>
+<div style="font-size: 14px; line-height: 1.35; color: #F1EADB">Steal 5% of the seeds from another tribe.</div>
+</div>
+<div style="margin: 0 14px; height: 42px; flex-shrink: 0; border-top: 2px dashed #C9B8A4; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: #ECE5D4">Target: another tribe</div>
+</div>
+</div>
+<div style="display: flex; gap: 28px; align-items: flex-start">
+<div style="width: 300px; flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; padding-top: 8px">
+<h2 style="margin: 0; font-size: 24px; line-height: 1.15; font-weight: 800">Option B: Colour block</h2>
+<p style="margin: 0; font-size: 16px; line-height: 1.45; color: #3C4436">A big colour block carries the icon, so the card reads from across a table. Light body, green block for power, dark blue block for attack.</p>
+</div>
+<div style="width: 240px; height: 340px; box-sizing: border-box; border: 3px solid #3C4436; border-radius: 16px; background: #FFFFFF; overflow: hidden; display: flex; flex-direction: column">
+<div style="height: 148px; flex-shrink: 0; position: relative; background: #457B53; display: flex; align-items: center; justify-content: center">
+<span style="position: absolute; top: 10px; left: 12px; font-size: 13px; font-weight: 700; color: #ECE5D4">Power</span>
+<svg width="84" height="84" viewBox="0 0 24 24" fill="none" stroke="#ECE5D4" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c3 4 6 7 6 10a6 6 0 0 1-12 0c0-3 3-6 6-10z"/></svg>
+</div>
+<div style="flex: 1; padding: 14px 16px 0; display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 22px; line-height: 1.1; font-weight: 800; color: #1D2318">Living Water</div>
+<div style="font-size: 14px; line-height: 1.35; color: #3C4436">Protects you from the next attack.</div>
+</div>
+<div style="margin: 0 14px; height: 42px; flex-shrink: 0; border-top: 2px dashed #8A9381; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: #2F5A3C">Play at end of day</div>
+</div>
+<div style="width: 240px; height: 340px; box-sizing: border-box; border: 3px solid #44566F; border-radius: 16px; background: #FFFFFF; overflow: hidden; display: flex; flex-direction: column">
+<div style="height: 148px; flex-shrink: 0; position: relative; background: #44566F; display: flex; align-items: center; justify-content: center">
+<span style="position: absolute; top: 10px; left: 12px; font-size: 13px; font-weight: 700; color: #ECE5D4">Attack</span>
+<svg width="84" height="84" viewBox="0 0 24 24" fill="none" stroke="#ECE5D4" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18c0-8 6-13 16-13 0 8-5 14-12 14zM4 20l8-8"/></svg>
+</div>
+<div style="flex: 1; padding: 14px 16px 0; display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 22px; line-height: 1.1; font-weight: 800; color: #1D2318">Bird Is Hungry</div>
+<div style="font-size: 14px; line-height: 1.35; color: #3C4436">Steal 5% of the seeds from another tribe.</div>
+</div>
+<div style="margin: 0 14px; height: 42px; flex-shrink: 0; border-top: 2px dashed #8A9381; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: #44566F">Target: another tribe</div>
+</div>
+</div>
+<div style="display: flex; gap: 28px; align-items: flex-start">
+<div style="width: 300px; flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; padding-top: 8px">
+<h2 style="margin: 0; font-size: 24px; line-height: 1.15; font-weight: 800">Option C: Seed packet</h2>
+<p style="margin: 0; font-size: 16px; line-height: 1.45; color: #3C4436">Plays on the seed theme: a zigzag-cut packet top and a white label panel for the icon and name.</p>
+</div>
+<div style="width: 240px; height: 340px; box-sizing: border-box; border: 3px solid #3C4436; border-radius: 16px; background: #ECE5D4; overflow: hidden; display: flex; flex-direction: column">
+<div style="height: 34px; flex-shrink: 0; padding: 0 12px; display: flex; align-items: center; background: #457B53; color: #ECE5D4; font-size: 13px; font-weight: 700">Power</div>
+<svg width="100%" height="10" viewBox="0 0 234 10" preserveAspectRatio="none" aria-hidden="true" style="display: block; flex-shrink: 0"><path d="M0 0 L9 10 L18 0 L27 10 L36 0 L45 10 L54 0 L63 10 L72 0 L81 10 L90 0 L99 10 L108 0 L117 10 L126 0 L135 10 L144 0 L153 10 L162 0 L171 10 L180 0 L189 10 L198 0 L207 10 L216 0 L225 10 L234 0Z" fill="#457B53"/></svg>
+<div style="margin: 12px 14px 0; padding: 12px 10px; box-sizing: border-box; border: 2px solid #3C4436; border-radius: 12px; background: #FFFFFF; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center">
+<span style="width: 60px; height: 60px; box-sizing: border-box; border-radius: 30px; background: #457B53; display: flex; align-items: center; justify-content: center"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#ECE5D4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c3 4 6 7 6 10a6 6 0 0 1-12 0c0-3 3-6 6-10z"/></svg></span>
+<div style="font-size: 21px; line-height: 1.1; font-weight: 800; color: #1D2318">Living Water</div>
+</div>
+<div style="flex: 1; padding: 10px 18px 0; font-size: 14px; line-height: 1.35; text-align: center; color: #3C4436">Protects you from the next attack.</div>
+<div style="margin: 0 14px; height: 42px; flex-shrink: 0; border-top: 2px dashed #8A9381; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: #2F5A3C">Play at end of day</div>
+</div>
+<div style="width: 240px; height: 340px; box-sizing: border-box; border: 3px solid #44566F; border-radius: 16px; background: #ECE5D4; overflow: hidden; display: flex; flex-direction: column">
+<div style="height: 34px; flex-shrink: 0; padding: 0 12px; display: flex; align-items: center; background: #44566F; color: #ECE5D4; font-size: 13px; font-weight: 700">Attack</div>
+<svg width="100%" height="10" viewBox="0 0 234 10" preserveAspectRatio="none" aria-hidden="true" style="display: block; flex-shrink: 0"><path d="M0 0 L9 10 L18 0 L27 10 L36 0 L45 10 L54 0 L63 10 L72 0 L81 10 L90 0 L99 10 L108 0 L117 10 L126 0 L135 10 L144 0 L153 10 L162 0 L171 10 L180 0 L189 10 L198 0 L207 10 L216 0 L225 10 L234 0Z" fill="#44566F"/></svg>
+<div style="margin: 12px 14px 0; padding: 12px 10px; box-sizing: border-box; border: 2px solid #44566F; border-radius: 12px; background: #FFFFFF; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center">
+<span style="width: 60px; height: 60px; box-sizing: border-box; border-radius: 30px; background: #44566F; display: flex; align-items: center; justify-content: center"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#ECE5D4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18c0-8 6-13 16-13 0 8-5 14-12 14zM4 20l8-8"/></svg></span>
+<div style="font-size: 21px; line-height: 1.1; font-weight: 800; color: #1D2318">Bird Is Hungry</div>
+</div>
+<div style="flex: 1; padding: 10px 18px 0; font-size: 14px; line-height: 1.35; text-align: center; color: #3C4436">Steal 5% of the seeds from another tribe.</div>
+<div style="margin: 0 14px; height: 42px; flex-shrink: 0; border-top: 2px dashed #8A9381; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: #44566F">Target: another tribe</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1000,"height":1400}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

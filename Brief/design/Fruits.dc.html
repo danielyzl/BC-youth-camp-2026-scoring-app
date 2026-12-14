@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Award fruit</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button,input,select{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 1500px; box-sizing: border-box; padding: 20px 20px 32px; background: #F5F6F1; color: #1D2318; font-family: 'Bricolage Grotesque', system-ui, sans-serif; display: flex; flex-direction: column; gap: 16px">
+
+<div style="display: flex; flex-direction: column; gap: 2px">
+<a href="Main.dc.html" style="align-self: flex-start; min-height: 44px; display: inline-flex; align-items: center; font-size: 15px; font-weight: 700; color: #1D2318">Back to scores</a>
+<h1 style="margin: 0; font-size: 30px; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em">Award fruit</h1>
+<div style="font-size: 16px; font-weight: 600; color: #5A6354">Day 2</div>
+</div>
+
+<div role="group" aria-label="Kind of award" style="display: flex; height: 48px; box-sizing: border-box; border: 2px solid #1D2318; border-radius: 14px; overflow: hidden; flex-shrink: 0">
+<button type="button" onClick="{{ showOne }}" aria-pressed="{{ isOne }}" style="flex: 1; border: none; font-size: 16px; font-weight: 700; cursor: pointer; background: {{ oneBg }}; color: {{ oneFg }}">One award</button>
+<button type="button" onClick="{{ showDay4 }}" aria-pressed="{{ isDay4 }}" style="flex: 1; border: none; font-size: 16px; font-weight: 700; cursor: pointer; background: {{ d4Bg }}; color: {{ d4Fg }}">Day 4 categories</button>
+</div>
+
+<sc-if value="{{ msg }}" hint-placeholder-val="{{ false }}">
+<div role="status" style="padding: 10px 14px; border-radius: 14px; border: 2px solid #2F5A3C; background: #FFFFFF; font-size: 15px; font-weight: 700; color: #2F5A3C">{{ msg }}</div>
+</sc-if>
+
+<sc-if value="{{ isOne }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 16px">
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="game" style="font-size: 16px; font-weight: 700">Game</label>
+<select id="game" onChange="{{ setGame }}" style="height: 52px; box-sizing: border-box; padding: 0 14px; border-radius: 12px; border: 1.5px solid #8A9381; background: #FFFFFF; color: #1D2318; font-size: 17px; font-weight: 600">
+<sc-for list="{{ games }}" as="g" hint-placeholder-count="4"><option value="{{ g.name }}" selected="{{ g.on }}">{{ g.name }}</option></sc-for>
+</select>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 16px; font-weight: 700">Which tribe gets it?</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+<sc-for list="{{ tribes }}" as="t" hint-placeholder-count="4">
+<button type="button" onClick="{{ t.pick }}" aria-pressed="{{ t.on }}" style="min-height: 60px; box-sizing: border-box; padding: 8px 12px; border-radius: 14px; text-align: left; font-size: 17px; line-height: 1.1; font-weight: 800; cursor: pointer; border: 3px solid {{ t.edge }}; background: {{ t.bg }}; color: {{ t.fg }}">{{ t.name }}</button>
+</sc-for>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 16px; font-weight: 700">Which fruit?</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+<sc-for list="{{ fruits }}" as="f" hint-placeholder-count="3">
+<button type="button" onClick="{{ f.pick }}" aria-pressed="{{ f.on }}" style="min-height: 64px; box-sizing: border-box; padding: 6px; border-radius: 14px; font-size: 16px; font-weight: 800; line-height: 1.15; cursor: pointer; border: 2px solid #1D2318; background: {{ f.bg }}; color: {{ f.fg }}">{{ f.name }}<br><span style="font-size: 13px; font-weight: 600">{{ f.pct }} bonus</span></button>
+</sc-for>
+</div>
+</div>
+
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
+<span style="font-size: 16px; font-weight: 700">How many?</span>
+<span style="display: flex; align-items: center; gap: 12px">
+<button type="button" onClick="{{ less }}" aria-label="One fewer" style="width: 48px; height: 48px; border-radius: 14px; border: 2px solid #1D2318; background: #FFFFFF; font-size: 24px; font-weight: 700; cursor: pointer; color: #1D2318">-</button>
+<span style="min-width: 32px; text-align: center; font-size: 26px; font-weight: 800">{{ count }}</span>
+<button type="button" onClick="{{ more }}" aria-label="One more" style="width: 48px; height: 48px; border-radius: 14px; border: 2px solid #1D2318; background: #FFFFFF; font-size: 24px; font-weight: 700; cursor: pointer; color: #1D2318">+</button>
+</span>
+</div>
+
+<div style="padding: 12px 14px; border-radius: 14px; background: #FFFFFF; border: 1.5px solid #D9DDD0; font-size: 15px; line-height: 1.4; color: #3C4436; min-height: 66px">{{ preview }}</div>
+
+<sc-if value="{{ canAward }}" hint-placeholder-val="{{ false }}">
+<button type="button" onClick="{{ award }}" style="height: 56px; border-radius: 16px; border: none; background: #1D2318; color: #FFFFFF; font-size: 18px; font-weight: 700; cursor: pointer">Award fruit</button>
+</sc-if>
+<sc-if value="{{ cannotAward }}" hint-placeholder-val="{{ true }}">
+<div style="height: 56px; box-sizing: border-box; border-radius: 16px; border: 1.5px dashed #8A9381; color: #5A6354; font-size: 17px; font-weight: 600; display: flex; align-items: center; justify-content: center">{{ missing }}</div>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{ isDay4 }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="cat" style="font-size: 16px; font-weight: 700">Category</label>
+<select id="cat" onChange="{{ setCat }}" style="height: 52px; box-sizing: border-box; padding: 0 14px; border-radius: 12px; border: 1.5px solid #8A9381; background: #FFFFFF; color: #1D2318; font-size: 17px; font-weight: 600">
+<sc-for list="{{ cats }}" as="c" hint-placeholder-count="3"><option value="{{ c.name }}" selected="{{ c.on }}">{{ c.name }}</option></sc-for>
+</select>
+</div>
+<p style="margin: 0; font-size: 15px; line-height: 1.4; color: #3C4436">Tap the tribes from best to worst. 1st gets a grape, 2nd an apple, 3rd a watermelon. The last tribe gets no fruit.</p>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+<sc-for list="{{ d4tiles }}" as="t" hint-placeholder-count="4">
+<button type="button" onClick="{{ t.tap }}" aria-label="{{ t.aria }}" style="min-height: 110px; box-sizing: border-box; padding: 10px 12px; border-radius: 16px; text-align: left; cursor: pointer; display: flex; flex-direction: column; justify-content: space-between; border: 3px solid {{ t.edge }}; background: {{ t.bg }}; color: {{ t.fg }}">
+<span style="font-size: 32px; line-height: 1; font-weight: 800">{{ t.place }}</span>
+<span style="display: flex; flex-direction: column"><span style="font-size: 17px; line-height: 1.1; font-weight: 800">{{ t.name }}</span><span style="font-size: 14px; font-weight: 600">{{ t.fruit }}</span></span>
+</button>
+</sc-for>
+</div>
+<sc-if value="{{ d4Ready }}" hint-placeholder-val="{{ false }}">
+<button type="button" onClick="{{ awardD4 }}" style="height: 56px; border-radius: 16px; border: none; background: #1D2318; color: #FFFFFF; font-size: 18px; font-weight: 700; cursor: pointer">Award fruits</button>
+</sc-if>
+<sc-if value="{{ d4NotReady }}" hint-placeholder-val="{{ true }}">
+<div style="height: 56px; box-sizing: border-box; border-radius: 16px; border: 1.5px dashed #8A9381; color: #5A6354; font-size: 17px; font-weight: 600; display: flex; align-items: center; justify-content: center">{{ d4Missing }}</div>
+</sc-if>
+<button type="button" onClick="{{ d4Reset }}" style="align-self: flex-start; min-height: 44px; border: none; background: transparent; color: #1D2318; font-size: 15px; font-weight: 700; text-decoration: underline; cursor: pointer">Start over</button>
+</div>
+</sc-if>
+
+<div style="display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; justify-content: space-between; min-height: 44px">
+<h2 style="margin: 0; font-size: 18px; font-weight: 700">Recent fruit awards</h2>
+<button type="button" onClick="{{ undo }}" style="min-height: 44px; border: none; background: transparent; color: #1D2318; font-size: 15px; font-weight: 700; text-decoration: underline; cursor: pointer">Undo last fruit award</button>
+</div>
+<sc-for list="{{ recent }}" as="r" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 12px; min-height: 56px; border-top: 1px solid #D9DDD0">
+<span style="width: 14px; height: 32px; box-sizing: border-box; border-radius: 6px; flex-shrink: 0; background: {{ r.bg }}; border: 2px solid {{ r.edge }}"></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 16px; font-weight: 700">{{ r.title }}</span><span style="font-size: 13px; color: #5A6354">{{ r.sub }}</span></span>
+</div>
+</sc-for>
+</div>
+
+<nav aria-label="Main" style="margin: auto -20px -32px; height: 68px; flex-shrink: 0; box-sizing: border-box; display: flex; background: #FFFFFF; border-top: 1px solid #D9DDD0">
+<a href="Main.dc.html" aria-current="page" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; font-size: 12px; font-weight: 800; color: #1D2318; box-shadow: inset 0 3px 0 #1D2318"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg><span>Scores</span></a>
+<a href="Cards.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; font-size: 12px; font-weight: 600; color: #5A6354"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="12" height="14" rx="2"/><path d="M8 3h11a2 2 0 0 1 2 2v12"/></svg><span>Cards</span></a>
+<a href="Games.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; font-size: 12px; font-weight: 600; color: #5A6354"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg><span>Games</span></a>
+<a href="Tally.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; font-size: 12px; font-weight: 600; color: #5A6354"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg><span>Tally</span></a>
+<a href="Board.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; font-size: 12px; font-weight: 600; color: #5A6354"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M9 20h6"/></svg><span>Board</span></a>
+</nav>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1500}}'>
+class Component extends DCLogic {
+renderVals() {
+  const st = this.state || {};
+  const view = st.view || 'one';
+  const game = st.game || 'Night Games';
+  const tribe = st.tribe || '';
+  const fruit = st.fruit || '';
+  const count = st.count || 1;
+  const order = st.order || [];
+  const cat = st.cat || 'Spiritual Engagement';
+  const msg = st.msg || '';
+  // Placeholder numbers: subtotal before fruit bonus, and fruits already held.
+  const TR = [
+    { id: 'sf', name: 'Spiritual Fervour', bg: '#D2573F', fg: '#FFFFFF', pre: 370, f: { Grape: 0, Apple: 1, Watermelon: 0 } },
+    { id: 'lw', name: 'Living Water', bg: '#2D4A9C', fg: '#FFFFFF', pre: 490, f: { Grape: 1, Apple: 1, Watermelon: 0 } },
+    { id: 'mw', name: 'Mighty Wind', bg: '#E0A030', fg: '#1D2318', pre: 380, f: { Grape: 0, Apple: 0, Watermelon: 1 } },
+    { id: 'ff', name: 'Firm Foundation', bg: '#2F6B2F', fg: '#FFFFFF', pre: 408, f: { Grape: 2, Apple: 0, Watermelon: 0 } }
+  ];
+  const FR = [{ name: 'Grape', p: 0.05 }, { name: 'Apple', p: 0.03 }, { name: 'Watermelon', p: 0.01 }];
+  const pctOf = (f) => FR.reduce((a, x) => a + (f[x.name] || 0) * x.p, 0);
+  const tr = (id) => TR.find((t) => t.id === id);
+  const awards = st.awards || [
+    { t: 'lw', fruit: 'Grape', count: 1, game: 'Night Games', when: 'Today 21:55', by: 'Grace', base: true },
+    { t: 'sf', fruit: 'Apple', count: 1, game: 'Dirty Games', when: 'Yesterday 16:30', by: 'Grace', base: true }
+  ];
+  const held = (id) => { const f = { ...tr(id).f }; awards.forEach((a) => { if (!a.base && a.t === id) f[a.fruit] += a.count; }); return f; };
+  const setMsg = (m) => ({ msg: m });
+  const games = ['Night Games', 'Dirty Games', 'Mass Game', 'Amazing Race', 'Cheer Competition'].map((n) => ({ name: n, on: n === game }));
+  const tribes = TR.map((t) => ({ name: t.name, on: tribe === t.id, bg: tribe === t.id ? t.bg : '#FFFFFF', fg: tribe === t.id ? t.fg : '#1D2318', edge: t.bg, pick: () => this.setState({ tribe: t.id, msg: '' }) }));
+  const fruits = FR.map((x) => ({ name: x.name, pct: Math.round(x.p * 100) + '%', on: fruit === x.name, bg: fruit === x.name ? '#1D2318' : '#FFFFFF', fg: fruit === x.name ? '#FFFFFF' : '#1D2318', pick: () => this.setState({ fruit: x.name, msg: '' }) }));
+  let preview = 'Choose a tribe and a fruit to see the new bonus.';
+  if (tribe && fruit) {
+    const t = tr(tribe);
+    const f0 = held(tribe);
+    const f1 = { ...f0, [fruit]: f0[fruit] + count };
+    const b0 = Math.round(t.pre * pctOf(f0));
+    const b1 = Math.round(t.pre * pctOf(f1));
+    preview = t.name + ' has ' + t.pre + ' seeds before fruit. Fruit bonus now +' + b0 + ' (' + Math.round(pctOf(f0) * 100) + '%). After this award +' + b1 + ' (' + Math.round(pctOf(f1) * 100) + '%), making ' + (t.pre + b1) + ' in total.';
+  }
+  const canAward = !!tribe && !!fruit;
+  const missing = !tribe ? 'Choose a tribe' : 'Choose a fruit';
+  const PL = ['1st', '2nd', '3rd', '4th'];
+  const FP = ['Grape', 'Apple', 'Watermelon', 'No fruit'];
+  const d4tiles = TR.map((t) => {
+    const i = order.indexOf(t.id);
+    const placed = i > -1;
+    return {
+      name: t.name, place: placed ? PL[i] : '-', fruit: placed ? FP[i] : 'Not placed yet',
+      bg: placed ? t.bg : '#FFFFFF', fg: placed ? t.fg : '#1D2318', edge: t.bg,
+      aria: t.name + (placed ? ', ' + PL[i] + ', ' + FP[i] : ', not placed yet'),
+      tap: () => this.setState({ order: placed ? order.filter((x) => x !== t.id) : [...order, t.id], msg: '' })
+    };
+  });
+  const cats = ['Spiritual Engagement', 'Cheers & Energy', 'Discipline'].map((n) => ({ name: n, on: n === cat }));
+  const d4Ready = order.length === 4;
+  const when = 'Now';
+  const recent = awards.slice().reverse().slice(0, 4).map((a) => ({ title: a.fruit + (a.count > 1 ? ' x' + a.count : '') + ' to ' + tr(a.t).name, sub: a.game + '. ' + a.when + ', entered by ' + a.by, bg: tr(a.t).bg, edge: tr(a.t).bg }));
+  return {
+    isOne: view === 'one', isDay4: view === 'day4',
+    oneBg: view === 'one' ? '#1D2318' : 'transparent', oneFg: view === 'one' ? '#FFFFFF' : '#1D2318',
+    d4Bg: view === 'day4' ? '#1D2318' : 'transparent', d4Fg: view === 'day4' ? '#FFFFFF' : '#1D2318',
+    showOne: () => this.setState({ view: 'one', msg: '' }), showDay4: () => this.setState({ view: 'day4', msg: '' }),
+    msg, games, tribes, fruits, count, preview, canAward, cannotAward: !canAward, missing,
+    setGame: (e) => this.setState({ game: e.target.value }),
+    less: () => this.setState({ count: Math.max(1, count - 1) }), more: () => this.setState({ count: Math.min(9, count + 1) }),
+    award: () => this.setState({ awards: [...awards, { t: tribe, fruit, count, game, when, by: 'Grace' }], tribe: '', fruit: '', count: 1, msg: fruit + (count > 1 ? ' x' + count : '') + ' awarded to ' + tr(tribe).name + '.' }),
+    cats, setCat: (e) => this.setState({ cat: e.target.value }), d4tiles, d4Ready, d4NotReady: !d4Ready,
+    d4Missing: (4 - order.length) + ' more to place',
+    d4Reset: () => this.setState({ order: [], msg: '' }),
+    awardD4: () => this.setState({ awards: [...awards, ...order.slice(0, 3).map((id, i) => ({ t: id, fruit: FP[i], count: 1, game: 'Day 4: ' + cat, when, by: 'Grace' }))], order: [], msg: 'Fruits awarded for ' + cat + '.' }),
+    recent,
+    undo: () => this.setState({ awards: awards.filter((a, i) => !(i === awards.length - 1 && !a.base)), msg: awards.length && !awards[awards.length - 1].base ? 'Last fruit award undone.' : 'Nothing from this session to undo.' })
+  };
+}
+}
+</script>
+</body>
+</html>

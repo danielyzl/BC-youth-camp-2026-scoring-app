@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scores: award a segment</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button,input,select{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 1930px; box-sizing: border-box; padding: 20px 20px 32px; background: #F5F6F1; color: #1D2318; font-family: 'Bricolage Grotesque', system-ui, sans-serif; display: flex; flex-direction: column; gap: 16px">
+
+<div style="display: flex; flex-direction: column; gap: 2px">
+<div style="position: relative; display: flex; align-items: center">
+<select aria-label="Segment" value="{{ seg }}" onChange="{{ setSeg }}" style="appearance: none; -webkit-appearance: none; width: 100%; height: 48px; border: none; background: transparent; padding: 0 36px 0 0; font-size: 30px; font-weight: 800; letter-spacing: -0.02em; color: #1D2318">
+<option value="dirty">Dirty Games</option>
+<option value="night">Night Games</option>
+<option value="race">Amazing Race</option>
+</select>
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1D2318" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="position: absolute; right: 6px; pointer-events: none"><path d="M6 9l6 6 6-6"/></svg>
+</div>
+<div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+<span style="font-size: 16px; font-weight: 600; color: #5A6354">{{ dayLine }}</span>
+<span style="height: 28px; box-sizing: border-box; padding: 0 12px; border-radius: 14px; display: inline-flex; align-items: center; font-size: 14px; font-weight: 700; border: {{ statusBorder }}; background: {{ statusBg }}; color: {{ statusFg }}">{{ statusText }}</span>
+</div>
+</div>
+
+<sc-if value="{{ showRocky }}" hint-placeholder-val="{{ true }}">
+<div role="note" style="padding: 10px 14px; border-radius: 14px; border: 2px solid #1D2318; background: #FFFFFF; font-size: 15px; line-height: 1.35">
+<span style="font-weight: 800">Rocky Ground:</span> Mighty Wind's next award is halved. The seeds below are already halved. You can still edit them.
+</div>
+</sc-if>
+<sc-if value="{{ showScoredNote }}" hint-placeholder-val="{{ false }}">
+<div role="note" style="padding: 10px 14px; border-radius: 14px; border: 1.5px dashed #8A9381; font-size: 15px; line-height: 1.35; color: #3C4436">This game is already scored. To score it again, undo the last award first.</div>
+</sc-if>
+
+<div role="group" aria-label="Score by" style="display: flex; height: 48px; box-sizing: border-box; border: 2px solid #1D2318; border-radius: 14px; overflow: hidden; flex-shrink: 0">
+<button type="button" onClick="{{ setTribe }}" aria-pressed="{{ isTribe }}" style="flex: 1; border: none; font-size: 16px; font-weight: 700; cursor: pointer; background: {{ tribeBg }}; color: {{ tribeFg }}">4 tribes</button>
+<button type="button" onClick="{{ setGroup }}" aria-pressed="{{ isGroup }}" style="flex: 1; border: none; font-size: 16px; font-weight: 700; cursor: pointer; background: {{ groupBg }}; color: {{ groupFg }}">8 groups</button>
+</div>
+
+<sc-if value="{{ isRace }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px">
+<span style="font-size: 17px; font-weight: 800">{{ stationTitle }}</span>
+<span style="font-size: 14px; color: #5A6354">{{ stationDone }}</span>
+</div>
+<div role="group" aria-label="Station" style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{ stations }}" as="x" hint-placeholder-count="9">
+<button type="button" onClick="{{ x.tap }}" aria-pressed="{{ x.on }}" aria-label="{{ x.aria }}" style="height: 48px; box-sizing: border-box; border-radius: 12px; font-size: 17px; font-weight: 800; cursor: pointer; border: {{ x.border }}; background: {{ x.bg }}; color: {{ x.fg }}">{{ x.n }}</button>
+</sc-for>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 14px; background: #FFFFFF; border: 1.5px solid #D9DDD0">
+<span style="font-size: 14px; font-weight: 700">Amazing Race so far (stations 1 to 3)</span>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px">
+<sc-for list="{{ raceSums }}" as="q" hint-placeholder-count="4">
+<span style="display: flex; align-items: center; gap: 8px; font-size: 14px"><span style="width: 8px; height: 20px; box-sizing: border-box; border-radius: 4px; background: {{ q.bg }}; border: 2px solid {{ q.edge }}"></span><span style="flex: 1; min-width: 0">{{ q.name }}</span><span style="font-weight: 800">{{ q.sum }}</span></span>
+</sc-for>
+</div>
+</div>
+<p style="margin: 0; font-size: 13px; line-height: 1.35; color: #5A6354">Each station is scored on its own. The race total is the sum of its stations. Filled grey = already scored.</p>
+</div>
+</sc-if>
+
+<div style="display: flex; flex-direction: column; gap: 10px">
+<p style="margin: 0; font-size: 16px; line-height: 1.35; font-weight: 500; color: #3C4436">{{ hint }}</p>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<sc-for list="{{ tiles }}" as="t" hint-placeholder-count="8">
+<button type="button" onClick="{{ t.tap }}" aria-label="{{ t.aria }}" style="height: {{ tileH }}; box-sizing: border-box; border-radius: 18px; padding: 12px 14px; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; text-align: left; cursor: pointer; border: 3px {{ t.borderStyle }} {{ t.edge }}; background: {{ t.bg }}; color: {{ t.fg }}">
+<span style="font-size: {{ numSize }}; line-height: 0.9; font-weight: 800; letter-spacing: -0.04em">{{ t.rankText }}</span>
+<span style="display: flex; flex-direction: column; gap: 1px">
+<span style="font-size: {{ nameSize }}; line-height: 1.15; font-weight: 700">{{ t.name }}</span>
+<span style="font-size: 13px; line-height: 1.15; font-weight: 500">{{ t.sub }}</span>
+</span>
+</button>
+</sc-for>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column">
+<p style="margin: 0 0 8px; font-size: 14px; line-height: 1.35; color: #5A6354">Seeds come from the game's preset. Change a number to adjust. Equal numbers share a placing.</p>
+<sc-for list="{{ rows }}" as="r" hint-placeholder-count="8">
+<div style="display: flex; align-items: center; gap: 12px; min-height: 60px; border-top: 1px solid #D9DDD0">
+<span style="width: 48px; display: flex; flex-direction: column">
+<span style="font-size: 22px; line-height: 1.05; font-weight: 800">{{ r.place }}</span>
+<span style="font-size: 12px; font-weight: 600; color: #5A6354">{{ r.tied }}</span>
+</span>
+<span style="width: 14px; height: 36px; box-sizing: border-box; border-radius: 6px; flex-shrink: 0; background: {{ r.bg }}; border: 2px solid {{ r.edge }}"></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 17px; line-height: 1.15; font-weight: 700">{{ r.name }}</span>
+<span style="font-size: 13px; line-height: 1.25; color: #5A6354">{{ r.sub }}</span>
+</span>
+<input type="number" inputmode="numeric" aria-label="{{ r.aria }}" placeholder="–" value="{{ r.seeds }}" disabled="{{ r.disabled }}" onChange="{{ r.setSeeds }}" style="width: 88px; height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 10px; border: {{ r.inputBorder }}; background: {{ r.inputBg }}; color: #1D2318; font-size: 17px; font-weight: 700">
+</div>
+</sc-for>
+</div>
+
+<sc-if value="{{ showSums }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 14px; background: #FFFFFF; border: 1.5px solid #D9DDD0">
+<span style="font-size: 15px; font-weight: 700">Tribe totals from this game</span>
+<sc-for list="{{ sums }}" as="q" hint-placeholder-count="4">
+<span style="display: flex; align-items: center; gap: 10px; min-height: 30px; font-size: 15px"><span style="width: 8px; height: 20px; box-sizing: border-box; border-radius: 4px; background: {{ q.bg }}; border: 2px solid {{ q.edge }}"></span><span style="flex: 1; min-width: 0">{{ q.name }}<span style="color: #5A6354"> {{ q.note }}</span></span><span style="font-weight: 800">{{ q.sum }}</span></span>
+</sc-for>
+</div>
+</sc-if>
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<sc-if value="{{ ready }}" hint-placeholder-val="{{ false }}">
+<button type="button" style="height: 56px; border-radius: 16px; border: none; background: #1D2318; color: #FFFFFF; font-size: 18px; font-weight: 700; cursor: pointer">Award seeds</button>
+</sc-if>
+<sc-if value="{{ notReady }}" hint-placeholder-val="{{ true }}">
+<button type="button" disabled style="height: 56px; border-radius: 16px; border: 1.5px dashed #8A9381; background: transparent; color: #5A6354; font-size: 18px; font-weight: 600">{{ missing }}</button>
+</sc-if>
+<div style="display: flex; align-items: center; justify-content: space-between; min-height: 44px; color: #5A6354">
+<span style="font-size: 13px; line-height: 1.3">Last award: Mass Game, Day 1</span>
+<div style="display: flex; gap: 4px">
+<button type="button" onClick="{{ reset }}" style="height: 44px; white-space: nowrap; padding: 0 10px; border: none; background: transparent; color: #1D2318; font-size: 15px; font-weight: 700; text-decoration: underline; cursor: pointer">Start over</button>
+<button type="button" style="height: 44px; white-space: nowrap; padding: 0 10px; border: none; background: transparent; color: #1D2318; font-size: 15px; font-weight: 700; text-decoration: underline; cursor: pointer">Undo last award</button>
+</div>
+</div>
+<a href="Fruits.dc.html" style="height: 52px; border-radius: 16px; border: 2px solid #1D2318; color: #1D2318; font-size: 17px; font-weight: 700; text-decoration: none; display: flex; align-items: center; justify-content: center">Award fruit for this game</a>
+</div>
+
+<nav aria-label="Main" style="margin: auto -20px -32px; height: 68px; flex-shrink: 0; box-sizing: border-box; display: flex; background: #FFFFFF; border-top: 1px solid #D9DDD0">
+<a href="Main.dc.html" aria-current="page" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; font-size: 12px; font-weight: 800; color: #1D2318; box-shadow: inset 0 3px 0 #1D2318"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg><span>Scores</span></a>
+<a href="Cards.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; font-size: 12px; font-weight: 600; color: #5A6354"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="12" height="14" rx="2"/><path d="M8 3h11a2 2 0 0 1 2 2v12"/></svg><span>Cards</span></a>
+<a href="Games.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; font-size: 12px; font-weight: 600; color: #5A6354"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg><span>Games</span></a>
+<a href="Tally.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; font-size: 12px; font-weight: 600; color: #5A6354"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg><span>Tally</span></a>
+<a href="Board.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; font-size: 12px; font-weight: 600; color: #5A6354"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M9 20h6"/></svg><span>Board</span></a>
+</nav>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1930}}'>
+class Component extends DCLogic {
+renderVals() {
+const INK = '#1D2318';
+const TRIBES = [
+{ id: 't1', name: 'Spiritual Fervour', color: '#D2573F', fg: '#FFFFFF', edge: '#D2573F' },
+{ id: 't2', name: 'Living Water', color: '#2D4A9C', fg: '#FFFFFF', edge: '#2D4A9C' },
+{ id: 't3', name: 'Mighty Wind', color: '#E0A030', fg: INK, edge: '#E0A030' },
+{ id: 't4', name: 'Firm Foundation', color: '#2F6B2F', fg: '#FFFFFF', edge: '#2F6B2F' }
+];
+const GROUPS = [];
+TRIBES.forEach((t) => ['a', 'b'].forEach((g) => GROUPS.push({ id: t.id + g, tribe: t, sub: 'Group ' + g.toUpperCase() })));
+const PRESETS = {
+dirty: { tribe: [100, 80, 60, 40], group: [100, 90, 80, 70, 60, 50, 40, 30] },
+night: { tribe: [120, 100, 80, 60], group: [100, 90, 80, 70, 60, 50, 40, 30] },
+race: { tribe: [150, 120, 90, 60], group: [150, 135, 120, 105, 90, 75, 60, 45] }
+};
+const ORD = (n) => n + (n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th');
+const st = this.state || {};
+const seg = st.seg || 'night';
+const station = st.station || 4;
+const DONE = [1, 2, 3];
+const isRace = seg === 'race';
+const mode = st.mode || 'tribe';
+const isGroup = mode === 'group';
+const preset = PRESETS[seg][mode];
+const noun = isGroup ? 'group' : 'tribe';
+const ents = isGroup
+? GROUPS.map((g) => ({ id: g.id, tribe: g.tribe, name: g.tribe.name, sub: g.sub }))
+: TRIBES.map((t) => ({ id: t.id, tribe: t, name: t.name, sub: '' }));
+const total = ents.length;
+const demo = !st.order && seg === 'night';
+const HALVED = { t3: true };
+const halvedOf = (id) => !!HALVED[id.slice(0, 2)];
+const order = st.order || (demo ? (isGroup ? ['t2a', 't1a', 't4b', 't3a', 't2b'] : ['t2', 't4', 't1']) : []);
+const ov = st.seeds || (demo && isGroup ? { t1a: { v: '80', pos: 1 } } : {});
+
+const vals = order.map((id, i) => {
+const o = ov[id];
+const keep = o && o.pos === i;
+const def = halvedOf(id) ? Math.round(preset[i] * 0.5) : preset[i];
+return { id, i, preset: preset[i], def, halved: halvedOf(id), val: keep ? String(o.v) : String(def), edited: !!keep && String(o.v) !== String(def) };
+});
+const nums = vals.map((v) => Number(v.val));
+const placeOf = (k) => 1 + nums.filter((n) => n > nums[k]).length;
+const tiedOf = (k) => nums.filter((n) => n === nums[k]).length > 1;
+
+const tiles = ents.map((e) => {
+const k = order.indexOf(e.id);
+const ranked = k >= 0;
+const t = e.tribe;
+const label = e.name + (e.sub ? ', ' + e.sub : '');
+return {
+name: e.name,
+sub: e.sub + (halvedOf(e.id) ? (e.sub ? ', halved' : 'Next award halved') : ''),
+edge: t.edge,
+borderStyle: 'solid',
+bg: ranked ? t.color : '#FFFFFF',
+fg: ranked ? t.fg : INK,
+rankText: ranked ? String(placeOf(k)) : '–',
+aria: ranked ? label + ', placed ' + ORD(placeOf(k)) + '. Tap to take it back out.' : label + '. Tap to place next.',
+tap: () => {
+const o = (this.state && this.state.order) || order;
+const next = o.indexOf(e.id) >= 0 ? o.filter((x) => x !== e.id) : [...o, e.id];
+this.setState({ order: next, seeds: (this.state && this.state.seeds) || ov });
+}
+};
+});
+
+const rows = ents.map((e) => {
+const k = order.indexOf(e.id);
+const placed = k >= 0;
+const v = placed ? vals[k] : null;
+const label = e.name + (e.sub ? ', ' + e.sub : '');
+return {
+place: placed ? ORD(placeOf(k)) : '–',
+tied: placed && tiedOf(k) ? 'tied' : '',
+name: e.name,
+sub: (e.sub ? e.sub + ', ' : '') + (placed ? 'preset ' + v.preset + (v.halved ? ', halved by Rocky Ground' : '') + (v.edited ? ', edited' : '') : halvedOf(e.id) ? 'not placed yet, next award halved' : 'not placed yet'),
+bg: e.tribe.color,
+edge: e.tribe.edge,
+aria: 'Seeds for ' + label,
+seeds: placed ? v.val : '',
+disabled: !placed,
+inputBg: placed ? '#FFFFFF' : 'transparent',
+inputBorder: !placed ? '1.5px dashed #8A9381' : v.edited ? '3px solid #1D2318' : '1.5px solid #8A9381',
+setSeeds: (ev) => {
+const cur = (this.state && this.state.seeds) || ov;
+this.setState({ order: (this.state && this.state.order) || order, seeds: { ...cur, [e.id]: { v: ev.target.value, pos: k } } });
+}
+};
+});
+
+const left = total - order.length;
+const hint = order.length === 0
+? 'Tap the ' + noun + ' that finished first.'
+: left === 0
+? 'All placed. Check the seeds, then award.'
+: 'Tap the ' + noun + ' that finished ' + ORD(order.length + 1) + '.';
+
+const STATUS = { dirty: ['yes', 'Scored'], night: ['no', 'Not scored yet'], race: ['partial', 'Partly scored: 3 of 9 stations'] }[seg];
+const sumsRaw = TRIBES.map((t) => {
+const ids = isGroup ? [t.id + 'a', t.id + 'b'] : [t.id];
+const got = ids.filter((id) => order.indexOf(id) >= 0);
+const sum = got.reduce((a, id) => a + Number(vals[order.indexOf(id)].val || 0), 0);
+return { name: t.name, bg: t.color, edge: t.edge, sum: got.length ? String(sum) : '–', note: got.length && got.length < ids.length ? '(1 of 2 groups placed)' : '' };
+});
+const RACE = [330, 360, 270, 300];
+return {
+statusText: STATUS[1],
+statusBg: STATUS[0] === 'yes' ? '#1D2318' : '#FFFFFF',
+statusFg: STATUS[0] === 'yes' ? '#FFFFFF' : '#1D2318',
+statusBorder: STATUS[0] === 'yes' ? '2px solid #1D2318' : STATUS[0] === 'partial' ? '2px solid #1D2318' : '1.5px dashed #8A9381',
+showScoredNote: STATUS[0] === 'yes',
+showRocky: !isRace || true,
+showSums: isGroup,
+sums: sumsRaw,
+raceSums: TRIBES.map((t, i) => ({ name: t.name, bg: t.color, edge: t.edge, sum: RACE[i] })),
+seg,
+setSeg: (ev) => this.setState({ seg: ev.target.value, order: [], seeds: {} }),
+isRace,
+dayLine: isRace ? 'Day 3, station ' + station + ' of 9' : 'Day 2',
+stationTitle: 'Station ' + station,
+stationDone: DONE.length + ' of 9 scored',
+stations: [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => {
+const on = n === station;
+const dn = DONE.indexOf(n) > -1;
+return { n: String(n), on, aria: 'Station ' + n + (dn ? ', already scored' : ''), border: on ? '3px solid #1D2318' : dn ? '1.5px solid #D9DDD0' : '1.5px solid #8A9381', bg: on ? '#1D2318' : dn ? '#E6E9DF' : '#FFFFFF', fg: on ? '#FFFFFF' : dn ? '#5A6354' : '#1D2318', tap: () => this.setState({ station: n, order: [], seeds: {} }) };
+}),
+isTribe: !isGroup,
+isGroup,
+tribeBg: isGroup ? 'transparent' : INK,
+tribeFg: isGroup ? INK : '#FFFFFF',
+groupBg: isGroup ? INK : 'transparent',
+groupFg: isGroup ? '#FFFFFF' : INK,
+setTribe: () => this.setState({ mode: 'tribe', order: [], seeds: {} }),
+setGroup: () => this.setState({ mode: 'group', order: [], seeds: {} }),
+tileH: isGroup ? '104px' : '160px',
+numSize: isGroup ? '44px' : '76px',
+nameSize: isGroup ? '15px' : '18px',
+tiles,
+rows,
+ready: left === 0,
+notReady: left > 0,
+missing: 'Place ' + left + ' more ' + noun + (left === 1 ? '' : 's'),
+hint,
+reset: () => this.setState({ order: [], seeds: {} })
+};
+}
+}
+</script>
+</body>
+</html>
