@@ -2,20 +2,21 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { AuthService } from '../auth.service';
 import {
+  ACTIONS,
+  AdjustPointsData,
+  AdjustPointsRequest,
   ApiReply,
   AwardFruitsData,
   AwardSeedsData,
-  ChooseCardRequest,
+  CardDay,
+  CardPlay,
   Config,
   Fruit,
-  HandRow,
-  Play,
-  RoundData,
-  RoundEffect,
+  LiveData,
+  PlayCardRequest,
   SeedResult,
   SignInData,
   Standings,
-  SubmitRoundData,
   Tally,
   TribeId,
   UndoData,
@@ -35,6 +36,8 @@ interface CallOptions {
   auth?: boolean;
   /** The id of this user action. Reused for every retry. A new one is made if missing. */
   requestId?: string;
+  /** Retry BUSY, non-JSON and network failures here (default true). Live polling does its own back-off. */
+  retry?: boolean;
 }
 
 /**
@@ -42,87 +45,87 @@ interface CallOptions {
  * - BUSY, non-JSON replies and network failures are retried with the same requestId;
  * - SESSION_EXPIRED sends the user to Sign in (their draft stays in DraftStore);
  * - any other error is thrown as ApiError for the screen to show.
+ * Action names come from ACTIONS in types.ts.
  */
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   private readonly adapter = inject(API_ADAPTER);
   private readonly auth = inject(AuthService);
 
-  // ---------- Public read ----------
-
-  getStandings(): Promise<Standings> {
-    return this.withRetry(() => this.adapter.getStandings());
-  }
-
   // ---------- Sign in ----------
 
   signIn(username: string, pin: string, requestId: string): Promise<SignInData> {
-    return this.call<SignInData>('signIn', { username, pin }, { auth: false, requestId });
+    return this.call<SignInData>(ACTIONS.signIn, { username, pin }, { auth: false, requestId });
   }
 
   signOut(): Promise<Record<string, never>> {
-    return this.call('signOut', {});
+    return this.call(ACTIONS.signOut, {});
   }
 
-  // ---------- Signed-in reads ----------
+  // ---------- Signed-in reads (everything needs the token since v1.1, the Board too) ----------
 
   getConfig(): Promise<Config> {
-    return this.call<Config>('getConfig', {});
+    return this.call<Config>(ACTIONS.getConfig, {});
+  }
+
+  getStandings(): Promise<Standings> {
+    return this.call<Standings>(ACTIONS.getStandings, {});
   }
 
   getTally(activityLimit?: number): Promise<Tally> {
-    return this.call<Tally>('getTally', activityLimit ? { activityLimit } : {});
+    return this.call<Tally>(ACTIONS.getTally, activityLimit ? { activityLimit } : {});
   }
 
-  getHands(day?: number): Promise<{ hands: HandRow[] }> {
-    return this.call('getHands', day ? { day } : {});
+  getCardDay(day?: number): Promise<CardDay> {
+    return this.call<CardDay>(ACTIONS.getCardDay, day ? { day } : {});
   }
 
-  getRound(): Promise<RoundData> {
-    return this.call<RoundData>('getRound', {});
+  /** The Board's live check. Not retried here: LivePoller backs off on its own. */
+  getLive(sinceEventId?: number): Promise<LiveData> {
+    return this.call<LiveData>(ACTIONS.getLive, sinceEventId === undefined ? {} : { sinceEventId }, { retry: false });
   }
 
   // ---------- Writes (the caller keeps the requestId for the life of the user action) ----------
 
   setDay(day: number, requestId: string): Promise<{ day: number }> {
-    return this.call('setDay', { day }, { requestId });
+    return this.call(ACTIONS.setDay, { day }, { requestId });
   }
 
   awardSeeds(
     req: { gameId: string; results: SeedResult[]; consumeFlags: string[] },
     requestId: string,
   ): Promise<AwardSeedsData> {
-    return this.call<AwardSeedsData>('awardSeeds', { ...req }, { requestId });
+    return this.call<AwardSeedsData>(ACTIONS.awardSeeds, { ...req }, { requestId });
   }
 
   awardFruits(
     req: { gameId: string; tribeId: TribeId; fruit: Fruit; count: number; note?: string },
     requestId: string,
   ): Promise<AwardFruitsData> {
-    return this.call<AwardFruitsData>('awardFruits', { ...req }, { requestId });
+    return this.call<AwardFruitsData>(ACTIONS.awardFruits, { ...req }, { requestId });
   }
 
-  undoLast(kind: UndoKind, requestId: string, awardId?: string): Promise<UndoData> {
-    return this.call<UndoData>('undoLast', awardId ? { kind, awardId } : { kind }, { requestId });
+  /**
+   * Undo the latest entry of a kind. `refId` picks a specific one where the server allows it:
+   * an award (awardId) or an adjustment (adjustmentId).
+   */
+  undoLast(kind: UndoKind, requestId: string, refId?: string): Promise<UndoData> {
+    const fields: Record<string, unknown> = { kind };
+    if (refId && kind === 'award') fields['awardId'] = refId;
+    if (refId && kind === 'adjustment') fields['adjustmentId'] = refId;
+    return this.call<UndoData>(ACTIONS.undoLast, fields, { requestId });
   }
 
-  drawHand(tribeId: TribeId, requestId: string, day?: number): Promise<{ hand: { slot: number; card: string }[] }> {
-    return this.call('drawHand', day ? { tribeId, day } : { tribeId }, { requestId });
+  adjustPoints(req: AdjustPointsRequest, requestId: string): Promise<AdjustPointsData> {
+    return this.call<AdjustPointsData>(ACTIONS.adjustPoints, { ...req }, { requestId });
   }
 
-  overwriteCard(
-    req: { tribeId: TribeId; day: number; slot: number; card: string },
-    requestId: string,
-  ): Promise<HandRow> {
-    return this.call<HandRow>('overwriteCard', { ...req }, { requestId });
+  setCardRound(round: number, requestId: string): Promise<{ round: number }> {
+    return this.call(ACTIONS.setCardRound, { round }, { requestId });
   }
 
-  chooseCard(req: ChooseCardRequest, requestId: string): Promise<Play> {
-    return this.call<Play>('chooseCard', { ...req }, { requestId });
-  }
-
-  submitRound(round: number, effects: RoundEffect[], requestId: string): Promise<SubmitRoundData> {
-    return this.call<SubmitRoundData>('submitRound', { round, effects }, { requestId });
+  playCard(req: PlayCardRequest, requestId: string): Promise<CardPlay> {
+    return this.call<CardPlay>(ACTIONS.playCard, { ...req }, { requestId });
   }
 
   // ---------- Plumbing ----------
@@ -143,7 +146,7 @@ export class ApiService {
     if (token) body['token'] = token;
 
     try {
-      return await this.withRetry<T>(() => this.adapter.post(body));
+      return await this.withRetry<T>(() => this.adapter.post(body), opts.retry === false ? 1 : MAX_TRIES);
     } catch (err) {
       if (err instanceof ApiError && err.code === 'SESSION_EXPIRED' && useAuth) this.auth.expire();
       throw err;
@@ -151,9 +154,9 @@ export class ApiService {
   }
 
   /** Sends, parses, and retries BUSY / non-JSON / network failures. The request (and its requestId) is the same each time. */
-  private async withRetry<T>(send: () => Promise<string>): Promise<T> {
+  private async withRetry<T>(send: () => Promise<string>, tries: number): Promise<T> {
     let lastError: ApiError | null = null;
-    for (let attempt = 1; attempt <= MAX_TRIES; attempt++) {
+    for (let attempt = 1; attempt <= tries; attempt++) {
       if (attempt > 1) await pause(RETRY_PAUSE_MS * (attempt - 1));
       let text: string;
       try {

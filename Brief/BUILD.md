@@ -6,12 +6,16 @@ Read the whole file before writing code. Section 15 lists what is still open: bu
 
 ---
 
+## Change log
+
+**v1.1 (2026-12-16)**: everything signs in (the Board is no longer public); hidden bottom menu with a pull tab on the Board; Live mode and a card played overlay on the Board; Adjust points on Scores; Cards rebuilt as turn-based play with physical cards (no hands, no draws); Tally shows adjustments. Sections 1, 4, 6, 8 and 15 below are updated. Section 8 has a "v1.1 changes" part that the backend session must confirm. The full prompts for this change are in `prompts/`.
+
 ## 1. What this is
 
 A scoreboard for a church youth camp (4 days, 27 to 30 December, about 30 youths aged 12 to 18, theme "Rooted and Refresh", theme verse Mark 4:20). Four **tribes** compete for **seeds** in games. Tribes also hold **fruits** (percentage bonuses) and play **cards** (power and attack).
 
 - **Game masters** (organizers) use the app on their phones to enter results, award fruit and run the card rounds. They sign in with a username and a 4-digit PIN.
-- **Everyone else** sees only the **Board**, a public read-only scoreboard shown on a projector and on phones. No sign-in.
+- The **Board** (a read-only scoreboard shown on a projector or phones) also needs a sign in. A game master signs in on the projector device. Nothing in the app is public except the Welcome page.
 - Tribe leaders do not use the app.
 
 Priorities: it must work on a phone on poor Wi-Fi, be hard to get wrong while running a game, and never lose an entry.
@@ -69,8 +73,9 @@ Priorities: it must work on a phone on poor Wi-Fi, be hard to get wrong while ru
 ```
 games      = seeds from tribe-scored games + seeds from group-scored games (sum of both groups)
 daily      = daily points
-cards      = sum of applied card seed changes
-subtotal   = games + daily + cards          (shown as "Before fruit bonus")
+cards      = sum of card seed changes from plays that have been sent
+adjust     = sum of active adjustments (one-off additions or subtractions with a reason)
+subtotal   = games + daily + cards + adjust  (shown as "Before fruit bonus")
 multiplier = 1 + sum(count x bonus) over fruits
 bonus      = round(subtotal x (multiplier - 1))
 total      = subtotal + bonus + finale
@@ -80,26 +85,23 @@ total      = subtotal + bonus + finale
 - Group view on Tally shows group-scored seeds only (daily, cards and fruits belong to tribes).
 - Ties on total share a rank. A sorted leaderboard comes from the server.
 
-### Cards
-- 16 cards in `data/cards.json`: 10 power, 6 attack. Card details (kind, target type, timing, effect text, wording, inDeck) come from `getConfig` (`cardDefs`); `cards.json` is the seed and fallback.
-- **Wording flags:** Sunlight, Deep Roots, Reap What You Sow show a "Wording to confirm" tag. Thorn Trap, Small Wither, Busy Minds show "Rewrite needed". **Do not invent wording.** Fruitful Exchange exists in the backend list but has no wording and is excluded from the deck (`inDeck` false); it is not in `cards.json`. Add it when its text is supplied.
-- Target types: `none`, `pick` (choose a tribe), `other` (another tribe), `all` (all other tribes).
-- Timing values from the server: start of day, before a segment, reactive, end of day. The footers on the card faces in the prototype are placeholders until the server supplies timing.
-- **Hands:** each tribe has one hand of 3 cards per day. A tribe draws once per day, then the hand is locked. Offer "Draw today's 3 cards" only when the tribe has no hand. A game master can overwrite any card ("Change cards"); mark it "Changed by a game master" and record who. The draw is 3 random cards without repeats from cards with `inDeck`, done on the server. Cards whose wording is still pending are out of the deck by default. Carry-over of a card to the next day is OPEN (section 15).
-- **Rounds:** play is round based, not one play at a time.
-  1. Each tribe chooses ONE card to play this round, or passes. Saved as Pending.
-  2. When all 4 tribes are ready, "Review round" turns on. Until then show who is still waiting. A tribe that has not drawn cannot be ready.
-  3. Review shows each play with one seed-change row per affected tribe. Every number is editable. Plays blocked by a Shield of Faith or Living Water show "Blocked by ..." with no change.
-  4. "Submit round" applies all plays at once and records who submitted it and when. Declined is not used.
-- **Default seed changes** in review (placeholders, all editable; percentage base is OPEN, make it one function):
-  - Bird Is Hungry: target loses 5% of its total, player gains the same.
-  - Storms: every other tribe gives 5 seeds to the player (one row per tribe; a tribe that blocked it gives nothing).
+### Cards (revised 2026-12-16: physical cards, turn-based)
+- 16 cards in `data/cards.json`: 10 power, 6 attack. Card details (kind, target type, timing, effect text, wording) come from `getConfig` (`cardDefs`); `cards.json` is the seed and fallback.
+- **The cards are physical.** Tribes draw and hold them by hand (and can earn more from games, so a tribe may hold more than 3). **The app does not track hands.** There is no draw, no hand, no "change cards". The app only records plays.
+- **Play is at the end of each day, in 3 rounds. The turn order is NOT fixed.** The game master chooses the current round (Round 1, 2 or 3) and taps which tribe is playing. A tribe normally plays one card per round, but the app never forces an order. There is **no pass**: a tribe that does not play simply has no play that round. The game master enters each play and sends it straight away. It applies at once (no "submit round" step).
+- **Round is set by hand.** The current round is stored on the server (`setCardRound`) so every device agrees. It is never worked out from the number of plays.
+- **Responses:** the defensive cards (Shield of Faith, Living Water, Deep Roots, Reap What You Sow) have a sub-option like a target: after the card is chosen the panel asks "Which attack is it answering?" and lists the attacks that hit the selected tribe and are not answered yet (newest first, the latest is already selected; tap another to change). It is sent as a normal play with `respondsToPlayId`. The suggested seeds undo what that attack did to the responder (and give it back to the attacker). A response does not count as the tribe's play for the round. If no attack has hit the tribe, the panel says so and the play is recorded with no seed change.
+- **Entering a play:** the game master picks the round and the tribe, taps the card (list of 16, filter All/Power/Attack), picks a target if the card needs one, checks the suggested seed changes (every number is editable) and taps Send this play.  There is no limit and no warning: any tribe can play any time. Undo last play takes back the most recent play.
+- **Targets:** `none`, `pick` (choose a tribe), `other` (another tribe), `all` (all other tribes).
+- **Suggested seed changes** (placeholders, all editable). **The percentage base is DECIDED: the tribe's current seed count excluding fruit bonus (the "Before fruit bonus" subtotal: games + daily + cards + adjustments). Fruits act only as an overall multiplier on the final total, so cards never use the fruit-boosted number.**:
+  - Bird Is Hungry: target loses 5% of its current subtotal, the player gains the same.
+  - Storms: 5 seeds from each other tribe.
   - Small Harvest: player +10. Shared Blessings: player and chosen tribe +8 each.
-  - Good / Better / Best Soil: player gains 5% / 10% / 15% of the base (tribe total for now).
-  - Rocky Ground: no seeds now, sets the Rocky Ground flag on the target.
-  - Thorn Trap, Busy Minds, Small Wither and the other cards: logged only, no seed change.
-  - A play on a tribe that chose Shield of Faith or Living Water is blocked.
-- **Tribe card state:** one of Ready, Passing, Needs a play, Not drawn yet.
+  - Good / Better / Best Soil: player gains 5% / 10% / 15% of their own current subtotal.
+  - Rocky Ground: no seeds now. It sets a flag so the target's next award is halved. A response to it carries `flag: "cancel_halve_next_award"`.
+  - Thorn Trap, Busy Minds, Small Wither and other cards: recorded only, no seed change.
+- **Wording flags:** Sunlight, Deep Roots and Reap What You Sow show "Wording to confirm". Thorn Trap, Small Wither and Busy Minds show "Rewrite needed". Do not invent wording. Ignore Fruitful Exchange: leave it alone (no text, not in the app).
+- Open: how Reap What You Sow and Deep Roots are entered as responses.
 
 ### Day 4 fruit categories
 Three categories are ranked: Spiritual Engagement, Cheers & Energy, Discipline. 1st gets a grape, 2nd an apple, 3rd a watermelon, last gets none. Tied placings in a category are OPEN.
@@ -129,7 +131,7 @@ Three categories are ranked: Spiritual Engagement, Cheers & Energy, Discipline. 
 
 ## 6. Screens
 
-Routes: `/` Welcome, `/sign-in`, `/scores`, `/fruits`, `/cards`, `/tally`, `/board`. Bottom bar (5 tabs): Scores, Cards, Games, Tally, Board. **Games is a placeholder**: show the tab, route it to a simple "Coming soon" page. Fruits is reached from Scores, not from the bar. The bar is hidden on Welcome, Sign in and Board (projector). Guard all game master routes; Welcome and Board are public.
+Routes: `/` Welcome, `/sign-in`, `/scores`, `/fruits`, `/cards`, `/tally`, `/board`. Bottom bar (5 tabs): Scores, Cards, Games, Tally, Board. **Games is a placeholder**: show the tab, route it to a simple "Coming soon" page. Fruits is reached from Scores, not from the bar. The bar is hidden on Welcome, Sign in and Board. Guard every route except Welcome and Sign in. On the Board the bottom bar is replaced by a hidden menu with a pull tab (6.7).
 
 Reference file for each screen is in `design/`. States to cover are listed here.
 
@@ -139,7 +141,7 @@ Cream splash with the logo, the verse (World English Bible, Mark 4:20) with refe
 ### 6.2 Sign in (`Gate.dc.html`, `GateExpired.dc.html`, `GateLocked.dc.html`)
 - Username field plus a 4-digit PIN with a keypad (dots, delete key). "Sign in" turns on when the username is filled and 4 digits are entered.
 - Wrong PIN: dots turn red and the message says "Wrong PIN. N tries left. Delete a digit and try again." Do not count a try until 4 digits are submitted. 10 wrong PINs lock the account: "This account is locked. Ask an organizer to unlock it." The server owns the count; show what it returns.
-- Token valid for 24 hours from sign in.
+- Token valid for **5 days (120 hours)** from sign in, for everyone including the projector device. The expiry comes from the server (`expiresAt`); do not hard-code it.
 - **Session expired:** when any write returns `SESSION_EXPIRED`, send the user to Sign in with the "Your session ended" notice, username filled in, and **keep whatever they were entering** (draft). After signing in, return to the same screen with the entry intact and let them submit again.
 - Small verse at the bottom.
 
@@ -154,30 +156,35 @@ Cream splash with the logo, the verse (World English Bible, Mark 4:20) with refe
 - If the server replies `ALREADY_SCORED`, show "Already scored. Undo that award first."
 - After Award seeds: confirm with a clear message, clear the form, update the status. Guard against double taps (disable while sending; use a request id).
 
+**Adjust points (new):** the game dropdown has a second group, "Other", with **Adjust points**. It replaces the game form with: tribe tiles (pick one), Add seeds / Take away seeds, a whole number of seeds (at least 1), a required reason (at least 3 characters), a line that previews the tribe's seed total before and after, and **Apply adjustment**. The button is disabled with the reason ("Choose a tribe", "Enter how many seeds", "Add a reason"). Below, "Recent adjustments" (tribe, signed amount, reason, day, time, who) and **Undo last adjustment**. Tribe level only. Adjustments count in the subtotal (before the fruit bonus) and show in Tally. Reference: `MainAdjust.dc.html`.
+
 ### 6.4 Fruits (`Fruits.dc.html`)
 - Back link to Scores. Switch: **One award** / **Day 4 categories**.
 - One award: game, tribe, fruit (grape, apple, watermelon with bonus %), count stepper (1 to 9). A preview line shows the tribe's subtotal, current bonus, bonus after this award and new total. "Award fruit" is disabled with the reason ("Choose a tribe", "Choose a fruit") until valid.
 - Day 4 categories: category picker, tap tribes best to worst, each tile shows its place and fruit. "Award fruits" saves 3 awards at once. Start over.
 - Recent fruit awards (time, who) and "Undo last fruit award" (`undoLast` kind `fruit`; it shows in Activity as a reversal entry). Day 4 "Award fruits" sends 3 `awardFruits` calls; if one fails, say which were saved and retry only the rest.
 
-### 6.5 Cards (`Cards.dc.html`, `CardsDesktop.dc.html`)
-- Phone: tribe chips (2 by 2) with status; a horizontal scroll-snap strip for the selected tribe's hand. Desktop (width over about 900px): top text nav, 4 tribe chips in a row, hand shown as a wrapped grid. One component, driven by width.
-- Card face (Option B colour block): 340px high, 3px outline, coloured block at the top with kind label, tag and a large icon, white body with name, effect text and a wording tag if needed, dashed footer with timing or target.
-- Not drawn: "Draw today's 3 cards" (`drawHand`; refused with `ALREADY_DRAWN` if drawn elsewhere, then reload). Drawn: "Drawn for Day N. One draw per tribe a day." with a lock icon. "Change cards" / "Done" override mode with a per-card selector.
-- Choose, pass and clear all use `chooseCard` (with the card's `slot`). Per card: "Choose this card" -> for `pick`/`other` choose a target tribe -> "Choose for this round". "Pass this round" / "Change" for the selected tribe.
-- Round panel: "Round N: x of 4 tribes ready", per tribe what they chose or what they are waiting for, "Review round" (disabled with "Waiting for ..." text).
-- Review panel: plays with editable seed changes, blocked plays, net change per tribe, "Recorded as submitted by <username>", **Submit round**, **Back to choices**.
-- "Played today" list with seed changes; "Full card history is in Tally".
+### 6.5 Cards (`Cards.dc.html`, `CardsSelected.dc.html`, `CardsResponse.dc.html`, `CardsDesktop.dc.html`)
+Flexible play, see section 4. One component, width decides the layout (phone single column; desktop two columns with the round and tribe picker on the left and the play area on the right).
+- **Round:** "Round 2 of 3" with three tappable pills (current is filled, a round with plays has a solid outline, an empty one is dashed), and "n of 4 tribes have played". Tapping a pill calls `setCardRound`.
+- **Who is playing:** four tribe tiles in a 2 x 2 grid, each showing "Played <card>" or "Not yet this round" for the current round. Tap one to choose. After Send, select the first tribe that has not played this round.
+- **Play area:** "<Tribe> plays", then a panel once a card is chosen: card summary, target tiles if needed (or, for a defensive card, the "Which attack is it answering?" list), seed changes (editable numbers), "Recorded as sent by <username>, with the time", **Send this play**, and "Choose a different card". Under it the card list with the All / Power / Attack filter. Each card row shows icon block (green power, blue attack), name, effect text, kind and target, and its wording flag.
+- **After Send:** a status line ("Sent: Living Water played Bird Is Hungry.").
+- **Played today:** newest first, with round, time and the seed changes; a response reads "<Tribe> responded with <card>". **Undo last play**. "Full card history is in Tally".
+- Errors: `SESSION_EXPIRED` (keep the entry, see section 9), `BUSY` and non-JSON replies (retry with the same `requestId`).
 
 ### 6.6 Tally (`Tally.dc.html`)
 - Switch: **Seed totals** / **Activity**.
-- Totals: Tribes / Groups chips. Ranked rows (rank, "tied", colour bar, name, sub-line, total, bar proportional to the leader). Tap a row to open the breakdown: each game, daily points, card changes, "Before fruit bonus", "Fruit bonus" (with "+8% from 1 grape, 1 apple"), finale. Group view: group-scored games only.
-- Activity: newest first; each award has an Undo (`undoLast` with `awardId`); filter All / Seeds / Fruits / Cards; each entry has title, detail, time and who entered it. Merges game awards, fruit awards and card plays.
+- Totals: Tribes / Groups chips. Ranked rows (rank, "tied", colour bar, name, sub-line, total, bar proportional to the leader). Tap a row to open the breakdown: each game, daily points, card changes, **Adjustments**, "Before fruit bonus", "Fruit bonus" (with "+8% from 1 grape, 1 apple"), finale. Group view: group-scored games only.
+- Activity: newest first; each award has an Undo (`undoLast` with `awardId`); filter All / Seeds / Fruits / Cards / Adjust; each entry has title, detail, time and who entered it. Merges game awards, fruit awards and card plays.
 
-### 6.7 Board (`Board.dc.html`, `BoardPhone.dc.html`)
-- Public, read-only, no sign-in. **Manual Refresh button only. No polling or auto refresh** (protects the Apps Script daily limits). Show "Updated hh:mm".
-- One page, two layouts by width. Wide (projector, 1280 x 720): four bars ranked left to right, large seed numbers, name, place, fruits and bonus under each. Narrow (phone): one row per tribe, ranked, with a horizontal bar. Both: "Just in" strip with the latest event of any kind (game award, fruit award, submitted card round).
-- Type must stay large enough for a projector (nothing under 20px at 1280 x 720).
+### 6.7 Board (`Board.dc.html`, `BoardPhone.dc.html`, `BoardPhoneMenu.dc.html`, `BoardOverlay.dc.html`, `BoardPhoneOverlay.dc.html`)
+- **Needs a sign in** like every other screen. Read-only. If a call returns `SESSION_EXPIRED` go to Sign in and return to the Board after.
+- One page, two layouts by width. Wide (projector, 1280 x 720): four bars ranked left to right, large seed numbers, name, place, fruits and bonus under each. Narrow (phone): one row per tribe, ranked, with a horizontal bar. Both: "Just in" strip with the latest event of any kind (game award, fruit award, adjustment, card play). Type must stay large enough for a projector (nothing under 20px at 1280 x 720).
+- **Refresh** button updates the numbers when tapped. Shows "Updated hh:mm".
+- **Live mode (new):** a toggle next to Refresh, off by default. When on, the app asks the backend for new events every 6 seconds (`getLive`, a very small call) and updates itself when something new arrives. It switches itself off after 45 minutes, pauses while the tab is hidden, and the status text reads "Live, checking every 6 seconds". If a check fails, back off (6, 12, 30 seconds) and show "Reconnecting". The Refresh button keeps working. On the projector ask the browser for a screen wake lock while Live is on.
+- **Card played overlay (new):** when Live mode receives a card play, dim the screen (about 88% dark), swipe the card in from the right so it slows to rest in the middle (about 1.8 seconds, strong ease-out), then show the tribe banner above ("Living Water plays", or "Living Water responds" for a response; tribe colour) and a small **"Round 2 of 3"** label at the very top (about 24px on the projector, 16px on a phone, not large) and the target and seed changes below. Hold for about 10 seconds or until tapped, then fade. Queue several plays and show them one after another. Only show plays that arrive while Live is on (never replay old events when the page loads or Live is switched on; ignore events older than 60 seconds). Reduced motion: no sweep, just appear. There is no pass, so no pass overlay.
+- **Hidden menu (new):** a small pull tab (visible tab 76 x 26, tap area 120 x 44) at the bottom centre. Tap it to slide up the five-tab bar (Scores, Cards, Games, Tally, Board; Board marked current). It closes by itself after about 6 seconds (not while it has focus or the pointer is over it), or when the tab is tapped again, or on Escape. The tab is a real button with `aria-expanded`. The bar is not focusable while hidden. The tab is white with a 1px `#D9DDD0` border and an ink chevron, so it looks joined to the white bar. On the wide layout it is fainter (about 75%) and the bar is at most 640px wide, centred. Respect reduced motion (no slide).
 
 ## 7. Architecture
 
@@ -196,7 +203,7 @@ Names below are final unless marked OPEN. The Apps Script (`Code.gs`) is written
 ### Transport
 - One URL: `https://script.google.com/macros/s/<DEPLOYMENT_ID>/exec`. The ID exists only after deploy: keep it in the Angular environment config. The backend redeploys as a NEW VERSION of the same deployment, so the URL does not change.
 - **Writes and signed-in reads:** `POST`, `Content-Type: text/plain`, body is a JSON **string** `{ action, token, requestId, ... }`. No custom headers (no `Authorization`; it breaks CORS). The token goes in the body. In Angular: send the body as a string, `responseType: 'text'`, no `withCredentials`, then `JSON.parse` the reply.
-- **Public Board read:** `GET ?action=getStandings`, no token.
+- ~~Public Board read~~ (changed in v1.1): the Board now needs the token. `getStandings` becomes a POST with the token (see "v1.1 changes" below).
 - Replies are JSON text: `{ ok: true, data }` or `{ ok: false, error: { code, message, ... } }`. Apps Script always answers HTTP 200.
 - A script crash or wrong URL returns an **HTML page, not JSON**. Treat any non-JSON reply as `SERVER`.
 - Dates are ISO strings in UTC. IDs: tribes `T1`..`T4`, groups `T1A`..`T4B`, `gameId` as in the sheet. Fruit values: `"grape" | "apple" | "watermelon"`. `scored`: `"none" | "partial" | "full"`.
@@ -215,7 +222,7 @@ Every write needs a `requestId` (client-made UUID). A retry with the same `reque
 | `signIn` | POST, no token | `username`, `pin` | `token`, `expiresAt`, `username`, `displayName` |
 | `signOut` (optional) | POST | none | `{}` |
 | `getConfig` | POST | none | `day`, `tribes[{tribeId,name}]`, `groups[{groupId,tribeId,name}]`, `games[{gameId,day,category,parentId,rowType,mode,name,sort,scored}]`, `presets[{gameId,mode,place,seeds}]`, `fruitRates{grape,apple,watermelon}`, `rockyGroundFactor`, `cardDefs[{card,kind,targetType,timing,effectText,notes,wording,inDeck}]`, `activeFlags[{flagId,tribeId,type,sourcePlayId}]` |
-| `getStandings` | GET, public | none | `updatedAt`, `day`, `tribes[{tribeId,name,games,daily,cards,subtotal,grapes,apples,watermelons,multiplier,fruitBonus,finale,total,rank,position,gap}]`, `latestEvent{type,at,by,label}` or `null` |
+| `getStandings` | POST (was public GET, see v1.1) | none | `updatedAt`, `day`, `tribes[{tribeId,name,games,daily,cards,subtotal,grapes,apples,watermelons,multiplier,fruitBonus,finale,total,rank,position,gap}]`, `latestEvent{type,at,by,label}` or `null` |
 | `getTally` | POST | `activityLimit?` (default 50) | the same tribe fields as `getStandings`, plus `games[{gameId,name,day,category,mode,scored,tribePts{T1..T4},groupPts{T1A..T4B} or null,awardedBy,awardedAt}]` and `activity[{type,at,by,label,refId}]` |
 | `setDay` | POST | `day` (1 to 4) | `day` |
 | `awardSeeds` | POST | `gameId`, `results[{entityId,seeds}]`, `consumeFlags[]` | `awardId`, `gameId`, `mode`, `tribeTotals`, `game` (with new `scored`) |
@@ -244,7 +251,7 @@ Notes on fields:
   - `round`: voids the round's plays and effects. Refused (`FLAG_ALREADY_USED`) if one of its Rocky Ground flags was already used.
   - Nothing to undo: `CONFLICT` reason `NOTHING_TO_UNDO`.
 - **awardFruits** takes one tribe, one fruit and a count. The Day 4 "Award fruits" button sends 3 calls (one per awarded place, each with its own `requestId`). Send them in order; if one fails, show which were saved and let the user retry only the rest.
-- **Cards:**
+- **Cards (SUPERSEDED by v1.1 below: hands, draws and pending rounds are retired; keep for the unchanged parts such as wording and Rocky Ground flags):**
   - 3 actions per tribe per day are enforced (`CONFLICT` reason `ACTION_LIMIT`; a pass does not count).
   - Attack limits (1 per day, no same target twice, 10% loss cap) are provisional and **not enforced** by the server. Timing windows are not enforced either: the app shows them.
   - `chooseCard` replaces the tribe's Pending play in the open round. A pass is stored as the card `"(pass)"`. `clear: true` removes the choice. The play must use a card in that tribe's hand for the day, and a card already played cannot be played again (`CARD_ALREADY_PLAYED`).
@@ -253,13 +260,13 @@ Notes on fields:
   - Rocky Ground writes an effect row for the target with `seeds: 0` and `flag: "halve_next_award"`.
   - `submitRound` needs all 4 tribes to have a play (card or pass), otherwise `NOT_READY`. All plays become Applied together; the round records who submitted it and when. A closed round: `ROUND_CLOSED`.
   - `drawHand` is refused if that tribe already has cards for the day (`ALREADY_DRAWN`). The draw is 3 random cards without repeats from cards with `inDeck`; cards whose wording is pending are excluded by default. `overwriteCard` records who changed it and the old and new card, and is refused if that card was already played.
-- **Sign in:** username + 4-digit PIN. The token lasts 24 hours from sign in. `WRONG_PIN` returns `triesLeft`. After 10 wrong PINs the account locks (`LOCKED`) until an organizer clears it in the sheet: no timer, even the right PIN is refused. A successful sign in resets the count. Every change is stamped with the username.
+- **Sign in:** username + 4-digit PIN. The token lasts 5 days (120 hours) from sign in. `WRONG_PIN` returns `triesLeft`. After 10 wrong PINs the account locks (`LOCKED`) until an organizer clears it in the sheet: no timer, even the right PIN is refused. A successful sign in resets the count. Every change is stamped with the username.
 
 ### Error codes
 `WRONG_PIN` (with `triesLeft`), `LOCKED`, `UNKNOWN_USER`, `SESSION_EXPIRED` (missing, expired or revoked token: go to Sign in and keep what the user was entering), `FORBIDDEN` (inactive account), `VALIDATION`, `CONFLICT` (with `reason`: `ALREADY_SCORED`, `ALREADY_DRAWN`, `ACTION_LIMIT`, `CARD_ALREADY_PLAYED`, `ROUND_CLOSED`, `NOTHING_TO_UNDO`, `FLAG_ALREADY_USED`), `NOT_READY`, `BUSY`, `SERVER`.
 
 ### Board
-`getStandings` alone is enough for the Board. It returns per-tribe fruit counts, subtotal, bonus, total, rank (ties share a rank), the latest event of any kind and `updatedAt`. The script may cache for up to 10 seconds but drops the cache on every write, so a manual Refresh after an award shows the new data. **No polling.**
+`getStandings` alone is enough for the Board. It returns per-tribe fruit counts, subtotal, bonus, total, rank (ties share a rank), the latest event of any kind and `updatedAt`. The script may cache for up to 10 seconds but drops the cache on every write, so a manual Refresh after an award shows the new data. **No constant polling.** v1.1 adds an opt-in Live mode (see below) that polls only a tiny `getLive` call, only while switched on.
 
 ### Changes to the screens caused by this contract
 - Tally Activity gets a per-award **Undo** and fruit undo shows as a reversal entry.
@@ -270,6 +277,45 @@ Notes on fields:
 - `BUSY` and non-JSON replies retry with the same `requestId`.
 - Day 4 fruit award is 3 separate calls (see above).
 
+### v1.1 changes (PROPOSED 2026-12-16: the backend session must confirm)
+
+**1. Everything needs a token.** `getStandings` is now a POST with the token. The public GET is retired. The Board uses the same sign in as everything else. The token lasts 5 days for everyone, so the projector device signs in once for the whole camp. Because a lost phone's token also stays valid for 5 days, an organizer must be able to revoke it (set the user inactive: `FORBIDDEN`).
+
+**2. Adjustments.**
+
+| Action | Request fields | Response `data` |
+|---|---|---|
+| `adjustPoints` | `tribeId`, `delta` (non-zero integer), `comment` (required, 3 to 200 characters) | `adjustmentId`, `tribeId`, `delta`, tribe totals |
+| `undoLast` | `kind: "adjustment"`, `adjustmentId?` | `undone{kind,id}` (marks it Voided and logs a reversal; nothing is deleted) |
+
+- Standings and Tally tribe fields gain `adjustments`, and `subtotal = games + daily + cards + adjustments`. The fruit bonus applies to that subtotal (to confirm).
+- Activity entries of type `adjustment` carry the comment, who and when. `latestEvent.type` can be `adjustment`.
+
+**3. Cards: physical cards, turn-based play.** These replace the hands and the pending-round flow.
+
+| Action | Request fields | Response `data` |
+|---|---|---|
+| `getCardDay` | `day?` | `day`, `round` (the current round set by hand), `rounds` (3), `plays[{playId,round,tribeId,card,targetTribeId,respondsToPlayId?,enteredBy,enteredAt,status,effects[{tribeId,seeds,suggestedSeeds,flag?}]}]` |
+| `setCardRound` | `day?`, `round` (1 to 3) | `round` |
+| `playCard` | `tribeId`, `card`, `targetTribeId?`, `respondsToPlayId?`, `effects[{tribeId,seeds,suggestedSeeds,flag?}]` | the play row |
+| `undoLast` | `kind: "play"` | `undone{kind,id}` (voids the latest play and its effects; refused with `FLAG_ALREADY_USED` if its Rocky Ground flag was already used) |
+
+- Retired for the app: `getHands`, `drawHand`, `overwriteCard`, `getRound`, `chooseCard`, `submitRound`; the reasons `ALREADY_DRAWN`, `CARD_ALREADY_PLAYED`, `ACTION_LIMIT`; the `inDeck` field. The app does not track what tribes hold.
+- `getConfig` adds `cardRoundsPerDay` (3) and `tokenHours` (120). There is no turn order.
+- `playCard` takes effect immediately and is stamped with the current round. There is no pass, no turn order and no limit on plays per round.
+- A response play has `respondsToPlayId` pointing at an earlier play of the same day. Its effects are normal rows (the app suggests the reverse of the attack). Rocky Ground writes `flag: "halve_next_award"`; a response to it writes `flag: "cancel_halve_next_award"`.
+- The app still works out the suggested seeds (base decided: current subtotal excluding fruit); the game master edits them; the server stores both.
+
+**4. Live feed for the Board.**
+
+| Action | Request fields | Response `data` |
+|---|---|---|
+| `getLive` | `sinceEventId?` | `eventId` (latest), `events[{eventId,type,at,by,label,play?}]` (newest 10 after `sinceEventId`) |
+
+- `play` (for card events) has `playId`, `tribeId`, `card`, `targetTribeId`, `blockedBy`, `effects[{tribeId,seeds}]`, so the overlay needs no second call.
+- Without `sinceEventId` it returns only the latest `eventId` and no events, so a fresh page never replays old plays.
+- It must be very cheap: no lock, answer from a cached counter when nothing is new. The app calls it every 6 seconds only while Live mode is on, then calls `getStandings` once when events arrive.
+
 ## 9. Sign in, token and drafts
 - Keep the token and its expiry in storage; clear on expiry. Check expiry before writes and handle `SESSION_EXPIRED` from the server anyway.
 - Keep drafts (for example the half-entered Scores order and seeds) in `sessionStorage` keyed by screen, so a forced re-sign-in loses nothing.
@@ -277,7 +323,7 @@ Notes on fields:
 
 ## 10. Build order (with checks)
 1. Project skeleton: routes, tokens, fonts, shared pieces, mock adapter. Check: every route renders with mock data.
-2. Board (phone and projector) against `getStandings`. Check: manual refresh works, no timers.
+2. Board (phone and projector) against `getStandings`. Check: manual refresh works, no timers while Live is off.
 3. Tally: totals, breakdowns, Activity.
 4. Welcome and Sign in with all three states and the draft keeping. Check: expiry returns to the same entry.
 5. Scores: order, presets, ties, edits, group mode, Rocky Ground, Amazing Race stations, award and undo.
@@ -298,7 +344,7 @@ Priority if time runs short: Board, Tally, Sign in and Scores first. Cards can r
 - Plain words. Name an action the same everywhere ("Award seeds", "Award fruit", "Submit round"). Errors say what went wrong and what to do.
 
 ## 13. Deployment
-Build to static files and host on any static host (for example GitHub Pages). Set the backend URL in an environment file. The Board link is public; Scores, Fruits, Cards and Tally require sign-in. Keep a paper backup plan in case the church Wi-Fi fails.
+Build to static files and host on any static host (for example GitHub Pages). Set the backend URL in an environment file. Every page except Welcome and Sign in requires sign-in. Keep a paper backup plan in case the church Wi-Fi fails. The whole app, including the Board, needs a sign in.
 
 ## 14. Do not
 - Do not store or hard-code rankings, PINs or tokens in source.
@@ -309,13 +355,27 @@ Build to static files and host on any static host (for example GitHub Pages). Se
 
 ## 15. Open decisions (keep easy to change)
 - Real group names; which games are group-scored.
-- Percentage-card base (tribe total vs that day's seeds) and Bird Is Hungry's 5% base.
 - Rocky Ground rounding.
 - Real fruit bonus percentages; fruit caps per tribe or per day; which games besides Day 4 give fruit; ties in a Day 4 category; whether a game master can change the fruit for a place.
-- Wording for Thorn Trap, Small Wither, Busy Minds, Sunlight, Deep Roots, Reap What You Sow; the missing card Fruitful Exchange; real card artwork and timing values.
+- Wording for Thorn Trap, Small Wither, Busy Minds, Sunlight, Deep Roots, Reap What You Sow; real card artwork and timing values.
 - - Final colours; whether the logo gets a transparent background.
 - The Games tab (placeholder).
-- Carry-over: the rule lets a tribe carry 1 card to the next day, but a hand is 3 slots. Either allow a 4th slot for a carried card or drop carry-over (not modelled yet).
+- ~~Carry-over~~ no longer applies: cards are physical and the app does not track hands.
 - Card limits the server does not enforce yet (attack limits, timing windows): decide whether the app should warn.
-- The 3-actions-per-tribe-per-day limit versus one play per round: how many rounds a day (the app just shows `ACTION_LIMIT` if hit).
+- ~~Turn order~~ decided: not fixed, rounds set by hand.
+- Responses are plays with `respondsToPlayId`. Still open: how Reap What You Sow (sends an attack back) and Deep Roots are entered, .
+- ~~Projector token~~ decided: 5 days for everyone.
+- ~~Pass overlay~~ decided: no pass. The overlay stays about 10 seconds.
+- Limit on the size of a single points adjustment, and whether adjustments count before the fruit bonus (now: yes).
 - `rockyGroundFactor` rounding (the app applies it).
+
+### Decided in the app build (v1.1, 2026-12-16; the backend should confirm the starred ones)
+- \* `getLive` card events: the app also reads `play.round` (for "Round 2 of 3") and `play.respondsToPlayId` (for "responds"). Without them the overlay leaves out the round label and says "plays".
+- \* Activity entries: the app reads an optional `day`. Adjustment entries carry `tribeId`, `delta` and `comment`. An entry that was undone carries `voided: true`, so "Recent adjustments" leaves it out. Card plays have activity type `card`.
+- \* `undoLast { kind: "adjustment" }` takes `adjustmentId` to undo a specific one. "Last" means the latest row written, not the latest timestamp.
+- The server's `card` field is the card name. The four defensive cards are matched through the `cards.json` ids (`livingwater`, `shield`, `deeproots`, `reap`).
+- Sign out sits in a line at the bottom of every working screen ("Signed in as Grace. You will be signed out on Tue 1 Jan, 21:30.") and on Sign in when you are already signed in. The Board has no sign-out of its own.
+- The wide layout starts at 900px: Board menu (fainter tab, 640px bar), Live status wording, wake lock, and the two-column Cards page.
+- Tally Activity: undo (reversal) entries show only under All.
+- Cards: changing the round clears a half-entered play (as in the prototype). The overlay reuses the Cards card face, scaled up on the projector.
+- Adjustment reason: the field stops at 200 characters.

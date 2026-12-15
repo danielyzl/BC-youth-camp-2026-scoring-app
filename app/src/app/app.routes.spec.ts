@@ -27,27 +27,28 @@ describe('routes on the mock adapter', () => {
   beforeEach(async () => {
     sessionStorage.clear();
     localStorage.clear();
+    const mock = new MockApiAdapter();
+    mock.latencyMs = 0;
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes, withComponentInputBinding()),
         provideHttpClient(),
-        { provide: API_ADAPTER, useClass: MockApiAdapter },
+        { provide: API_ADAPTER, useValue: mock },
       ],
     });
     harness = await RouterTestingHarness.create();
   });
 
-  it('shows Welcome and Board without signing in', async () => {
+  it('shows Welcome without signing in', async () => {
     expect(await textOf('/', 'Game master sign in')).toContain('Mark 4:20');
-    const board = await textOf('/board', 'Living Water');
-    expect(board).toContain('529');
-    expect(board).toContain('Just in');
-  }, 10_000);
+  });
 
-  it('sends game master routes to Sign in when signed out', async () => {
-    await harness.navigateByUrl('/tally');
-    expect(TestBed.inject(AuthService).signedIn()).toBe(false);
-    expect((harness.routeNativeElement as HTMLElement).textContent).toContain('Game master sign in');
+  it('sends every other route, the Board too, to Sign in when signed out', async () => {
+    for (const url of ['/scores', '/fruits', '/cards', '/games', '/tally', '/board']) {
+      await harness.navigateByUrl(url);
+      expect(TestBed.inject(AuthService).signedIn()).toBe(false);
+      expect((harness.routeNativeElement as HTMLElement).textContent).toContain('Game master sign in');
+    }
   });
 
   it('renders every game master route after sign in', async () => {
@@ -59,8 +60,11 @@ describe('routes on the mock adapter', () => {
     });
     expect(await textOf('/scores', 'Spiritual Fervour')).toContain('Rocky Ground');
     expect(await textOf('/fruits', 'Grape')).toContain('+5%');
-    expect(await textOf('/cards', 'Small Harvest')).toContain('Not drawn yet');
+    expect(await textOf('/cards', 'Small Harvest')).toContain('Not yet this round');
     expect(await textOf('/tally', 'Firm Foundation')).toContain('449');
     expect(await textOf('/games', 'Coming soon')).toContain('Coming soon');
+    const board = await textOf('/board', 'Just in');
+    expect(board).toContain('529');
+    expect(board).toContain('Live off');
   }, 20_000);
 });

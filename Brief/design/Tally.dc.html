@@ -130,10 +130,10 @@ renderVals() {
     // Placeholder numbers. Fruit bonuses are placeholders from the sheet (grape 5%, apple 3%, watermelon 1%).
     const BONUS = { grapes: 0.05, apples: 0.03, melons: 0.01 };
     const extra = {
-      sf: { daily: 20, cards: -10, fruit: { grapes: 0, apples: 1, melons: 0 } },
-      lw: { daily: 30, cards: 10, fruit: { grapes: 1, apples: 1, melons: 0 } },
-      mw: { daily: 20, cards: 0, fruit: { grapes: 0, apples: 0, melons: 1 } },
-      ff: { daily: 10, cards: 8, fruit: { grapes: 2, apples: 0, melons: 0 } }
+      sf: { daily: 20, cards: 0, adj: -10, fruit: { grapes: 0, apples: 1, melons: 0 } },
+      lw: { daily: 30, cards: 10, adj: 0, fruit: { grapes: 1, apples: 1, melons: 0 } },
+      mw: { daily: 20, cards: 0, adj: 0, fruit: { grapes: 0, apples: 0, melons: 1 } },
+      ff: { daily: 10, cards: -7, adj: 15, fruit: { grapes: 2, apples: 0, melons: 0 } }
     };
     const fruitText = (f) => [f.grapes ? f.grapes + (f.grapes > 1 ? ' grapes' : ' grape') : '', f.apples ? f.apples + (f.apples > 1 ? ' apples' : ' apple') : '', f.melons ? f.melons + (f.melons > 1 ? ' watermelons' : ' watermelon') : ''].filter(Boolean).join(', ');
     items = T.map(t => {
@@ -146,10 +146,11 @@ renderVals() {
         pre += a + b;
         lines.push({ label: g.n, sub: 'Scored by group: A ' + a + ' + B ' + b, seeds: a + b });
       });
-      pre += x.daily + x.cards;
+      pre += x.daily + x.cards + x.adj;
       lines.push({ label: 'Daily points', sub: 'Backpack, bird, path and similar', seeds: x.daily });
-      lines.push({ label: 'Card changes', sub: 'Applied plays only', seeds: signed(x.cards) });
-      lines.push({ label: 'Before fruit bonus', sub: 'Games + daily + cards', seeds: pre });
+      lines.push({ label: 'Card changes', sub: 'Plays that have been sent', seeds: signed(x.cards) });
+      lines.push({ label: 'Adjustments', sub: 'One-off additions or subtractions', seeds: x.adj ? signed(x.adj) : '0' });
+      lines.push({ label: 'Before fruit bonus', sub: 'Games + daily + cards + adjustments', seeds: pre });
       const pct = x.fruit.grapes * BONUS.grapes + x.fruit.apples * BONUS.apples + x.fruit.melons * BONUS.melons;
       const bonus = Math.round(pre * pct);
       const ft = fruitText(x.fruit);
@@ -183,6 +184,8 @@ renderVals() {
   const red = { bg: '#D2573F', edge: '#D2573F' }, blue = { bg: '#2D4A9C', edge: '#2D4A9C' }, ochre = { bg: '#E0A030', edge: '#E0A030' }, green = { bg: '#2F6B2F', edge: '#2F6B2F' }, ink = { bg: '#1D2318', edge: '#1D2318' };
   const all = [
     { k: 'seeds', c: ink, title: 'Night Games awarded', detail: 'Scored by group. 1st Living Water A 120, 2nd Mighty Wind B 100, 3rd Spiritual Fervour A 100 (tied)', meta: 'Today 21:40, entered by Grace' },
+    { k: 'adjust', c: green, title: 'Adjustment: Firm Foundation +15', detail: 'Helped pack up the hall', meta: 'Today 18:20, entered by Grace' },
+    { k: 'adjust', c: red, title: 'Adjustment: Spiritual Fervour \u221210', detail: 'Late to the Night Games start', meta: 'Today 20:05, entered by Daniel' },
     { k: 'fruits', c: blue, title: 'Grape awarded', detail: 'Living Water, for Night Games', meta: 'Today 21:55, entered by Grace' },
     { k: 'cards', c: red, title: 'Thorn Trap played', detail: 'Living Water on Spiritual Fervour', meta: 'Today 11:35, entered by Daniel' },
     { k: 'cards', c: blue, title: 'Small Harvest played', detail: 'Living Water', meta: 'Today 10:15, entered by Daniel' },
@@ -192,7 +195,7 @@ renderVals() {
     { k: 'seeds', c: ink, title: 'Mass Game awarded', detail: 'Scored by tribe. 1st Firm Foundation 120, 2nd Living Water 100, 3rd Spiritual Fervour 80', meta: 'Yesterday 11:00, entered by Daniel' }
   ];
   const log = all.filter(e => filter === 'all' || e.k === filter).map(e => ({ title: e.title, detail: e.detail, meta: e.meta, bg: e.k === 'seeds' ? '#FFFFFF' : e.c.bg, edge: e.c.edge }));
-  const filters = [['all', 'All'], ['seeds', 'Seeds'], ['fruits', 'Fruits'], ['cards', 'Cards']].map(f => ({
+  const filters = [['all', 'All'], ['seeds', 'Seeds'], ['fruits', 'Fruits'], ['cards', 'Cards'], ['adjust', 'Adjust']].map(f => ({
     label: f[1], on: filter === f[0], bg: filter === f[0] ? '#1D2318' : 'transparent', fg: filter === f[0] ? '#FFFFFF' : '#1D2318',
     pick: () => this.setState({ filter: f[0] })
   }));
@@ -204,7 +207,7 @@ renderVals() {
     isTribe: mode === 'tribe', isGroup: mode === 'group',
     tribeBg: on(mode === 'tribe'), tribeFg: fg(mode === 'tribe'), groupBg: on(mode === 'group'), groupFg: fg(mode === 'group'),
     setTribe: () => this.setState({ mode: 'tribe', open: null }), setGroup: () => this.setState({ mode: 'group', open: null }),
-    note: mode === 'tribe' ? 'Tribe total = games, daily points and card changes, plus the fruit bonus. Tap a tribe to see how it adds up.' : 'Groups show seeds from group-scored games only. Daily points, cards and fruits count for tribes.',
+    note: mode === 'tribe' ? 'Tribe total = games, daily points, card changes and adjustments, plus the fruit bonus. Tap a tribe to see how it adds up.' : 'Groups show seeds from group-scored games only. Daily points, cards and fruits count for tribes.',
     rows, filters, log
   };
 }

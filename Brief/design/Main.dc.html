@@ -15,23 +15,32 @@ body{margin:0}
 button,input,select{font-family:inherit}
 </style>
 </helmet>
-<div style="width: 390px; height: 1930px; box-sizing: border-box; padding: 20px 20px 32px; background: #F5F6F1; color: #1D2318; font-family: 'Bricolage Grotesque', system-ui, sans-serif; display: flex; flex-direction: column; gap: 16px">
+<div style="width: 390px; height: {{ rootH }}; box-sizing: border-box; padding: 20px 20px 32px; background: #F5F6F1; color: #1D2318; font-family: 'Bricolage Grotesque', system-ui, sans-serif; display: flex; flex-direction: column; gap: 16px">
 
 <div style="display: flex; flex-direction: column; gap: 2px">
 <div style="position: relative; display: flex; align-items: center">
 <select aria-label="Segment" value="{{ seg }}" onChange="{{ setSeg }}" style="appearance: none; -webkit-appearance: none; width: 100%; height: 48px; border: none; background: transparent; padding: 0 36px 0 0; font-size: 30px; font-weight: 800; letter-spacing: -0.02em; color: #1D2318">
+<optgroup label="Games">
 <option value="dirty">Dirty Games</option>
 <option value="night">Night Games</option>
 <option value="race">Amazing Race</option>
+</optgroup>
+<optgroup label="Other">
+<option value="adjust">Adjust points</option>
+</optgroup>
 </select>
 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1D2318" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="position: absolute; right: 6px; pointer-events: none"><path d="M6 9l6 6 6-6"/></svg>
 </div>
 <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
 <span style="font-size: 16px; font-weight: 600; color: #5A6354">{{ dayLine }}</span>
+<sc-if value="{{ isGame }}" hint-placeholder-val="{{ true }}">
 <span style="height: 28px; box-sizing: border-box; padding: 0 12px; border-radius: 14px; display: inline-flex; align-items: center; font-size: 14px; font-weight: 700; border: {{ statusBorder }}; background: {{ statusBg }}; color: {{ statusFg }}">{{ statusText }}</span>
+</sc-if>
 </div>
 </div>
 
+<sc-if value="{{ isGame }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 16px">
 <sc-if value="{{ showRocky }}" hint-placeholder-val="{{ true }}">
 <div role="note" style="padding: 10px 14px; border-radius: 14px; border: 2px solid #1D2318; background: #FFFFFF; font-size: 15px; line-height: 1.35">
 <span style="font-weight: 800">Rocky Ground:</span> Mighty Wind's next award is halved. The seeds below are already halved. You can still edit them.
@@ -128,6 +137,73 @@ button,input,select{font-family:inherit}
 <a href="Fruits.dc.html" style="height: 52px; border-radius: 16px; border: 2px solid #1D2318; color: #1D2318; font-size: 17px; font-weight: 700; text-decoration: none; display: flex; align-items: center; justify-content: center">Award fruit for this game</a>
 </div>
 
+</div>
+</sc-if>
+
+<sc-if value="{{ isAdjust }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<p style="margin: 0; font-size: 15px; line-height: 1.4; color: #3C4436">Add or take away seeds for one tribe, outside a game. Every adjustment needs a reason. It counts in the tribe's seed total and shows in Tally as an adjustment.</p>
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 16px; font-weight: 700">Which tribe?</span>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+<sc-for list="{{ adjTiles }}" as="t" hint-placeholder-count="4">
+<button type="button" onClick="{{ t.tap }}" aria-pressed="{{ t.on }}" style="height: 72px; box-sizing: border-box; border-radius: 16px; padding: 10px 14px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; text-align: left; cursor: pointer; border: 3px solid {{ t.edge }}; background: {{ t.bg }}; color: {{ t.fg }}">
+<span style="font-size: 17px; line-height: 1.15; font-weight: 700">{{ t.name }}</span>
+<span style="font-size: 13px; font-weight: 500">{{ t.sub }}</span>
+</button>
+</sc-for>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 16px; font-weight: 700">Add or take away?</span>
+<div role="group" aria-label="Add or take away" style="display: flex; height: 48px; box-sizing: border-box; border: 2px solid #1D2318; border-radius: 14px; overflow: hidden">
+<button type="button" onClick="{{ setAdd }}" aria-pressed="{{ isAdd }}" style="flex: 1; border: none; font-size: 16px; font-weight: 700; cursor: pointer; background: {{ addBg }}; color: {{ addFg }}">Add seeds</button>
+<button type="button" onClick="{{ setSub }}" aria-pressed="{{ isSub }}" style="flex: 1; border: none; font-size: 16px; font-weight: 700; cursor: pointer; background: {{ subBg }}; color: {{ subFg }}">Take away seeds</button>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<label for="adj-amt" style="font-size: 16px; font-weight: 700">How many seeds?</label>
+<input id="adj-amt" type="number" inputmode="numeric" min="1" placeholder="0" value="{{ adjAmt }}" onInput="{{ setAmt }}" style="height: 56px; box-sizing: border-box; padding: 0 14px; border-radius: 14px; border: 1.5px solid #8A9381; background: #FFFFFF; color: #1D2318; font-size: 24px; font-weight: 800">
+<span style="font-size: 14px; line-height: 1.3; color: #3C4436; min-height: 18px">{{ adjPreview }}</span>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<label for="adj-note" style="font-size: 16px; font-weight: 700">Reason (required)</label>
+<textarea id="adj-note" rows="3" placeholder="Example: helped pack up the hall" onInput="{{ setNote }}" style="box-sizing: border-box; padding: 12px 14px; border-radius: 14px; border: 1.5px solid #8A9381; background: #FFFFFF; color: #1D2318; font-family: inherit; font-size: 16px; line-height: 1.4; resize: none">{{ adjNote }}</textarea>
+</div>
+
+<sc-if value="{{ adjMsg }}" hint-placeholder-val="{{ false }}">
+<p role="status" style="margin: 0; font-size: 15px; font-weight: 700; color: #2F5A3C">{{ adjMsg }}</p>
+</sc-if>
+<sc-if value="{{ adjReady }}" hint-placeholder-val="{{ false }}">
+<button type="button" onClick="{{ applyAdj }}" style="height: 56px; border-radius: 16px; border: none; background: #1D2318; color: #FFFFFF; font-size: 18px; font-weight: 700; cursor: pointer">Apply adjustment</button>
+</sc-if>
+<sc-if value="{{ adjNotReady }}" hint-placeholder-val="{{ true }}">
+<button type="button" disabled style="height: 56px; border-radius: 16px; border: 1.5px dashed #8A9381; background: transparent; color: #5A6354; font-size: 18px; font-weight: 600">{{ adjMissing }}</button>
+</sc-if>
+
+<div style="display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; justify-content: space-between; min-height: 44px">
+<h2 style="margin: 0; font-size: 18px; font-weight: 700">Recent adjustments</h2>
+<button type="button" onClick="{{ undoAdj }}" style="height: 44px; padding: 0 4px; border: none; background: transparent; color: #1D2318; font-size: 15px; font-weight: 700; text-decoration: underline; cursor: pointer">Undo last adjustment</button>
+</div>
+<sc-for list="{{ adjLog }}" as="a" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 12px; min-height: 60px; border-top: 1px solid #D9DDD0">
+<span style="width: 14px; height: 36px; box-sizing: border-box; border-radius: 6px; flex-shrink: 0; background: {{ a.bg }}; border: 2px solid {{ a.edge }}"></span>
+<div style="flex: 1; min-width: 0">
+<div style="font-size: 16px; font-weight: 700">{{ a.title }}</div>
+<div style="font-size: 14px; line-height: 1.3; color: #5A6354">{{ a.note }}</div>
+</div>
+<span style="font-size: 13px; color: #5A6354; text-align: right">{{ a.when }}</span>
+</div>
+</sc-for>
+</div>
+</div>
+</sc-if>
+
 <nav aria-label="Main" style="margin: auto -20px -32px; height: 68px; flex-shrink: 0; box-sizing: border-box; display: flex; background: #FFFFFF; border-top: 1px solid #D9DDD0">
 <a href="Main.dc.html" aria-current="page" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; font-size: 12px; font-weight: 800; color: #1D2318; box-shadow: inset 0 3px 0 #1D2318"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg><span>Scores</span></a>
 <a href="Cards.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; font-size: 12px; font-weight: 600; color: #5A6354"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="12" height="14" rx="2"/><path d="M8 3h11a2 2 0 0 1 2 2v12"/></svg><span>Cards</span></a>
@@ -138,7 +214,7 @@ button,input,select{font-family:inherit}
 
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1930}}'>
+<script type="text/x-dc" data-dc-script data-props='{"adjust":{"editor":"boolean","default":false},"$preview":{"width":390,"height":1930}}'>
 class Component extends DCLogic {
 renderVals() {
 const INK = '#1D2318';
@@ -157,19 +233,21 @@ race: { tribe: [150, 120, 90, 60], group: [150, 135, 120, 105, 90, 75, 60, 45] }
 };
 const ORD = (n) => n + (n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th');
 const st = this.state || {};
-const seg = st.seg || 'night';
+const seg = st.seg || (this.props.adjust ? 'adjust' : 'night');
+const gseg = seg === 'adjust' ? 'night' : seg;
+const isAdjust = seg === 'adjust';
 const station = st.station || 4;
 const DONE = [1, 2, 3];
-const isRace = seg === 'race';
+const isRace = gseg === 'race';
 const mode = st.mode || 'tribe';
 const isGroup = mode === 'group';
-const preset = PRESETS[seg][mode];
+const preset = PRESETS[gseg][mode];
 const noun = isGroup ? 'group' : 'tribe';
 const ents = isGroup
 ? GROUPS.map((g) => ({ id: g.id, tribe: g.tribe, name: g.tribe.name, sub: g.sub }))
 : TRIBES.map((t) => ({ id: t.id, tribe: t, name: t.name, sub: '' }));
 const total = ents.length;
-const demo = !st.order && seg === 'night';
+const demo = !st.order && gseg === 'night';
 const HALVED = { t3: true };
 const halvedOf = (id) => !!HALVED[id.slice(0, 2)];
 const order = st.order || (demo ? (isGroup ? ['t2a', 't1a', 't4b', 't3a', 't2b'] : ['t2', 't4', 't1']) : []);
@@ -238,13 +316,46 @@ const hint = order.length === 0
 ? 'All placed. Check the seeds, then award.'
 : 'Tap the ' + noun + ' that finished ' + ORD(order.length + 1) + '.';
 
-const STATUS = { dirty: ['yes', 'Scored'], night: ['no', 'Not scored yet'], race: ['partial', 'Partly scored: 3 of 9 stations'] }[seg];
+const STATUS = { dirty: ['yes', 'Scored'], night: ['no', 'Not scored yet'], race: ['partial', 'Partly scored: 3 of 9 stations'] }[gseg];
 const sumsRaw = TRIBES.map((t) => {
 const ids = isGroup ? [t.id + 'a', t.id + 'b'] : [t.id];
 const got = ids.filter((id) => order.indexOf(id) >= 0);
 const sum = got.reduce((a, id) => a + Number(vals[order.indexOf(id)].val || 0), 0);
 return { name: t.name, bg: t.color, edge: t.edge, sum: got.length ? String(sum) : '–', note: got.length && got.length < ids.length ? '(1 of 2 groups placed)' : '' };
 });
+const adj = st.adj || { tribe: 0, sign: 'add', amt: '', note: '' };
+const adjLogRaw = st.adjLog || [
+{ tribe: 4, v: 15, note: 'Helped pack up the hall', when: 'Day 2, 18:20, Grace' },
+{ tribe: 1, v: -10, note: 'Late to the Night Games start', when: 'Day 2, 20:05, Daniel' }
+];
+const TOTS = { 1: 370, 2: 490, 3: 380, 4: 408 };
+const tById = (n) => TRIBES.find((t) => t.id === 't' + n);
+const amtNum = Math.floor(Number(adj.amt));
+const validAmt = adj.amt !== '' && isFinite(amtNum) && amtNum > 0;
+const delta = validAmt ? (adj.sign === 'sub' ? -amtNum : amtNum) : 0;
+const aT = adj.tribe ? tById(adj.tribe) : null;
+const signed = (v) => (v > 0 ? '+' + v : '\u2212' + Math.abs(v));
+const noteOk = adj.note.trim().length >= 3;
+const upd = (p) => this.setState({ adj: { ...adj, ...p }, adjMsg: '' });
+const ADJ = {
+adjTiles: TRIBES.map((t, i) => {
+const on = adj.tribe === i + 1;
+return { name: t.name, sub: 'Seed total ' + TOTS[i + 1], on, edge: t.edge, bg: on ? t.color : '#FFFFFF', fg: on ? t.fg : INK, tap: () => upd({ tribe: on ? 0 : i + 1 }) };
+}),
+isAdd: adj.sign === 'add', isSub: adj.sign === 'sub',
+addBg: adj.sign === 'add' ? INK : 'transparent', addFg: adj.sign === 'add' ? '#FFFFFF' : INK,
+subBg: adj.sign === 'sub' ? INK : 'transparent', subFg: adj.sign === 'sub' ? '#FFFFFF' : INK,
+setAdd: () => upd({ sign: 'add' }), setSub: () => upd({ sign: 'sub' }),
+adjAmt: adj.amt, setAmt: (ev) => upd({ amt: ev.target.value }),
+adjNote: adj.note, setNote: (ev) => upd({ note: ev.target.value }),
+adjPreview: aT && validAmt ? aT.name + ' seed total: ' + TOTS[adj.tribe] + ' to ' + (TOTS[adj.tribe] + delta) : '',
+adjReady: !!aT && validAmt && noteOk, adjNotReady: !(!!aT && validAmt && noteOk),
+adjMissing: !aT ? 'Choose a tribe' : !validAmt ? 'Enter how many seeds' : 'Add a reason',
+adjMsg: st.adjMsg || '',
+applyAdj: () => this.setState({ adjLog: [{ tribe: adj.tribe, v: delta, note: adj.note.trim(), when: 'Day 2, now, Grace' }, ...adjLogRaw], adj: { tribe: 0, sign: 'add', amt: '', note: '' }, adjMsg: 'Saved: ' + aT.name + ' ' + signed(delta) + ' seeds.' }),
+undoAdj: () => this.setState({ adjLog: adjLogRaw.slice(1), adjMsg: '' }),
+adjLog: adjLogRaw.map((a) => { const t = tById(a.tribe); return { bg: t.color, edge: t.edge, title: t.name + ' ' + signed(a.v), note: a.note, when: a.when }; })
+};
 const RACE = [330, 360, 270, 300];
 return {
 statusText: STATUS[1],
@@ -259,6 +370,10 @@ raceSums: TRIBES.map((t, i) => ({ name: t.name, bg: t.color, edge: t.edge, sum: 
 seg,
 setSeg: (ev) => this.setState({ seg: ev.target.value, order: [], seeds: {} }),
 isRace,
+isGame: !isAdjust,
+isAdjust,
+rootH: isAdjust ? '1060px' : '1930px',
+...ADJ,
 dayLine: isRace ? 'Day 3, station ' + station + ' of 9' : 'Day 2',
 stationTitle: 'Station ' + station,
 stationDone: DONE.length + ' of 9 scored',

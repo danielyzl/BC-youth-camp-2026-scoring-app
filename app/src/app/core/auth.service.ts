@@ -6,7 +6,7 @@ const STORAGE_KEY = 'ssk.session';
 
 export interface Session {
   token: string;
-  expiresAt: string; // ISO, 24 hours after sign in
+  expiresAt: string; // ISO, from the server (5 days after sign in for everyone)
   username: string;
   displayName: string;
 }
@@ -28,6 +28,11 @@ export class AuthService {
 
   readonly user = computed(() => this.session());
   readonly signedIn = computed(() => this.session() !== null);
+  /** When the token runs out, from the sign-in reply. Never hard-coded. */
+  readonly expiresAt = computed(() => {
+    const s = this.session();
+    return s ? new Date(s.expiresAt) : null;
+  });
   /** Set when a write failed with SESSION_EXPIRED; read by the sign-in page. */
   readonly expiredNotice = signal<ExpiredNotice | null>(null);
 

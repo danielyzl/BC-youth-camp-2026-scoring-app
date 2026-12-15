@@ -1,22 +1,19 @@
 // Seeded demo data for MockApiAdapter. It matches the prototype demo:
 // tribe totals 529 / 449 / 384 / 381, a Rocky Ground flag on Mighty Wind,
-// Amazing Race partly scored (3 of 9 stations), Day 2 with one card round open.
+// Amazing Race partly scored (3 of 9 stations), Day 2 cards at round 1 with no plays yet.
 // These are demo numbers only. The server is the authority for everything here.
 
-import cardsJson from '../data/cards.json';
+import { cardDefsFromJson } from '../cards';
 import {
   ActivityEntry,
   CardDef,
-  CardTiming,
-  CardWording,
+  CardPlay,
   Fruit,
   FruitRates,
   GameRow,
   GroupConfig,
-  HandRow,
-  Play,
+  LivePlay,
   Preset,
-  RoundEffect,
   SeedResult,
   TribeConfig,
 } from '../types';
@@ -50,13 +47,22 @@ export interface MockFruitRow {
   reversalOf?: string;
 }
 
-export interface MockRound {
-  round: number;
+export interface MockAdjustment {
+  adjustmentId: string;
   day: number;
-  status: 'Open' | 'Submitted' | 'Voided';
-  submittedBy?: string;
-  submittedAt?: string;
+  tribeId: string;
+  delta: number;
+  comment: string;
+  by: string;
+  at: string;
+  voided: boolean;
 }
+
+/** A card play as the mock stores it: the contract's play row plus its day. */
+export type MockPlay = CardPlay & { day: number };
+
+/** An activity row plus the live-feed counter and, for card plays, the overlay payload. */
+export type MockEvent = ActivityEntry & { eventId: number; play?: LivePlay };
 
 export interface MockFlag {
   flagId: string;
@@ -65,6 +71,8 @@ export interface MockFlag {
   sourcePlayId: string;
   status: 'Active' | 'Used' | 'Voided';
   usedByAwardId?: string;
+  /** Set when a response cancelled it (cancel_halve_next_award); undoing that response restores it. */
+  cancelledByPlayId?: string;
 }
 
 export interface MockState {
@@ -75,16 +83,20 @@ export interface MockState {
   presets: Preset[];
   fruitRates: FruitRates;
   rockyGroundFactor: number;
+  cardRoundsPerDay: number;
+  tokenHours: number;
   cardDefs: CardDef[];
   users: MockUser[];
   awards: MockAward[];
   fruits: MockFruitRow[];
-  hands: HandRow[];
-  rounds: MockRound[];
-  plays: (Play & { day: number; round: number })[];
-  effects: (RoundEffect & { round: number; day: number; voided: boolean })[];
+  adjustments: MockAdjustment[];
+  /** Current card round per day, set by hand (setCardRound). */
+  cardRound: Record<number, number>;
+  plays: MockPlay[];
   flags: MockFlag[];
-  activity: ActivityEntry[];
+  activity: MockEvent[];
+  /** The live-feed counter: the eventId of the latest event. */
+  eventCounter: number;
   replies: Record<string, string>;
   nextId: number;
 }
@@ -145,47 +157,6 @@ const PRESETS: Preset[] = Object.entries(PRESET_TABLE).flatMap(([gameId, p]) => 
   ...p.group.map((seeds, i) => ({ gameId, mode: 'group' as const, place: i + 1, seeds })),
 ]);
 
-interface CardJson {
-  id: string;
-  kind: string;
-  name: string;
-  tag: string;
-  effectText: string;
-  playTimingText: string;
-  targetType: string;
-  wordingStatus: string;
-  iconPath: string;
-}
-
-function toWording(status: string): CardWording {
-  if (status === 'Wording to confirm') return 'to_confirm';
-  if (status === 'Rewrite needed') return 'rewrite';
-  return 'ok';
-}
-
-function toTiming(text: string): CardTiming {
-  if (text === 'Play at end of day') return 'end of day';
-  if (text === 'Play when attacked') return 'reactive';
-  return ''; // attack cards: timing not supplied yet
-}
-
-/** The 16 cards from cards.json as the server's CardDefs would send them. */
-export function cardDefsFromJson(): CardDef[] {
-  return (cardsJson as CardJson[]).map((c) => {
-    const wording = toWording(c.wordingStatus);
-    return {
-      card: c.name,
-      kind: c.kind === 'attack' ? 'attack' : 'power',
-      targetType: (['none', 'pick', 'other', 'all'].includes(c.targetType) ? c.targetType : 'none') as CardDef['targetType'],
-      timing: toTiming(c.playTimingText),
-      effectText: c.effectText,
-      notes: '',
-      wording,
-      inDeck: wording === 'ok',
-    };
-  });
-}
-
 // TODO(before go-live): remove the mock login info from the front end.
 // These usernames and the mock sign-in rules in mock-api.adapter.ts exist only for building screens.
 // Real sign-in happens on the backend only (Users tab in the sheet: username, display name, PIN,
@@ -236,70 +207,43 @@ export function createSeedState(): MockState {
     fruit(6, 'D2_NIGHT', 'T1', 'grape', 1, '2026-12-28T13:40:00Z'),
   ];
 
-  const hand = (day: number, tribeId: string, cards: string[], at: string): HandRow[] =>
-    cards.map((card, i) => ({ day, tribeId, slot: i + 1, card, changedBy: '', changedAt: at }));
-  const hands: HandRow[] = [
-    ...hand(1, 'T1', ['Living Water', 'Good Soil', 'Bird Is Hungry'], '2026-12-27T01:00:00Z'),
-    ...hand(1, 'T2', ['Small Harvest', 'Rocky Ground', 'Shield of Faith'], '2026-12-27T01:00:00Z'),
-    ...hand(1, 'T3', ['Shared Blessings', 'Storms', 'Better Soil'], '2026-12-27T01:00:00Z'),
-    ...hand(1, 'T4', ['Best Soil', 'Bird Is Hungry', 'Living Water'], '2026-12-27T01:00:00Z'),
-    ...hand(2, 'T1', ['Small Harvest', 'Shield of Faith', 'Storms'], '2026-12-28T01:00:00Z'),
-    ...hand(2, 'T2', ['Good Soil', 'Rocky Ground', 'Living Water'], '2026-12-28T01:00:00Z'),
-    ...hand(2, 'T3', ['Bird Is Hungry', 'Best Soil', 'Shared Blessings'], '2026-12-28T01:00:00Z'),
-    // T4 has not drawn for Day 2.
-  ];
-
+  const effect = (tribeId: string, seeds: number, flag?: 'halve_next_award') =>
+    flag ? { tribeId, seeds, suggestedSeeds: seeds, flag } : { tribeId, seeds, suggestedSeeds: seeds };
   const play = (
-    playId: string, day: number, round: number, tribeId: string, slot: number | null, card: string,
-    targetTribeId: string | null, status: Play['status'], at: string,
-  ): MockState['plays'][number] => ({
-    playId, day, round, tribeId, slot, card, targetTribeId, status, enteredBy: 'grace', enteredAt: at,
+    playId: string, round: number, tribeId: string, card: string, targetTribeId: string | null,
+    effects: CardPlay['effects'], at: string,
+  ): MockPlay => ({
+    playId, day: 1, round, tribeId, card, targetTribeId, respondsToPlayId: null, enteredBy: 'grace', enteredAt: at,
+    status: 'Applied', effects,
   });
-  const plays: MockState['plays'] = [
-    // Day 1, round 1
-    play('PL1', 1, 1, 'T1', null, '(pass)', null, 'Applied', '2026-12-27T14:00:00Z'),
-    play('PL2', 1, 1, 'T2', 1, 'Small Harvest', null, 'Applied', '2026-12-27T14:01:00Z'),
-    play('PL3', 1, 1, 'T3', 1, 'Shared Blessings', 'T1', 'Applied', '2026-12-27T14:02:00Z'),
-    play('PL4', 1, 1, 'T4', null, '(pass)', null, 'Applied', '2026-12-27T14:03:00Z'),
-    // Day 1, round 2
-    play('PL5', 1, 2, 'T1', null, '(pass)', null, 'Applied', '2026-12-27T14:10:00Z'),
-    play('PL6', 1, 2, 'T2', 2, 'Rocky Ground', 'T4', 'Applied', '2026-12-27T14:11:00Z'),
-    play('PL7', 1, 2, 'T3', null, '(pass)', null, 'Applied', '2026-12-27T14:12:00Z'),
-    play('PL8', 1, 2, 'T4', null, '(pass)', null, 'Applied', '2026-12-27T14:13:00Z'),
-    // Day 2, round 1 (open)
-    play('PL9', 2, 1, 'T1', 3, 'Storms', null, 'Pending', '2026-12-28T14:00:00Z'),
-    play('PL10', 2, 1, 'T2', null, '(pass)', null, 'Pending', '2026-12-28T14:01:00Z'),
+  // Day 1 card plays. Day 2 (today in the demo) has none yet, at round 1.
+  const plays: MockPlay[] = [
+    play('PL2', 1, 'T2', 'Small Harvest', null, [effect('T2', 10)], '2026-12-27T14:01:00Z'),
+    play('PL3', 1, 'T3', 'Shared Blessings', 'T1', [effect('T3', 8), effect('T1', 8)], '2026-12-27T14:02:00Z'),
+    play('PL6', 2, 'T2', 'Rocky Ground', 'T4', [effect('T4', 0, 'halve_next_award')], '2026-12-27T14:11:00Z'),
   ];
 
-  const effect = (playId: string, tribeId: string, seeds: number, round: number, extra: Partial<RoundEffect> = {}) => ({
-    playId, tribeId, seeds, suggestedSeeds: seeds, round, day: 1, voided: false, ...extra,
-  });
-  const effects: MockState['effects'] = [
-    effect('PL2', 'T2', 10, 1),
-    effect('PL3', 'T3', 8, 1),
-    effect('PL3', 'T1', 8, 1),
-    effect('PL6', 'T4', 0, 2, { flag: 'halve_next_award' }),
+  const rows: ActivityEntry[] = [
+    { type: 'award', at: '2026-12-27T03:10:00Z', by: 'grace', label: 'Seeds awarded for Mass Game', refId: 'AW1', day: 1 },
+    { type: 'fruit', at: '2026-12-27T03:20:00Z', by: 'grace', label: 'Grape awarded to Firm Foundation for Mass Game', refId: 'FR1', day: 1 },
+    { type: 'fruit', at: '2026-12-27T03:21:00Z', by: 'grace', label: 'Apple awarded to Spiritual Fervour for Mass Game', refId: 'FR2', day: 1 },
+    { type: 'award', at: '2026-12-27T13:40:00Z', by: 'sam', label: 'Seeds awarded for Mini Night Game', refId: 'AW2', day: 1 },
+    { type: 'card', at: '2026-12-27T14:01:00Z', by: 'grace', label: 'Spiritual Fervour played Small Harvest', refId: 'PL2', day: 1 },
+    { type: 'card', at: '2026-12-27T14:02:00Z', by: 'grace', label: 'Firm Foundation played Shared Blessings on Living Water', refId: 'PL3', day: 1 },
+    { type: 'card', at: '2026-12-27T14:11:00Z', by: 'grace', label: 'Spiritual Fervour played Rocky Ground on Mighty Wind', refId: 'PL6', day: 1 },
+    { type: 'award', at: '2026-12-27T14:30:00Z', by: 'grace', label: 'Seeds awarded for Daily points, Day 1', refId: 'AW3', day: 1 },
+    { type: 'award', at: '2026-12-28T02:00:00Z', by: 'sam', label: 'Seeds awarded for Amazing Race, station 1', refId: 'AW4', day: 2 },
+    { type: 'award', at: '2026-12-28T02:20:00Z', by: 'sam', label: 'Seeds awarded for Amazing Race, station 2', refId: 'AW5', day: 2 },
+    { type: 'award', at: '2026-12-28T02:40:00Z', by: 'sam', label: 'Seeds awarded for Amazing Race, station 3', refId: 'AW6', day: 2 },
+    { type: 'award', at: '2026-12-28T06:00:00Z', by: 'grace', label: 'Seeds awarded for Dirty Games', refId: 'AW7', day: 2 },
+    { type: 'fruit', at: '2026-12-28T06:10:00Z', by: 'grace', label: 'Grape awarded to Firm Foundation for Dirty Games', refId: 'FR3', day: 2 },
+    { type: 'fruit', at: '2026-12-28T06:11:00Z', by: 'grace', label: 'Apple awarded to Living Water for Dirty Games', refId: 'FR4', day: 2 },
+    { type: 'fruit', at: '2026-12-28T06:12:00Z', by: 'grace', label: 'Watermelon awarded to Mighty Wind for Dirty Games', refId: 'FR5', day: 2 },
+    { type: 'award', at: '2026-12-28T07:00:00Z', by: 'grace', label: 'Seeds awarded for Daily points, Day 2', refId: 'AW8', day: 2 },
+    { type: 'award', at: '2026-12-28T13:30:00Z', by: 'sam', label: 'Seeds awarded for Night Games', refId: 'AW9', day: 2 },
+    { type: 'fruit', at: '2026-12-28T13:40:00Z', by: 'grace', label: 'Grape awarded to Living Water for Night Games', refId: 'FR6', day: 2 },
   ];
-
-  const activity: ActivityEntry[] = [
-    { type: 'award', at: '2026-12-27T03:10:00Z', by: 'grace', label: 'Seeds awarded for Mass Game', refId: 'AW1' },
-    { type: 'fruit', at: '2026-12-27T03:20:00Z', by: 'grace', label: 'Grape awarded to Firm Foundation for Mass Game', refId: 'FR1' },
-    { type: 'fruit', at: '2026-12-27T03:21:00Z', by: 'grace', label: 'Apple awarded to Spiritual Fervour for Mass Game', refId: 'FR2' },
-    { type: 'award', at: '2026-12-27T13:40:00Z', by: 'sam', label: 'Seeds awarded for Mini Night Game', refId: 'AW2' },
-    { type: 'round', at: '2026-12-27T14:05:00Z', by: 'grace', label: 'Card round 1 submitted, Day 1', refId: 'D1R1' },
-    { type: 'round', at: '2026-12-27T14:15:00Z', by: 'grace', label: 'Card round 2 submitted, Day 1', refId: 'D1R2' },
-    { type: 'award', at: '2026-12-27T14:30:00Z', by: 'grace', label: 'Seeds awarded for Daily points, Day 1', refId: 'AW3' },
-    { type: 'award', at: '2026-12-28T02:00:00Z', by: 'sam', label: 'Seeds awarded for Amazing Race, station 1', refId: 'AW4' },
-    { type: 'award', at: '2026-12-28T02:20:00Z', by: 'sam', label: 'Seeds awarded for Amazing Race, station 2', refId: 'AW5' },
-    { type: 'award', at: '2026-12-28T02:40:00Z', by: 'sam', label: 'Seeds awarded for Amazing Race, station 3', refId: 'AW6' },
-    { type: 'award', at: '2026-12-28T06:00:00Z', by: 'grace', label: 'Seeds awarded for Dirty Games', refId: 'AW7' },
-    { type: 'fruit', at: '2026-12-28T06:10:00Z', by: 'grace', label: 'Grape awarded to Firm Foundation for Dirty Games', refId: 'FR3' },
-    { type: 'fruit', at: '2026-12-28T06:11:00Z', by: 'grace', label: 'Apple awarded to Living Water for Dirty Games', refId: 'FR4' },
-    { type: 'fruit', at: '2026-12-28T06:12:00Z', by: 'grace', label: 'Watermelon awarded to Mighty Wind for Dirty Games', refId: 'FR5' },
-    { type: 'award', at: '2026-12-28T07:00:00Z', by: 'grace', label: 'Seeds awarded for Daily points, Day 2', refId: 'AW8' },
-    { type: 'award', at: '2026-12-28T13:30:00Z', by: 'sam', label: 'Seeds awarded for Night Games', refId: 'AW9' },
-    { type: 'fruit', at: '2026-12-28T13:40:00Z', by: 'grace', label: 'Grape awarded to Living Water for Night Games', refId: 'FR6' },
-  ];
+  const activity: MockEvent[] = rows.map((r, i) => ({ ...r, eventId: i + 1 }));
 
   return {
     day: 2,
@@ -309,20 +253,18 @@ export function createSeedState(): MockState {
     presets: PRESETS,
     fruitRates: { grape: 0.05, apple: 0.03, watermelon: 0.01 },
     rockyGroundFactor: 0.5,
+    cardRoundsPerDay: 3,
+    tokenHours: 120,
     cardDefs: cardDefsFromJson(),
     users: USERS.map((u) => ({ ...u })),
     awards,
     fruits,
-    hands,
-    rounds: [
-      { round: 1, day: 1, status: 'Submitted', submittedBy: 'grace', submittedAt: '2026-12-27T14:05:00Z' },
-      { round: 2, day: 1, status: 'Submitted', submittedBy: 'grace', submittedAt: '2026-12-27T14:15:00Z' },
-      { round: 1, day: 2, status: 'Open' },
-    ],
+    adjustments: [],
+    cardRound: { 1: 2, 2: 1 },
     plays,
-    effects,
     flags: [{ flagId: 'FL1', tribeId: 'T4', type: 'halve_next_award', sourcePlayId: 'PL6', status: 'Active' }],
     activity,
+    eventCounter: activity.length,
     replies: {},
     nextId: 100,
   };

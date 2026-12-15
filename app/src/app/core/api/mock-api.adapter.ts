@@ -2,30 +2,36 @@ import { Injectable } from '@angular/core';
 import { environment } from '../../../environments/environment';
 import { computeTotals } from '../../domain/totals';
 import { competitionRanks } from '../../domain/placings';
+import { signedSeeds } from '../../domain/adjust';
+import { suggestEffects } from '../../domain/card-play';
 import {
+  ACTIONS,
   ActivityEntry,
   ApiErrorBody,
+  CardDay,
+  CardEffect,
+  CardFlag,
+  CardPlay,
   Config,
   ConflictReason,
   ErrorCode,
   Fruit,
   GameRow,
-  RoundData,
-  RoundEffect,
+  LiveData,
+  LivePlay,
   ScoredStatus,
   Standings,
   Tally,
   TallyGame,
   TribeStanding,
+  WRITE_ACTIONS,
 } from '../types';
 import { ApiAdapter } from './api-adapter';
-import { MockState, createSeedState } from './mock-seed';
+import { MockEvent, MockPlay, MockState, createSeedState } from './mock-seed';
 
-const STORAGE_KEY = 'ssk.mock-state';
-const TOKEN_HOURS = 24;
+const STORAGE_KEY = 'ssk.mock-state.v11';
 const MAX_WRONG_PINS = 10;
-const ACTIONS_PER_DAY = 3;
-const PASS = '(pass)';
+const LIVE_BATCH = 10;
 
 /** Thrown inside a handler; turned into { ok: false, error }. */
 class MockFail extends Error {
@@ -43,16 +49,28 @@ function conflict(reason: ConflictReason, message: string): never {
 }
 
 /**
- * An in-browser stand-in for the Apps Script backend, following contract v1.
- * State is kept in sessionStorage, so a page reload keeps test writes; clear site data to reset.
+ * An in-browser stand-in for the Apps Script backend, following contract v1 plus the PROPOSED v1.1
+ * changes (brief section 8). State is kept in sessionStorage, so a page reload keeps test writes;
+ * clear site data to reset.
  *
  * Mock-only sign in: users "grace" and "sam" accept any 4-digit PIN (the real check is on the server;
  * no PIN is stored here). "demo-locked" is locked and "demo-inactive" is FORBIDDEN.
  * To try WRONG_PIN, start the PIN with 9 (mock rule only).
+ *
+ * Dev helper: `simulatePlay()` sends a random card play, so Live mode and the Board overlay can be
+ * tried without the backend. In a mock build it is also on `window.sskMock.simulatePlay()`.
  */
 @Injectable()
 export class MockApiAdapter implements ApiAdapter {
   private state: MockState = this.load();
+  /** Fake network delay in ms. Tests set 0. */
+  latencyMs = environment.mockLatencyMs;
+
+  constructor() {
+    if (typeof window !== 'undefined') {
+      (window as unknown as { sskMock?: unknown }).sskMock = { simulatePlay: () => this.simulatePlay() };
+    }
+  }
 
   /** Clear all mock data and start from the seed again (for tests). */
   reset(): void {
@@ -61,7 +79,7 @@ export class MockApiAdapter implements ApiAdapter {
   }
 
   async post(body: Record<string, unknown>): Promise<string> {
-    await delay(environment.mockLatencyMs);
+    await delay(this.latencyMs);
     const requestId = typeof body['requestId'] === 'string' ? body['requestId'] : '';
     const replayed = requestId ? this.state.replies[requestId] : undefined;
     if (replayed) {
@@ -69,16 +87,38 @@ export class MockApiAdapter implements ApiAdapter {
       return JSON.stringify({ ...parsed, replayed: true });
     }
     const reply = this.handle(body);
-    if (requestId && WRITES.has(String(body['action']))) {
+    // Only successful writes are kept for replay: a refused one (e.g. SESSION_EXPIRED) can be sent again.
+    if (requestId && WRITE_ACTIONS.has(String(body['action'])) && reply.startsWith('{"ok":true')) {
       this.state.replies[requestId] = reply;
       this.save();
     }
     return reply;
   }
 
-  async getStandings(): Promise<string> {
-    await delay(environment.mockLatencyMs);
-    return JSON.stringify({ ok: true, data: this.standings() });
+  /**
+   * Dev helper: a random tribe plays a random card that moves seeds, in the current round, as user "demo".
+   * Returns the play row.
+   */
+  simulatePlay(): CardPlay {
+    const s = this.state;
+    const tribes = s.tribes.map((t) => t.tribeId);
+    const pick = <T>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
+    const tribeId = pick(tribes);
+    const card = pick(['Bird Is Hungry', 'Storms', 'Small Harvest', 'Good Soil', 'Shared Blessings', 'Rocky Ground']);
+    const target = pick(tribes.filter((t) => t !== tribeId));
+    const totals = Object.fromEntries(this.standingsRows().map((t) => [t.tribeId, t.subtotal]));
+    const def = s.cardDefs.find((d) => d.card === card);
+    const needsTarget = def?.targetType === 'pick' || def?.targetType === 'other';
+    const lines = suggestEffects(card, tribeId, needsTarget ? target : null, totals).lines;
+    return this.playCard(
+      {
+        tribeId,
+        card,
+        targetTribeId: needsTarget ? target : undefined,
+        effects: lines.map((l) => ({ ...l, suggestedSeeds: l.seeds })),
+      },
+      'demo',
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -94,42 +134,40 @@ export class MockApiAdapter implements ApiAdapter {
   }
 
   private dispatch(action: string, b: Record<string, unknown>): unknown {
-    if (action === 'signIn') return this.signIn(b);
+    if (action === ACTIONS.signIn) return this.signIn(b);
     const user = this.checkToken(b['token']);
     switch (action) {
-      case 'signOut':
+      case ACTIONS.signOut:
         return {};
-      case 'getConfig':
+      case ACTIONS.getConfig:
         return this.config();
-      case 'getTally':
+      case ACTIONS.getStandings:
+        return this.standings();
+      case ACTIONS.getTally:
         return this.tally(Number(b['activityLimit'] ?? 50));
-      case 'setDay': {
+      case ACTIONS.setDay: {
         const day = Number(b['day']);
         if (![1, 2, 3, 4].includes(day)) fail('VALIDATION', 'Day must be 1 to 4.');
         this.state.day = day;
         this.save();
         return { day };
       }
-      case 'awardSeeds':
+      case ACTIONS.awardSeeds:
         return this.awardSeeds(b, user);
-      case 'awardFruits':
+      case ACTIONS.awardFruits:
         return this.awardFruits(b, user);
-      case 'undoLast':
+      case ACTIONS.undoLast:
         return this.undoLast(b, user);
-      case 'getHands': {
-        const day = Number(b['day'] ?? this.state.day);
-        return { hands: this.state.hands.filter((h) => h.day === day) };
-      }
-      case 'drawHand':
-        return this.drawHand(b, user);
-      case 'overwriteCard':
-        return this.overwriteCard(b, user);
-      case 'getRound':
-        return this.round();
-      case 'chooseCard':
-        return this.chooseCard(b, user);
-      case 'submitRound':
-        return this.submitRound(b, user);
+      case ACTIONS.adjustPoints:
+        return this.adjustPoints(b, user);
+      case ACTIONS.getCardDay:
+        return this.cardDay(Number(b['day'] ?? this.state.day));
+      case ACTIONS.setCardRound:
+        return this.setCardRound(b);
+      case ACTIONS.playCard:
+        return this.playCard(b, user);
+      case ACTIONS.getLive:
+        return this.live(b['sinceEventId']);
       default:
         return fail('VALIDATION', `Unknown action: ${action}`);
     }
@@ -154,7 +192,7 @@ export class MockApiAdapter implements ApiAdapter {
     }
     user.wrongPins = 0;
     this.save();
-    const expiresAt = new Date(Date.now() + TOKEN_HOURS * 3600_000).toISOString();
+    const expiresAt = new Date(Date.now() + this.state.tokenHours * 3600_000).toISOString();
     // Stateless mock token, so it survives a reload of the mock state.
     const token = `mock.${user.username}.${Date.parse(expiresAt)}`;
     return { token, expiresAt, username: user.username, displayName: user.displayName };
@@ -164,6 +202,8 @@ export class MockApiAdapter implements ApiAdapter {
     const parts = typeof token === 'string' ? token.split('.') : [];
     const ok = parts.length === 3 && parts[0] === 'mock' && Number(parts[2]) > Date.now();
     if (!ok) fail('SESSION_EXPIRED', 'Your session ended. Sign in again.');
+    const user = this.state.users.find((u) => u.username === parts[1]);
+    if (user && !user.active) fail('FORBIDDEN', 'This account is not active. Ask an organizer.');
     return parts[1];
   }
 
@@ -183,6 +223,8 @@ export class MockApiAdapter implements ApiAdapter {
       activeFlags: s.flags
         .filter((f) => f.status === 'Active')
         .map(({ flagId, tribeId, type, sourcePlayId }) => ({ flagId, tribeId, type, sourcePlayId })),
+      cardRoundsPerDay: s.cardRoundsPerDay,
+      tokenHours: s.tokenHours,
     };
   }
 
@@ -234,12 +276,26 @@ export class MockApiAdapter implements ApiAdapter {
     const finale = sumBy('finale');
 
     const rows = s.tribes.map((t) => {
-      const cards = s.effects.filter((e) => !e.voided && e.tribeId === t.tribeId).reduce((a, e) => a + e.seeds, 0);
+      const cards = s.plays
+        .filter((p) => p.status === 'Applied')
+        .flatMap((p) => p.effects)
+        .filter((e) => e.tribeId === t.tribeId)
+        .reduce((a, e) => a + e.seeds, 0);
+      const adjustments = s.adjustments
+        .filter((a) => !a.voided && a.tribeId === t.tribeId)
+        .reduce((a, x) => a + x.delta, 0);
       const count = (f: Fruit) =>
         s.fruits.filter((r) => r.tribeId === t.tribeId && r.fruit === f).reduce((a, r) => a + r.count, 0);
       const fruits = { grape: count('grape'), apple: count('apple'), watermelon: count('watermelon') };
       const totals = computeTotals(
-        { games: games[t.tribeId] ?? 0, daily: daily[t.tribeId] ?? 0, cards, finale: finale[t.tribeId] ?? 0, fruits },
+        {
+          games: games[t.tribeId] ?? 0,
+          daily: daily[t.tribeId] ?? 0,
+          cards,
+          adjustments,
+          finale: finale[t.tribeId] ?? 0,
+          fruits,
+        },
         s.fruitRates,
       );
       return {
@@ -248,6 +304,7 @@ export class MockApiAdapter implements ApiAdapter {
         games: games[t.tribeId] ?? 0,
         daily: daily[t.tribeId] ?? 0,
         cards,
+        adjustments,
         subtotal: totals.subtotal,
         grapes: fruits.grape,
         apples: fruits.apple,
@@ -271,17 +328,22 @@ export class MockApiAdapter implements ApiAdapter {
   }
 
   private standings(): Standings {
-    const latest = this.sortedActivity()[0] ?? null;
+    const latest = this.state.activity[this.state.activity.length - 1] ?? null;
     return {
       updatedAt: new Date().toISOString(),
       day: this.state.day,
       tribes: this.standingsRows(),
-      latestEvent: latest ? { type: latest.type, at: latest.at, by: latest.by, label: latest.label } : null,
+      latestEvent: latest
+        ? { eventId: latest.eventId, type: latest.type, at: latest.at, by: latest.by, label: latest.label }
+        : null,
     };
   }
 
+  /** Activity newest first, without the mock-only fields. */
   private sortedActivity(): ActivityEntry[] {
-    return [...this.state.activity].sort((a, b) => b.at.localeCompare(a.at));
+    return [...this.state.activity]
+      .sort((a, b) => b.eventId - a.eventId)
+      .map(({ eventId: _e, play: _p, ...entry }) => entry);
   }
 
   private tally(limit: number): Tally {
@@ -317,7 +379,36 @@ export class MockApiAdapter implements ApiAdapter {
     };
   }
 
-  // ---- Writes: seeds and fruit ----
+  private cardDay(day: number): CardDay {
+    const s = this.state;
+    return {
+      day,
+      round: s.cardRound[day] ?? 1,
+      rounds: s.cardRoundsPerDay,
+      plays: s.plays.filter((p) => p.day === day).map(({ day: _d, ...p }) => p),
+    };
+  }
+
+  private live(since: unknown): LiveData {
+    const latest = this.state.eventCounter;
+    if (since === undefined || since === null || since === '') return { eventId: latest, events: [] };
+    const after = Number(since);
+    const events = this.state.activity
+      .filter((e) => e.eventId > after)
+      .sort((a, b) => a.eventId - b.eventId)
+      .slice(-LIVE_BATCH)
+      .map(({ refId: _r, day: _d, tribeId: _t, delta: _x, comment: _c, voided: _v, ...e }) => e);
+    return { eventId: latest, events };
+  }
+
+  // ---- Writes: seeds, fruit, adjustments ----
+
+  /** Append to the activity log and bump the live-feed counter. */
+  private log(entry: ActivityEntry, play?: LivePlay): MockEvent {
+    const e: MockEvent = { ...entry, eventId: ++this.state.eventCounter, ...(play ? { play } : {}) };
+    this.state.activity.push(e);
+    return e;
+  }
 
   private awardSeeds(b: Record<string, unknown>, user: string) {
     const s = this.state;
@@ -347,15 +438,19 @@ export class MockApiAdapter implements ApiAdapter {
       }
     }
     s.awards.push({ awardId, gameId, results: results.map((r) => ({ ...r })), consumeFlags: consume, by: user, at, voided: false });
-    s.activity.push({ type: 'award', at, by: user, label: `Seeds awarded for ${row.name}`, refId: awardId });
+    this.log({ type: 'award', at, by: user, label: `Seeds awarded for ${row.name}`, refId: awardId, day: s.day });
     this.save();
     return {
       awardId,
       gameId,
       mode: row.mode,
-      tribeTotals: Object.fromEntries(this.standingsRows().map((t) => [t.tribeId, t.total])),
+      tribeTotals: this.tribeTotals(),
       game: { ...row, scored: this.scored(gameId) },
     };
+  }
+
+  private tribeTotals(): Record<string, number> {
+    return Object.fromEntries(this.standingsRows().map((t) => [t.tribeId, t.total]));
   }
 
   private awardFruits(b: Record<string, unknown>, user: string) {
@@ -374,19 +469,43 @@ export class MockApiAdapter implements ApiAdapter {
     const at = now();
     s.fruits.push({ awardId, gameId, tribeId, fruit, count, note: String(b['note'] ?? ''), by: user, at });
     const what = count === 1 ? cap(fruit) : `${count} ${fruit}s`;
-    s.activity.push({ type: 'fruit', at, by: user, label: `${what} awarded to ${tribe.name} for ${row.name}`, refId: awardId });
+    this.log({ type: 'fruit', at, by: user, label: `${what} awarded to ${tribe.name} for ${row.name}`, refId: awardId, day: s.day });
     this.save();
     return { awardId };
   }
 
+  private adjustPoints(b: Record<string, unknown>, user: string) {
+    const s = this.state;
+    const tribeId = String(b['tribeId'] ?? '');
+    const delta = Number(b['delta']);
+    const comment = String(b['comment'] ?? '').trim();
+    const tribe = s.tribes.find((t) => t.tribeId === tribeId);
+    if (!tribe) fail('VALIDATION', 'Unknown tribe.');
+    if (!Number.isInteger(delta) || delta === 0) fail('VALIDATION', 'The adjustment must be a whole number, not 0.');
+    if (comment.length < 3 || comment.length > 200) fail('VALIDATION', 'The reason needs 3 to 200 characters.');
+    const adjustmentId = this.id('AD');
+    const at = now();
+    s.adjustments.push({ adjustmentId, day: s.day, tribeId, delta, comment, by: user, at, voided: false });
+    this.log({
+      type: 'adjustment', at, by: user, label: `Adjustment: ${tribe.name} ${signedSeeds(delta)}`, refId: adjustmentId,
+      day: s.day, tribeId, delta, comment,
+    });
+    this.save();
+    return { adjustmentId, tribeId, delta, tribeTotals: this.tribeTotals() };
+  }
+
+  /** "Last" means the latest entry written (row order), as in the sheet; not the latest timestamp. */
   private undoLast(b: Record<string, unknown>, user: string) {
     const s = this.state;
     const kind = String(b['kind'] ?? '');
     const at = now();
+    const reversal = (label: string, refId: string) =>
+      this.log({ type: 'reversal', at, by: user, label, refId, day: s.day });
+
     if (kind === 'award') {
       const wanted = b['awardId'] ? String(b['awardId']) : null;
       const live = s.awards.filter((a) => !a.voided);
-      const target = wanted ? live.find((a) => a.awardId === wanted) : live.sort((x, y) => y.at.localeCompare(x.at))[0];
+      const target = wanted ? live.find((a) => a.awardId === wanted) : live.at(-1);
       if (!target) conflict('NOTHING_TO_UNDO', 'There is nothing to undo.');
       target.voided = true;
       for (const f of s.flags.filter((x) => x.usedByAwardId === target.awardId)) {
@@ -394,197 +513,148 @@ export class MockApiAdapter implements ApiAdapter {
         delete f.usedByAwardId;
       }
       const name = s.games.find((g) => g.gameId === target.gameId)?.name ?? target.gameId;
-      s.activity.push({ type: 'reversal', at, by: user, label: `Award undone: ${name}`, refId: target.awardId });
+      reversal(`Award undone: ${name}`, target.awardId);
       this.save();
       return { undone: { kind: 'award', id: target.awardId } };
     }
     if (kind === 'fruit') {
       const reversed = new Set(s.fruits.filter((r) => r.reversalOf).map((r) => r.reversalOf));
-      const target = [...s.fruits]
-        .filter((r) => !r.reversalOf && !reversed.has(r.awardId))
-        .sort((x, y) => y.at.localeCompare(x.at))[0];
+      const target = s.fruits.filter((r) => !r.reversalOf && !reversed.has(r.awardId)).at(-1);
       if (!target) conflict('NOTHING_TO_UNDO', 'There is nothing to undo.');
       const awardId = this.id('FR');
       s.fruits.push({ ...target, awardId, count: -target.count, by: user, at, reversalOf: target.awardId });
       const tribe = s.tribes.find((t) => t.tribeId === target.tribeId)?.name ?? target.tribeId;
-      s.activity.push({ type: 'reversal', at, by: user, label: `Fruit award undone: ${cap(target.fruit)} for ${tribe}`, refId: awardId });
+      reversal(`Fruit award undone: ${cap(target.fruit)} for ${tribe}`, awardId);
       this.save();
       return { undone: { kind: 'fruit', id: target.awardId } };
     }
-    if (kind === 'round') {
-      const target = [...s.rounds]
-        .filter((r) => r.status === 'Submitted')
-        .sort((x, y) => (y.submittedAt ?? '').localeCompare(x.submittedAt ?? ''))[0];
+    if (kind === 'adjustment') {
+      const wanted = b['adjustmentId'] ? String(b['adjustmentId']) : null;
+      const live = s.adjustments.filter((a) => !a.voided);
+      const target = wanted ? live.find((a) => a.adjustmentId === wanted) : live.at(-1);
       if (!target) conflict('NOTHING_TO_UNDO', 'There is nothing to undo.');
-      const plays = s.plays.filter((p) => p.day === target.day && p.round === target.round);
-      const playIds = new Set(plays.map((p) => p.playId));
-      const flags = s.flags.filter((f) => playIds.has(f.sourcePlayId));
+      target.voided = true;
+      const entry = s.activity.find((e) => e.type === 'adjustment' && e.refId === target.adjustmentId);
+      if (entry) entry.voided = true;
+      const tribe = s.tribes.find((t) => t.tribeId === target.tribeId)?.name ?? target.tribeId;
+      reversal(`Adjustment undone: ${tribe} ${signedSeeds(target.delta)}`, target.adjustmentId);
+      this.save();
+      return { undone: { kind: 'adjustment', id: target.adjustmentId } };
+    }
+    if (kind === 'play') {
+      const target = s.plays.filter((p) => p.status === 'Applied').at(-1);
+      if (!target) conflict('NOTHING_TO_UNDO', 'There is nothing to undo.');
+      const flags = s.flags.filter((f) => f.sourcePlayId === target.playId);
       if (flags.some((f) => f.status === 'Used')) {
-        conflict('FLAG_ALREADY_USED', 'A Rocky Ground flag from this round was already used. Undo that award first.');
+        conflict('FLAG_ALREADY_USED', 'Its Rocky Ground flag was already used by an award. Undo that award first.');
       }
       target.status = 'Voided';
-      plays.forEach((p) => (p.status = 'Voided'));
-      s.effects.filter((e) => playIds.has(e.playId)).forEach((e) => (e.voided = true));
       flags.forEach((f) => (f.status = 'Voided'));
-      const refId = `D${target.day}R${target.round}`;
-      s.activity.push({ type: 'reversal', at, by: user, label: `Card round ${target.round} undone, Day ${target.day}`, refId });
+      // Undoing a response that cancelled a halving brings the halving back.
+      for (const f of s.flags.filter((x) => x.cancelledByPlayId === target.playId)) {
+        f.status = 'Active';
+        delete f.cancelledByPlayId;
+      }
+      const entry = s.activity.find((e) => e.type === 'card' && e.refId === target.playId);
+      if (entry) entry.voided = true;
+      reversal(`Card play undone: ${entry?.label ?? target.card}`, target.playId);
       this.save();
-      return { undone: { kind: 'round', id: refId } };
+      return { undone: { kind: 'play', id: target.playId } };
     }
     return fail('VALIDATION', 'Unknown undo kind.');
   }
 
   // ---- Writes: cards ----
 
-  private drawHand(b: Record<string, unknown>, user: string) {
+  private setCardRound(b: Record<string, unknown>) {
     const s = this.state;
-    const tribeId = String(b['tribeId'] ?? '');
+    const round = Number(b['round']);
     const day = Number(b['day'] ?? s.day);
-    if (!s.tribes.some((t) => t.tribeId === tribeId)) fail('VALIDATION', 'Unknown tribe.');
-    if (s.hands.some((h) => h.day === day && h.tribeId === tribeId)) {
-      conflict('ALREADY_DRAWN', 'This tribe already has cards for today.');
+    if (!Number.isInteger(round) || round < 1 || round > s.cardRoundsPerDay) {
+      fail('VALIDATION', `Round must be 1 to ${s.cardRoundsPerDay}.`);
     }
-    const deck = s.cardDefs.filter((c) => c.inDeck).map((c) => c.card);
-    const picked: string[] = [];
-    while (picked.length < 3 && deck.length) picked.push(deck.splice(Math.floor(Math.random() * deck.length), 1)[0]);
-    const at = now();
-    picked.forEach((card, i) => s.hands.push({ day, tribeId, slot: i + 1, card, changedBy: '', changedAt: at }));
-    void user;
+    s.cardRound[day] = round;
     this.save();
-    return { hand: picked.map((card, i) => ({ slot: i + 1, card })) };
+    return { round };
   }
 
-  private overwriteCard(b: Record<string, unknown>, user: string) {
+  private playCard(b: Record<string, unknown>, user: string): CardPlay {
     const s = this.state;
     const tribeId = String(b['tribeId'] ?? '');
-    const day = Number(b['day'] ?? s.day);
-    const slot = Number(b['slot']);
     const card = String(b['card'] ?? '');
-    if (!s.cardDefs.some((c) => c.card === card)) fail('VALIDATION', 'Unknown card.');
-    const row = s.hands.find((h) => h.day === day && h.tribeId === tribeId && h.slot === slot);
-    if (!row) fail('VALIDATION', 'That tribe has no card in this slot. Draw first.');
-    if (this.slotPlayed(tribeId, day, slot)) conflict('CARD_ALREADY_PLAYED', 'This card was already played.');
-    row.card = card;
-    row.changedBy = user;
-    row.changedAt = now();
-    this.save();
-    return row;
-  }
-
-  private slotPlayed(tribeId: string, day: number, slot: number): boolean {
-    return this.state.plays.some(
-      (p) => p.tribeId === tribeId && p.day === day && p.slot === slot && p.status === 'Applied',
-    );
-  }
-
-  private openRound() {
-    const s = this.state;
-    let open = s.rounds.find((r) => r.day === s.day && r.status === 'Open');
-    if (!open) {
-      const n = Math.max(0, ...s.rounds.filter((r) => r.day === s.day).map((r) => r.round)) + 1;
-      open = { round: n, day: s.day, status: 'Open' };
-      s.rounds.push(open);
-      this.save();
+    const tribe = s.tribes.find((t) => t.tribeId === tribeId);
+    const def = s.cardDefs.find((d) => d.card === card);
+    if (!tribe) fail('VALIDATION', 'Unknown tribe.');
+    if (!def) fail('VALIDATION', 'Unknown card.');
+    const respondsTo = b['respondsToPlayId'] ? String(b['respondsToPlayId']) : null;
+    let original: MockPlay | undefined;
+    if (respondsTo) {
+      original = s.plays.find((p) => p.playId === respondsTo && p.day === s.day && p.status === 'Applied');
+      if (!original) fail('VALIDATION', 'That attack is not in today’s plays.');
     }
-    return open;
-  }
-
-  private round(): RoundData {
-    const s = this.state;
-    const open = this.openRound();
-    const plays = s.plays
-      .filter((p) => p.day === open.day && p.round === open.round && p.status !== 'Voided')
-      .map(({ day: _d, round: _r, ...p }) => p);
-    const ready = Object.fromEntries(s.tribes.map((t) => [t.tribeId, plays.some((p) => p.tribeId === t.tribeId)]));
-    return {
-      round: { round: open.round, day: open.day, status: 'Open' },
-      plays,
-      ready,
-      allReady: Object.values(ready).every(Boolean),
-    };
-  }
-
-  private chooseCard(b: Record<string, unknown>, user: string) {
-    const s = this.state;
-    const tribeId = String(b['tribeId'] ?? '');
-    if (!s.tribes.some((t) => t.tribeId === tribeId)) fail('VALIDATION', 'Unknown tribe.');
-    const open = this.openRound();
-    const hand = s.hands.filter((h) => h.day === open.day && h.tribeId === tribeId);
-    if (!hand.length) fail('VALIDATION', 'This tribe has not drawn cards today.');
-    const idx = s.plays.findIndex(
-      (p) => p.day === open.day && p.round === open.round && p.tribeId === tribeId && p.status === 'Pending',
-    );
-    if (b['clear']) {
-      if (idx >= 0) s.plays.splice(idx, 1);
-      this.save();
-      return null;
+    let target: string | null = b['targetTribeId'] ? String(b['targetTribeId']) : null;
+    if (!respondsTo && (def.targetType === 'pick' || def.targetType === 'other')) {
+      if (!target || !s.tribes.some((t) => t.tribeId === target)) fail('VALIDATION', 'Choose a tribe.');
+      if (target === tribeId) fail('VALIDATION', 'Choose another tribe.');
+    } else if (!respondsTo) {
+      target = null;
     }
-    let slot: number | null = null;
-    let card = PASS;
-    let target: string | null = null;
-    if (!b['pass']) {
-      slot = Number(b['slot']);
-      card = String(b['card'] ?? '');
-      const inHand = hand.find((h) => h.slot === slot && h.card === card);
-      if (!inHand) fail('VALIDATION', 'That card is not in this tribe’s hand today.');
-      if (this.slotPlayed(tribeId, open.day, slot)) conflict('CARD_ALREADY_PLAYED', 'This card was already played.');
-      const used = s.plays.filter(
-        (p) => p.tribeId === tribeId && p.day === open.day && p.status === 'Applied' && p.card !== PASS,
-      ).length;
-      if (used >= ACTIONS_PER_DAY) conflict('ACTION_LIMIT', 'This tribe has used its 3 actions today.');
-      const def = s.cardDefs.find((c) => c.card === card);
-      if (def && (def.targetType === 'pick' || def.targetType === 'other')) {
-        target = String(b['targetTribeId'] ?? '');
-        if (!s.tribes.some((t) => t.tribeId === target)) fail('VALIDATION', 'Choose a tribe.');
-        if (def.targetType === 'other' && target === tribeId) fail('VALIDATION', 'Choose another tribe.');
-      }
+    const rawEffects = Array.isArray(b['effects']) ? (b['effects'] as CardEffect[]) : [];
+    if (rawEffects.some((e) => !s.tribes.some((t) => t.tribeId === e.tribeId) || !Number.isInteger(e.seeds))) {
+      fail('VALIDATION', 'Seed changes must be whole numbers for known tribes.');
     }
-    const row = {
-      playId: idx >= 0 ? s.plays[idx].playId : this.id('PL'),
-      day: open.day,
-      round: open.round,
+    const effects: CardEffect[] = rawEffects.map((e) => {
+      const out: CardEffect = { tribeId: e.tribeId, seeds: e.seeds, suggestedSeeds: Number(e.suggestedSeeds ?? e.seeds) };
+      if (e.flag) out.flag = e.flag as CardFlag;
+      return out;
+    });
+
+    const playId = this.id('PL');
+    const at = now();
+    const row: MockPlay = {
+      playId,
+      day: s.day,
+      round: s.cardRound[s.day] ?? 1,
       tribeId,
-      slot,
       card,
       targetTribeId: target,
-      status: 'Pending' as const,
+      respondsToPlayId: respondsTo,
       enteredBy: user,
-      enteredAt: now(),
+      enteredAt: at,
+      status: 'Applied',
+      effects,
     };
-    if (idx >= 0) s.plays[idx] = row;
-    else s.plays.push(row);
-    this.save();
-    const { day: _d, round: _r, ...play } = row;
-    return play;
-  }
-
-  private submitRound(b: Record<string, unknown>, user: string) {
-    const s = this.state;
-    const open = this.openRound();
-    if (Number(b['round']) !== open.round) conflict('ROUND_CLOSED', 'This round is already closed. Reload the round.');
-    const data = this.round();
-    if (!data.allReady) fail('NOT_READY', 'Every tribe needs a card or a pass first.');
-    const effects = Array.isArray(b['effects']) ? (b['effects'] as RoundEffect[]) : [];
-    const at = now();
+    s.plays.push(row);
     for (const e of effects) {
-      s.effects.push({ ...e, round: open.round, day: open.day, voided: false });
-      if (e.flag === 'halve_next_award' && !e.blockedBy) {
-        s.flags.push({ flagId: this.id('FL'), tribeId: e.tribeId, type: e.flag, sourcePlayId: e.playId, status: 'Active' });
+      if (e.flag === 'halve_next_award') {
+        s.flags.push({ flagId: this.id('FL'), tribeId: e.tribeId, type: e.flag, sourcePlayId: playId, status: 'Active' });
+      }
+      if (e.flag === 'cancel_halve_next_award' && original) {
+        const f = s.flags.find((x) => x.sourcePlayId === original.playId && x.tribeId === e.tribeId && x.status === 'Active');
+        if (f) {
+          f.status = 'Voided';
+          f.cancelledByPlayId = playId;
+        }
       }
     }
-    s.plays
-      .filter((p) => p.day === open.day && p.round === open.round && p.status === 'Pending')
-      .forEach((p) => (p.status = 'Applied'));
-    open.status = 'Submitted';
-    open.submittedBy = user;
-    open.submittedAt = at;
-    const refId = `D${open.day}R${open.round}`;
-    s.activity.push({ type: 'round', at, by: user, label: `Card round ${open.round} submitted, Day ${open.day}`, refId });
-    this.save();
-    return {
-      round: { round: open.round, day: open.day, status: 'Submitted', submittedBy: user, submittedAt: at },
-      tribes: this.standingsRows(),
+    const name = (id: string | null) => s.tribes.find((t) => t.tribeId === id)?.name ?? '';
+    const label = respondsTo
+      ? `${tribe.name} responded with ${card}`
+      : `${tribe.name} played ${card}${def.targetType === 'all' ? ' on all other tribes' : target ? ` on ${name(target)}` : ''}`;
+    const livePlay: LivePlay = {
+      playId,
+      tribeId,
+      card,
+      targetTribeId: target,
+      blockedBy: null,
+      effects: effects.map(({ tribeId: t, seeds }) => ({ tribeId: t, seeds })),
+      round: row.round,
+      respondsToPlayId: respondsTo,
     };
+    this.log({ type: 'card', at, by: user, label, refId: playId, day: s.day }, livePlay);
+    this.save();
+    const { day: _d, ...play } = row;
+    return play;
   }
 
   // ---- Storage ----
@@ -611,10 +681,6 @@ export class MockApiAdapter implements ApiAdapter {
     }
   }
 }
-
-const WRITES = new Set([
-  'setDay', 'awardSeeds', 'awardFruits', 'undoLast', 'drawHand', 'overwriteCard', 'chooseCard', 'submitRound',
-]);
 
 function now(): string {
   return new Date().toISOString();

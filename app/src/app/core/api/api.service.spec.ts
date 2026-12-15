@@ -22,7 +22,6 @@ describe('ApiService', () => {
         if (r instanceof Error) throw r;
         return r;
       },
-      getStandings: async () => '{"ok":true,"data":{"tribes":[]}}',
     };
     TestBed.configureTestingModule({
       providers: [provideRouter([{ path: '**', children: [] }]), { provide: API_ADAPTER, useValue: adapter }],
@@ -71,5 +70,27 @@ describe('ApiService', () => {
     const auth = TestBed.inject(AuthService);
     expect(auth.signedIn()).toBe(false);
     expect(auth.expiredNotice()?.username).toBe('grace');
+  });
+
+  it('reads the standings with a POST and the token (no public GET since v1.1)', async () => {
+    await TestBed.inject(ApiService).getStandings();
+    expect(sent[0]).toMatchObject({ action: 'getStandings', token: 'tok' });
+  });
+
+  it('names the undo target by kind', async () => {
+    const api = TestBed.inject(ApiService);
+    await api.undoLast('adjustment', 'r1', 'AD1');
+    await api.undoLast('award', 'r2', 'AW1');
+    await api.undoLast('play', 'r3');
+    expect(sent[0]).toMatchObject({ action: 'undoLast', kind: 'adjustment', adjustmentId: 'AD1' });
+    expect(sent[1]).toMatchObject({ kind: 'award', awardId: 'AW1' });
+    expect(sent[2]).toEqual({ action: 'undoLast', kind: 'play', requestId: 'r3', token: 'tok' });
+  });
+
+  it('does not retry getLive itself (Live mode backs off on its own)', async () => {
+    replies = ['<html>'];
+    await expect(TestBed.inject(ApiService).getLive(5)).rejects.toMatchObject({ code: 'SERVER' });
+    expect(sent.length).toBe(1);
+    expect(sent[0]).toMatchObject({ action: 'getLive', sinceEventId: 5 });
   });
 });

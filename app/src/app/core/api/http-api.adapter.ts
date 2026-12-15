@@ -17,10 +17,4 @@ export class HttpApiAdapter implements ApiAdapter {
   post(body: Record<string, unknown>): Promise<string> {
     return firstValueFrom(this.http.post(this.url, JSON.stringify(body), { responseType: 'text' }));
   }
-
-  getStandings(): Promise<string> {
-    return firstValueFrom(
-      this.http.get(this.url, { params: { action: 'getStandings' }, responseType: 'text' }),
-    );
-  }
 }

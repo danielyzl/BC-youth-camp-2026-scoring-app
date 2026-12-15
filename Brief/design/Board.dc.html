@@ -12,9 +12,17 @@
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&display=swap" rel="stylesheet">
 <style>
 body{margin:0}
+button{font-family:inherit}
+@keyframes ovFade{from{opacity:0}to{opacity:1}}
+@keyframes cardSweep{0%{transform:translateX(120vw) rotate(10deg)}100%{transform:none}}
+@keyframes ovRise{0%,65%{opacity:0;transform:translateY(14px)}100%{opacity:1;transform:none}}
+.ov-back{animation:ovFade .4s ease-out both}
+.ov-card{animation:cardSweep 1.8s cubic-bezier(.08,.75,.15,1) both}
+.ov-info{animation:ovRise 2.4s ease-out both}
+@media (prefers-reduced-motion: reduce){.ov-card,.ov-info,.ov-back{animation:none}}
 </style>
 </helmet>
-<div style="width: {{ rootW }}; height: {{ rootH }}; box-sizing: border-box; padding: {{ rootPad }}; background: #ECE5D4; color: #1D2318; font-family: 'Bricolage Grotesque', system-ui, sans-serif; display: flex; flex-direction: column; gap: {{ gap }}">
+<div style="width: {{ rootW }}; height: {{ rootH }}; box-sizing: border-box; position: relative; overflow: hidden; padding: {{ rootPad }}; background: #ECE5D4; color: #1D2318; font-family: 'Bricolage Grotesque', system-ui, sans-serif; display: flex; flex-direction: column; gap: {{ gap }}">
 
 <div style="display: flex; align-items: center; gap: {{ headGap }}">
 <img src="/_blob/831c628b0053787320d84933f497166b" alt="Camp logo" style="height: {{ logoH }}; width: auto; display: block">
@@ -24,8 +32,11 @@ body{margin:0}
 </div>
 <sc-if value="{{ wide }}" hint-placeholder-val="{{ true }}">
 <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 6px">
+<div style="display: flex; gap: 12px">
+<button type="button" onClick="{{ toggleLive }}" aria-pressed="{{ live }}" style="height: 48px; padding: 0 20px; border-radius: 24px; border: 3px solid #1D2318; background: {{ liveBg }}; color: {{ liveFg }}; font-size: 20px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 10px"><span style="width: 12px; height: 12px; border-radius: 6px; background: {{ liveDot }}"></span>{{ liveLabel }}</button>
 <button type="button" onClick="{{ refresh }}" style="height: 48px; padding: 0 22px; border-radius: 24px; border: 3px solid #1D2318; background: transparent; color: #1D2318; font-size: 20px; font-weight: 700; cursor: pointer">Refresh</button>
-<span style="font-size: 18px; font-weight: 600; color: #3C4436">{{ updated }}</span>
+</div>
+<span style="font-size: 18px; font-weight: 600; color: #3C4436">{{ statusText }}</span>
 </div>
 </sc-if>
 </div>
@@ -73,15 +84,53 @@ body{margin:0}
 </div>
 
 <sc-if value="{{ notWide }}" hint-placeholder-val="{{ false }}">
-<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
-<span style="font-size: 14px; font-weight: 600; color: #3C4436">{{ updated }}</span>
-<button type="button" onClick="{{ refresh }}" style="height: 44px; padding: 0 20px; border-radius: 22px; border: 2px solid #1D2318; background: transparent; color: #1D2318; font-size: 16px; font-weight: 700; cursor: pointer">Refresh</button>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+<span style="flex: 1; min-width: 0; font-size: 14px; line-height: 1.2; font-weight: 600; color: #3C4436">{{ statusText }}</span>
+<button type="button" onClick="{{ toggleLive }}" aria-pressed="{{ live }}" style="height: 44px; padding: 0 14px; border-radius: 22px; border: 2px solid #1D2318; background: {{ liveBg }}; color: {{ liveFg }}; font-size: 16px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 8px"><span style="width: 10px; height: 10px; border-radius: 5px; background: {{ liveDot }}"></span>{{ liveLabel }}</button>
+<button type="button" onClick="{{ refresh }}" style="height: 44px; padding: 0 18px; border-radius: 22px; border: 2px solid #1D2318; background: transparent; color: #1D2318; font-size: 16px; font-weight: 700; cursor: pointer">Refresh</button>
 </div>
 </sc-if>
 
+
+<div style="position: absolute; left: 0; right: 0; bottom: 0; height: 0; pointer-events: none">
+<button type="button" onClick="{{ toggleMenu }}" aria-expanded="{{ menuOpen }}" aria-label="{{ menuAria }}" style="pointer-events: auto; position: absolute; left: 50%; bottom: {{ handleBottom }}; margin-left: -60px; width: 120px; height: 44px; padding: 0; border: none; background: transparent; cursor: pointer; display: flex; align-items: flex-end; justify-content: center; transition: bottom 0.25s ease; opacity: {{ handleOpacity }}">
+<span style="width: 76px; height: 26px; box-sizing: border-box; border-radius: 14px 14px 0 0; background: #FFFFFF; border: 1px solid #D9DDD0; border-bottom: none; display: flex; align-items: center; justify-content: center"><sc-if value="{{ menuOpen }}" hint-placeholder-val="{{ false }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1D2318" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></sc-if><sc-if value="{{ menuClosed }}" hint-placeholder-val="{{ true }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1D2318" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></sc-if></span>
+</button>
+<nav aria-label="Main" style="pointer-events: auto; position: absolute; left: 0; right: 0; bottom: 0; height: 68px; box-sizing: border-box; background: #FFFFFF; border-top: 1px solid #D9DDD0; transform: {{ menuShift }}; transition: transform 0.25s ease; visibility: {{ menuVis }}">
+<div style="height: 100%; max-width: {{ menuMax }}; margin: 0 auto; display: flex">
+<a href="Main.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; font-size: 12px; font-weight: 600; color: #5A6354"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg><span>Scores</span></a>
+<a href="Cards.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; font-size: 12px; font-weight: 600; color: #5A6354"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="12" height="14" rx="2"/><path d="M8 3h11a2 2 0 0 1 2 2v12"/></svg><span>Cards</span></a>
+<a href="Games.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; font-size: 12px; font-weight: 600; color: #5A6354"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg><span>Games</span></a>
+<a href="Tally.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; font-size: 12px; font-weight: 600; color: #5A6354"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg><span>Tally</span></a>
+<a href="Board.dc.html" aria-current="page" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; font-size: 12px; font-weight: 800; color: #1D2318; box-shadow: inset 0 3px 0 #1D2318"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M9 20h6"/></svg><span>Board</span></a>
+</div>
+</nav>
+</div>
+
+<sc-if value="{{ ovOpen }}" hint-placeholder-val="{{ false }}">
+<div class="ov-back" onClick="{{ closeOverlay }}" role="dialog" aria-label="Card played" style="position: absolute; left: 0; top: 0; right: 0; bottom: 0; z-index: 5; background: rgba(14, 18, 10, 0.88); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: {{ ovGap }}; overflow: hidden; cursor: pointer">
+<div class="ov-info" style="position: absolute; top: {{ ovRoundTop }}; left: 0; right: 0; text-align: center; font-size: {{ ovRoundSize }}; font-weight: 700; color: #ECE5D4">{{ ovRound }}</div>
+<div class="ov-info" style="height: {{ ovBannerH }}; box-sizing: border-box; padding: 0 {{ ovBannerPad }}; border-radius: 999px; background: {{ ovColor }}; color: {{ ovFg }}; display: flex; align-items: center; font-size: {{ ovBannerSize }}; font-weight: 800; letter-spacing: -0.01em">{{ ovTribe }}</div>
+<div class="ov-card" style="width: {{ ovCardW }}; height: {{ ovCardH }}; box-sizing: border-box; border: 4px solid #44566F; border-radius: 20px; background: #FFFFFF; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5); color: #1D2318">
+<div style="height: 42%; flex-shrink: 0; position: relative; background: #44566F; display: flex; align-items: center; justify-content: center">
+<span style="position: absolute; top: 10px; left: 14px; font-size: {{ ovSmall }}; font-weight: 700; color: #ECE5D4">Attack</span>
+<span style="width: {{ ovIconSize }}; height: {{ ovIconSize }}; background-image: {{ ovIcon }}; background-size: contain; background-repeat: no-repeat; background-position: center"></span>
+</div>
+<div style="flex: 1; padding: 12px 16px 0; display: flex; flex-direction: column; gap: 6px">
+<div style="font-size: {{ ovName }}; line-height: 1.1; font-weight: 800">Bird Is Hungry</div>
+<div style="font-size: {{ ovText }}; line-height: 1.3; color: #3C4436">Steal 5% of the seeds from another tribe.</div>
+</div>
+<div style="margin: 0 14px; height: 40px; flex-shrink: 0; border-top: 2px dashed #8A9381; display: flex; align-items: center; justify-content: center; font-size: {{ ovSmall }}; font-weight: 700; color: #44566F">Target: another tribe</div>
+</div>
+<div class="ov-info" style="display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; color: #FFFFFF; padding: 0 20px">
+<span style="font-size: {{ ovLine1 }}; font-weight: 800; line-height: 1.15">on Firm Foundation</span>
+<span style="font-size: {{ ovLine2 }}; font-weight: 600; line-height: 1.25; color: #ECE5D4">Living Water +20 seeds, Firm Foundation −20 seeds</span>
+</div>
+</div>
+</sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"wide":{"editor":"boolean","default":true},"$preview":{"width":1280,"height":720}}'>
+<script type="text/x-dc" data-dc-script data-props='{"wide":{"editor":"boolean","default":true},"menuOpen":{"editor":"boolean","default":false},"overlay":{"editor":"boolean","default":false},"$preview":{"width":1280,"height":720}}'>
 class Component extends DCLogic {
 renderVals() {
   const wide = this.props.wide !== false;
@@ -112,10 +161,33 @@ renderVals() {
       pct: Math.round(r.total / max * 100) + '%'
     };
   });
+  const st = this.state || {};
+  const menuOpen = st.menuOpen !== undefined ? st.menuOpen : !!this.props.menuOpen;
+  const ovOpen = st.ovOpen !== undefined ? st.ovOpen : !!this.props.overlay;
+  const live = st.live !== undefined ? st.live : !!this.props.overlay;
+  const iconD = 'M4 18c0-8 6-13 16-13 0 8-5 14-12 14zM4 20l8-8';
+  const ovIcon = 'url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ECE5D4" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="' + iconD + '"/></svg>') + '")';
   return {
     wide, notWide: !wide, items, updated, justIn, refresh: () => this.setState({ updated: 'Updated just now' }),
+    live, liveLabel: live ? 'Live on' : 'Live off', liveBg: live ? '#1D2318' : 'transparent', liveFg: live ? '#FFFFFF' : '#1D2318', liveDot: live ? '#8FD19E' : '#8A9381',
+    statusText: live ? (wide ? 'Live, checking every 6 seconds' : 'Live, every 6 seconds') : updated,
+    toggleLive: () => this.setState({ live: !live }),
+    menuOpen, menuClosed: !menuOpen, menuAria: menuOpen ? 'Hide menu' : 'Show menu',
+    handleBottom: menuOpen ? '67px' : '0px', handleOpacity: wide && !menuOpen ? '0.75' : '1',
+    menuShift: menuOpen ? 'none' : 'translateY(100%)', menuVis: menuOpen ? 'visible' : 'hidden', menuMax: wide ? '640px' : '100%',
+    toggleMenu: () => {
+      const next = !menuOpen;
+      this.setState({ menuOpen: next });
+      clearTimeout(this._menuTimer);
+      if (next) this._menuTimer = setTimeout(() => this.setState({ menuOpen: false }), 6000);
+    },
+    ovOpen, closeOverlay: () => this.setState({ ovOpen: false }),
+    ovTribe: 'Living Water plays', ovRound: 'Round 2 of 3', ovRoundTop: wide ? '28px' : '24px', ovRoundSize: wide ? '24px' : '16px', ovColor: '#2D4A9C', ovFg: '#FFFFFF', ovIcon,
+    ovGap: wide ? '18px' : '14px', ovBannerH: wide ? '64px' : '46px', ovBannerPad: wide ? '30px' : '20px', ovBannerSize: wide ? '40px' : '26px',
+    ovCardW: wide ? '290px' : '230px', ovCardH: wide ? '400px' : '320px', ovIconSize: wide ? '96px' : '72px', ovSmall: wide ? '15px' : '13px', ovName: wide ? '28px' : '22px', ovText: wide ? '17px' : '15px',
+    ovLine1: wide ? '30px' : '22px', ovLine2: wide ? '22px' : '16px',
     rootW: wide ? '1280px' : '390px', rootH: wide ? '720px' : '844px',
-    rootPad: wide ? '32px 56px 28px' : '24px 20px 20px', gap: wide ? '20px' : '16px',
+    rootPad: wide ? '32px 56px 40px' : '24px 20px 34px', gap: wide ? '20px' : '16px',
     headGap: wide ? '24px' : '12px', logoH: wide ? '104px' : '64px',
     titleSize: wide ? '52px' : '30px', subSize: wide ? '26px' : '15px',
     subtitle: wide ? 'Rooted and Refresh. After Night Games, Day 2' : 'After Night Games, Day 2',

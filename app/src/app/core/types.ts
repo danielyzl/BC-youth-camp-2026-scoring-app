@@ -1,5 +1,7 @@
-// Types for the backend contract v1 (brief section 8).
-// Names match the Apps Script replies exactly.
+// Types for the backend contract v1 plus the v1.1 changes (brief section 8).
+// Names match the Apps Script replies exactly. The v1.1 parts are PROPOSED until the backend
+// session confirms them: every action name lives in ACTIONS below and every field in these types,
+// so a rename is a change here and in the mock adapter only.
 
 export type TribeId = string; // 'T1'..'T4' (from the server, never hard-coded names)
 export type GroupId = string; // 'T1A'..'T4B'
@@ -13,8 +15,33 @@ export type CardKind = 'power' | 'attack';
 export type TargetType = 'none' | 'pick' | 'other' | 'all';
 export type CardWording = 'ok' | 'to_confirm' | 'rewrite';
 export type CardTiming = 'start of day' | 'before a segment' | 'reactive' | 'end of day' | '';
-export type UndoKind = 'award' | 'fruit' | 'round';
-export type ActivityType = 'award' | 'fruit' | 'round' | 'reversal';
+export type UndoKind = 'award' | 'fruit' | 'adjustment' | 'play';
+/** 'card' is a card play (v1.1). Old round entries ('round') are retired with the hands. */
+export type ActivityType = 'award' | 'fruit' | 'adjustment' | 'card' | 'reversal';
+
+/** Every backend action the app calls. The one place to rename one. */
+export const ACTIONS = {
+  signIn: 'signIn',
+  signOut: 'signOut',
+  getConfig: 'getConfig',
+  getStandings: 'getStandings',
+  getTally: 'getTally',
+  setDay: 'setDay',
+  awardSeeds: 'awardSeeds',
+  awardFruits: 'awardFruits',
+  undoLast: 'undoLast',
+  adjustPoints: 'adjustPoints',
+  getCardDay: 'getCardDay',
+  setCardRound: 'setCardRound',
+  playCard: 'playCard',
+  getLive: 'getLive',
+} as const;
+export type Action = (typeof ACTIONS)[keyof typeof ACTIONS];
+
+/** Writes: these take a requestId and a retry with the same id is replayed, never applied twice. */
+export const WRITE_ACTIONS: ReadonlySet<string> = new Set<Action>([
+  'setDay', 'awardSeeds', 'awardFruits', 'undoLast', 'adjustPoints', 'setCardRound', 'playCard',
+]);
 
 /** Every error code the server can send, plus NETWORK for a failed request on the client. */
 export type ErrorCode =
@@ -30,14 +57,7 @@ export type ErrorCode =
   | 'SERVER'
   | 'NETWORK';
 
-export type ConflictReason =
-  | 'ALREADY_SCORED'
-  | 'ALREADY_DRAWN'
-  | 'ACTION_LIMIT'
-  | 'CARD_ALREADY_PLAYED'
-  | 'ROUND_CLOSED'
-  | 'NOTHING_TO_UNDO'
-  | 'FLAG_ALREADY_USED';
+export type ConflictReason = 'ALREADY_SCORED' | 'NOTHING_TO_UNDO' | 'FLAG_ALREADY_USED';
 
 export interface ApiErrorBody {
   code: ErrorCode;
@@ -100,7 +120,6 @@ export interface CardDef {
   effectText: string;
   notes: string;
   wording: CardWording;
-  inDeck: boolean;
 }
 
 export interface ActiveFlag {
@@ -120,6 +139,10 @@ export interface Config {
   rockyGroundFactor: number;
   cardDefs: CardDef[];
   activeFlags: ActiveFlag[];
+  /** v1.1: card rounds per day (3). */
+  cardRoundsPerDay: number;
+  /** v1.1: how long a sign-in lasts, in hours (120). The real expiry is SignInData.expiresAt. */
+  tokenHours: number;
 }
 
 // ---- Standings and tally ----
@@ -130,6 +153,8 @@ export interface TribeStanding {
   games: number;
   daily: number;
   cards: number;
+  /** v1.1: sum of active adjustments. subtotal = games + daily + cards + adjustments. */
+  adjustments: number;
   subtotal: number;
   grapes: number;
   apples: number;
@@ -144,6 +169,8 @@ export interface TribeStanding {
 }
 
 export interface LatestEvent {
+  /** v1.1: the event counter, the same ids getLive uses. */
+  eventId?: number;
   type: ActivityType;
   at: string;
   by: string;
@@ -176,6 +203,14 @@ export interface ActivityEntry {
   by: string;
   label: string;
   refId: string;
+  /** Camp day of the entry (assumed for v1.1; used for "Day 2, 18:20"). */
+  day?: number;
+  /** Adjustment entries (v1.1): the tribe, the signed amount and the reason. */
+  tribeId?: TribeId;
+  delta?: number;
+  comment?: string;
+  /** True once the entry was undone (assumed for v1.1; "Recent adjustments" leaves these out). */
+  voided?: boolean;
 }
 
 export interface Tally {
@@ -209,58 +244,91 @@ export interface UndoData {
   undone: { kind: UndoKind; id: string };
 }
 
-// ---- Cards ----
+// ---- Adjustments (v1.1) ----
 
-export interface HandRow {
-  day: number;
+export interface AdjustPointsRequest {
   tribeId: TribeId;
-  slot: number;
-  card: string;
-  changedBy: string;
-  changedAt: string;
+  /** Non-zero whole number: positive adds seeds, negative takes them away. */
+  delta: number;
+  /** Required, 3 to 200 characters. */
+  comment: string;
 }
 
-export interface Round {
-  round: number;
-  day: number;
-  status: 'Open' | 'Submitted';
-  submittedBy?: string;
-  submittedAt?: string;
-}
-
-export interface Play {
-  playId: string;
+export interface AdjustPointsData {
+  adjustmentId: string;
   tribeId: TribeId;
-  slot: number | null;
-  card: string; // '(pass)' for a pass
-  targetTribeId: TribeId | null;
-  status: 'Pending' | 'Applied' | 'Voided';
-  enteredBy: string;
-  enteredAt: string;
+  delta: number;
+  tribeTotals: Record<TribeId, number>;
 }
 
-export interface RoundData {
-  round: Round;
-  plays: Play[];
-  ready: Record<TribeId, boolean>;
-  allReady: boolean;
-}
+// ---- Cards (v1.1: physical cards, plays only) ----
 
-export interface RoundEffect {
-  playId: string;
+export type CardFlag = 'halve_next_award' | 'cancel_halve_next_award';
+
+export interface CardEffect {
   tribeId: TribeId;
   seeds: number;
   suggestedSeeds: number;
-  flag?: 'halve_next_award';
-  blockedBy?: string;
+  flag?: CardFlag;
 }
 
-export type ChooseCardRequest =
-  | { tribeId: TribeId; slot: number; card: string; targetTribeId?: TribeId }
-  | { tribeId: TribeId; pass: true }
-  | { tribeId: TribeId; clear: true };
+export interface CardPlay {
+  playId: string;
+  round: number;
+  tribeId: TribeId;
+  card: string;
+  targetTribeId: TribeId | null;
+  /** Set on a response: the attack it answers. */
+  respondsToPlayId?: string | null;
+  enteredBy: string;
+  enteredAt: string;
+  status: 'Applied' | 'Voided';
+  effects: CardEffect[];
+}
 
-export interface SubmitRoundData {
-  round: Round;
-  tribes: TribeStanding[];
+export interface CardDay {
+  day: number;
+  /** The current round, set by hand (setCardRound). */
+  round: number;
+  /** Rounds per day (3). */
+  rounds: number;
+  plays: CardPlay[];
+}
+
+export interface PlayCardRequest {
+  tribeId: TribeId;
+  card: string;
+  targetTribeId?: TribeId;
+  respondsToPlayId?: string;
+  effects: CardEffect[];
+}
+
+// ---- Live feed for the Board (v1.1) ----
+
+export interface LivePlay {
+  playId: string;
+  tribeId: TribeId;
+  card: string;
+  targetTribeId: TribeId | null;
+  blockedBy?: string | null;
+  effects: { tribeId: TribeId; seeds: number }[];
+  /** Not in the proposed contract yet; asked of the backend for "Round 2 of 3" and "responds". */
+  round?: number;
+  respondsToPlayId?: string | null;
+}
+
+export interface LiveEvent {
+  eventId: number;
+  type: ActivityType;
+  at: string;
+  by: string;
+  label: string;
+  play?: LivePlay;
+}
+
+export interface LiveData {
+  /** The latest event id. */
+  eventId: number;
+  /** Up to 10 events after sinceEventId, oldest first. Empty when sinceEventId was not sent. */
+  events: LiveEvent[];
 }

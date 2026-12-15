@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { ApiError, describeError } from '../../core/api/api-error';
 import { ApiService } from '../../core/api/api.service';
 import { newRequestId } from '../../core/api/request-id';
 import { AuthService } from '../../core/auth.service';
 import { ConfigStore } from '../../core/config.store';
+import { SignOutService, signOutWhen } from '../../core/sign-out.service';
 import { VerseBlock } from '../../shared/verse-block';
 
 /**
@@ -14,7 +15,7 @@ import { VerseBlock } from '../../shared/verse-block';
  */
 @Component({
   selector: 'app-sign-in-page',
-  imports: [VerseBlock],
+  imports: [RouterLink, VerseBlock],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <form class="gate" (submit)="$event.preventDefault(); submit()">
@@ -24,6 +25,19 @@ import { VerseBlock } from '../../shared/verse-block';
         <span style="background: var(--tribe-T4)"></span>
         <span style="background: var(--tribe-T3)"></span>
       </div>
+
+      @if (current(); as c) {
+        <div class="notice signed-in">
+          <strong>You are signed in as {{ c.name }}</strong>
+          @if (c.until) {
+            <span>You will be signed out on {{ c.until }}.</span>
+          }
+          <span class="actions">
+            <a class="btn-link" [routerLink]="safeReturn() || '/scores'">Carry on</a>
+            <button type="button" class="btn-link" (click)="signOut.signOut()">Sign out</button>
+          </span>
+        </div>
+      }
 
       @if (expired()) {
         <div class="notice" role="alert">
@@ -93,6 +107,11 @@ import { VerseBlock } from '../../shared/verse-block';
       line-height: 1.35;
       color: var(--hint);
     }
+    .actions {
+      display: flex;
+      gap: 8px;
+      margin: 4px -10px 0;
+    }
     .notice strong {
       font-size: 16px;
       font-weight: 800;
@@ -145,10 +164,26 @@ export class SignInPage {
   private readonly auth = inject(AuthService);
   private readonly configStore = inject(ConfigStore);
   private readonly router = inject(Router);
+  protected readonly signOut = inject(SignOutService);
+
+  /** Already signed in (a later visit): who, and when the sign-in runs out. */
+  protected readonly current = computed(() => {
+    const u = this.auth.user();
+    if (!u) return null;
+    const d = this.auth.expiresAt();
+    return { name: u.displayName || u.username, until: d && !Number.isNaN(d.getTime()) ? signOutWhen(d) : '' };
+  });
 
   /** Query params (bound by the router). */
-  readonly returnUrl = input<string>('');
+  /** Undefined when the query string has none (the router binds a missing param as undefined). */
+  readonly returnUrl = input<string | undefined>(undefined);
   readonly expired = input(false, { transform: (v: unknown) => v === '1' || v === 1 || v === true });
+
+  /** returnUrl from the query string, kept inside the app (a path starting with one "/"). */
+  protected readonly safeReturn = computed(() => {
+    const url = this.returnUrl() ?? '';
+    return url.startsWith('/') && !url.startsWith('//') ? url : '';
+  });
 
   protected readonly username = signal(this.auth.expiredNotice()?.username ?? '');
   protected readonly pin = signal('');
@@ -188,8 +223,14 @@ export class SignInPage {
       const data = await this.api.signIn(username, this.pin(), this.requestId);
       this.auth.setSession(data);
       this.configStore.clear();
-      const target = this.returnUrl() || this.auth.expiredNotice()?.returnUrl || '/scores';
-      await this.router.navigateByUrl(target);
+      const target = this.safeReturn() || this.auth.expiredNotice()?.returnUrl || '/scores';
+      try {
+        await this.router.navigateByUrl(target);
+      } catch (navErr) {
+        // Signed in fine; the next screen failed to open. Say so, and keep the cause for the console.
+        console.error('Opening the next page after sign in failed:', navErr);
+        this.error.set('You are signed in, but the next page did not open. Reload the page and try again.');
+      }
     } catch (err) {
       this.requestId = newRequestId();
       if (err instanceof ApiError && err.code === 'WRONG_PIN') {

@@ -1,8 +1,25 @@
-# Page notes (copied from the design canvas)
+# Page notes
 
-These are the notes written under each page in the design. They hold purpose, data, behaviour and open questions.
+- Welcome.dc.html: Welcome
+- Main.dc.html: Scores: award a segment
+- MainAdjust.dc.html: Scores: adjust points
+- Gate.dc.html: Sign in
+- GateExpired.dc.html: Sign in: session expired
+- GateLocked.dc.html: Sign in: account locked
+- Cards.dc.html: Cards: play (phone)
+- CardsDesktop.dc.html: Cards: play (desktop, card chosen)
+- CardsSelected.dc.html: Cards: play, card chosen (phone)
+- CardsResponse.dc.html: Cards: response to an attack (phone)
+- Tally.dc.html: Tally: seed totals and activity
+- Fruits.dc.html: Fruits: award fruit
+- Board.dc.html: Board: projector view
+- BoardOverlay.dc.html: Board: card played overlay (projector)
+- BoardPhone.dc.html: Board: phone view
+- BoardPhoneMenu.dc.html: Board: phone, menu open
+- BoardPhoneOverlay.dc.html: Board: card played overlay (phone)
+- CardStyles.dc.html: Card style options
 
-## Scores
+## n-scores
 
 SCORES: award a segment
 For: game masters.
@@ -34,7 +51,11 @@ UPDATES FROM THE BACKEND
 - Amazing Race shows the sum of the scored stations per tribe.
 Still open: which games are group-scored, Rocky Ground rounding, real group names, percentage-card base.
 
-## Sign in
+ADJUST POINTS (new): the game dropdown at the top has an Other group with Adjust points. It is for one-off additions or subtractions outside a game. Choose a tribe, Add seeds or Take away seeds, enter how many seeds, and write a reason (required). A preview shows the tribe's seed total before and after. Apply adjustment saves it. Recent adjustments list who, when and why, with Undo last adjustment. Adjustments count in the tribe's seed total (before the fruit bonus) and appear in Tally as an Adjustment. Tribe only for now (not groups).
+Backend: an Adjustments record (day, tribe, signed amount, reason, who, time) and an adjustPoints action.
+Open: a limit on the size of one adjustment? Do adjustments count before the fruit bonus (now: yes)?
+
+## n-gate
 
 SIGN IN
 For: game masters.
@@ -45,45 +66,36 @@ The username and PIN are checked on the server, not just on the screen. The user
 
 Wrong PIN: the dots turn red with a message; the Sign in button stays off until the PIN matches.
 
-The projector board stays open and read-only (no sign in).
+The projector Board also needs a sign in now. A game master signs in on the projector device. The token lasts 5 days, so one sign in covers the whole camp, projector included.
 
-DECIDED: the server gives a token valid for 24 hours from sign in. Wrong PIN shows the tries left (10 in all). After 10 wrong PINs the account is locked until an organizer clears it in the sheet (no timer), and the screen shows: This account is locked. Ask an organizer to unlock it. Locked and expired states are the two extra artboards below.
+DECIDED: the server gives a token valid for 5 days (120 hours) from sign in, for everyone. A lost phone stays signed in for those 5 days, so an organizer must be able to switch a user off (an inactive user is refused at once). Wrong PIN shows the tries left (10 in all). After 10 wrong PINs the account is locked until an organizer clears it in the sheet (no timer), and the screen shows: This account is locked. Ask an organizer to unlock it. Locked and expired states are the two extra artboards below.
 SESSION EXPIRED: if a save fails because the token has run out, go back to Sign in with a notice and keep whatever the game master was entering, so an award is not lost. After signing in they return to where they were.
 
-How the app calls the backend: writes are a POST to the Apps Script address with Content-Type text/plain and a JSON text body (action, token and the data). No custom headers; the token goes in the body. Public reads (the Board) are a GET with no token. Replies are JSON text that the app parses.
+How the app calls the backend: writes are a POST to the Apps Script address with Content-Type text/plain and a JSON text body (action, token and the data). No custom headers; the token goes in the body. The Board read also needs the token now. Replies are JSON text that the app parses.
 
-## Cards
+## n-cards
 
-CARDS: hands and plays
+CARDS: turn-based play
 For: game masters, on a phone or a computer.
 
-Each tribe is drawn 3 cards once at the start of the day (Draw button). After that it is locked: the button turns into "Drawn for Day 2". A game master can still overwrite the cards with "Change cards", which shows a replace menu under each card and marks the hand "changed by a game master".
+NEW GAMEPLAY (replaces hands, draws and rounds submitted together): the cards are physical. Tribes draw and hold them by hand. The app does not know who holds what, so there is no draw button, no hand and no change cards. At the end of each day the tribes play their cards in up to 3 rounds. The turn order is NOT fixed and there is NO pass. The game master sets the round by hand, taps which tribe is playing, enters the play and sends it straight away.
 
-Phone: the hand is a row of full card faces you swipe sideways. Computer: the same cards sit side by side, no swiping.
+How it works: the top shows the round (1 to 3, tap a pill to change it) and four tribe tiles showing what each has played this round. Tap the tribe that is playing, then tap the card from the list of 16 (filter All, Power, Attack), pick a target if the card needs one, check the seed changes (every number is editable), tap Send this play. A tribe that does not play just has no play that round. After sending, the next tribe that has not played is selected. Undo last play takes back the most recent play.
 
-Play: tap Play this card, pick a target if the card needs one (another tribe, a chosen tribe, or all other tribes for Storms), tap Log play. Played cards are greyed. Undo takes back the last play.
+Defence: Shield of Faith, Living Water, Deep Roots and Reap What You Sow are defensive cards. When one is chosen, the panel asks "Which attack is it answering?" and lists the attacks that hit that tribe and have not been answered yet (the latest is already selected). The suggested seeds give back what the attack took (and take it off the attacker). It does not count as that tribe's play for the round. If nothing has hit the tribe, the play is recorded with no seed change.
 
-Backend: a Hands tab (day, tribe, slot 1-3, card, changed by) and a Plays tab (tribe, card, target, time, entered by). A tribe can have only one set of hands per day.
+Cards earned from games: tribes can hold more than 3 cards by the end of the day. This does not change this page because the app does not track what tribes hold. It only records what is played. Normally a tribe plays one card per round.
 
-Card wording is copied from the printed cards but says tribe instead of team. Thorn Trap's effect is still to be decided.
+Backend: one row per play (day, round, tribe, card, target, the attack it answers if any, who entered it, time) and one effect row per affected tribe. Plays take effect when sent. No Hands or draw. Undo voids the last play.
 
-Open: which deck is drawn from (any 3 of the 16, or a fixed mix of power and attack)? Can a drawn card be played on a later day (carry over 1)? Is the 3-actions-a-day limit still needed now that a hand is 3 cards?
+Placeholders: seed rules (Bird Is Hungry 5%, soil percentages, Storms -5 from each other tribe) are suggestions on the tribe's current seeds excluding fruits. Thorn Trap, Busy Minds and Small Wither are recorded only until their wording is rewritten.
 
-DECIDED: Storms and Bird Is Hungry take seeds directly from the other tribes (the target loses seeds, the player gains them).
-DECISION POINT: are the Soil cards (+5%, +10%, +15%) and Bird Is Hungry's 5% worked out on the tribe's total seeds, or on that day's seeds only? Not decided yet.
+Wording flags: Sunlight, Deep Roots and Reap What You Sow say Wording to confirm; Thorn Trap, Small Wither and Busy Minds say Rewrite needed. Fruitful Exchange is ignored (not on this page).
 
-ROUND FLOW (replaces logging plays one by one): each tribe chooses ONE card to play this round, or passes. A tribe chip shows Ready, Passing, Needs a play or Not drawn yet. Review round only turns on when all 4 tribes are ready (waiting names are listed). Review shows every play with its seed change per tribe, editable, and shows plays blocked by a Shield of Faith or Living Water. Submit round applies all plays at once. Cards can depend on each other (a shield cancels an attack), which is why plays are not applied one by one.
-Backend: CardPlays holds status Pending until the round is submitted, then Applied (with the final delta_self and delta_target and who submitted). Declined is not used for now.
-Placeholders: the seed rules in Review (5% steals, soil %, storms -5) work on the tribe total. Thorn Trap, Busy Minds and Small Wither are logged only until their wording is rewritten for the new fruit rules.
+OPEN: how are Reap What You Sow and Deep Roots entered as responses? Can a game master change a play already sent, or only undo the last one?
+DECIDED: percentages for Soil cards and Bird Is Hungry use the tribe's current seeds excluding fruits (fruits are an overall multiplier on the final total). No fixed order, no pass, rounds set by hand. Storms and Bird Is Hungry take seeds directly from the other tribes.
 
-UPDATES FROM THE BACKEND
-- Cards whose wording is not final carry a tag: Sunlight, Deep Roots and Reap What You Sow say Wording to confirm; Thorn Trap, Small Wither and Busy Minds say Rewrite needed. No new wording was invented.
-- Fruitful Exchange is in the backend card list but is not one of the 16 cards on these screens. Need its card text or image before it can be added.
-- Card details (kind, target type, timing, effect text) will be read from the CardDefs list. Timing values: start of day, before a segment, reactive, end of day. The footer lines on the cards are placeholders until then.
-- Submitting a round records who submitted it and the time. All plays in the round become Applied together; Declined is not used.
-- A play has one seed-change row per affected tribe (Storms: one for each other tribe).
-
-## Welcome
+## n-welcome
 
 WELCOME (before sign in)
 For: anyone who opens the app link.
@@ -92,11 +104,11 @@ Shows the camp logo and the theme verse, Mark 4:20 (World English Bible, public 
 
 Colours: the cream (#ECE5D4) is taken from the logo image so the logo blends in; the same cream is used on the sign in screen. The working screens use the off-white.
 
-The projector board has its own link and does not need this page.
+The Board is not public: it needs a sign in like every other page.
 
 Open: exact translation of the verse; logo may need a transparent-background version.
 
-## Tally
+## n-tally
 
 TALLY: seed totals and activity
 For: game masters.
@@ -117,34 +129,35 @@ FRUITS: a tribe total = games + daily points + card changes, then the fruit bonu
 
 UPDATE: Activity merges game awards, fruit awards and card plays. Totals and the sorted leaderboard come from the same Standings numbers that the Board reads; tied tribes share a rank.
 
-## Board
+UPDATE: the tribe breakdown has a new line, Adjustments (one-off additions or subtractions from Scores > Adjust points), counted before the fruit bonus. Activity has a new filter, Adjust, with who and why. Card changes now come from plays that have been sent (turn-based play).
 
-BOARD: projector view
-For: everyone in the hall. Open link, no sign in, read-only apart from one Refresh button.
+## n-board
 
-Bars show seeds per tribe, ranked left to right, with the seed number large above each bar. Equal totals share a place. A strip at the bottom shows the latest event of any kind: a game award, a fruit award or a submitted card round. Each tribe shows the fruits it holds and the fruit bonus in brackets. Refreshes only when someone taps Refresh, and shows the time of the last update.
+BOARD: projector and phone
+For: game masters. Everyone signs in now, so the Board is no longer a public page. The projector device is signed in by a game master.
 
-Same page, two layouts by screen width: wide (projector, bars side by side) and narrow (phone, one row per tribe with a horizontal bar, ranked top to bottom).
+Bars show seeds per tribe, ranked left to right, with the seed number large above each bar. Equal totals share a place. A strip at the bottom shows the latest event of any kind: a game award, a fruit award, an adjustment or a card play. Each tribe shows its fruits and the bonus in brackets. Same page, two layouts by width: wide (projector) and narrow (phone). Nothing smaller than 20px at 1280 x 720 on the projector.
 
-Projector layout: built for a projector: big type, strong colour, nothing smaller than 20px at 1280 x 720.
+REFRESH: the Refresh button updates the numbers when tapped.
+LIVE MODE (new): a Live toggle next to Refresh. When on, the Board checks every 6 seconds for new events and updates by itself. It is meant for the card turns at the end of the day, then switched off. It switches itself off after 45 minutes. When off, only the Refresh button updates the Board.
 
-Backend: reads the same totals as Tally.
+CARD PLAYED OVERLAY (new): when a card play arrives in live mode, the screen darkens and the card swipes in from the right, slowing to rest in the middle. "Round 2 of 3" shows small at the top. The tribe's name and colour appear above the card ("Living Water plays"), the target and seed changes below. It stays for about 10 seconds (decided), or until tapped, then fades. There is no pass, so nothing shows for a tribe that does not play. Several plays arriving together are shown one after another. Reduced motion: the card appears without the swipe. Only plays that happen while Live is on are shown, never old ones when the page loads.
 
-Open: show the standings live all the time, or let game masters hide them for a final-night reveal? Show groups on the board too, or tribes only?
+MENU (new): a small pull tab sits at the bottom centre. Tap it to slide up the menu bar (Scores, Cards, Games, Tally, Board). It closes by itself after a few seconds or when the tab is tapped again. The tab is white with a thin border so it joins the bar. On the projector it is a little fainter.
 
-Data: the Board is a public GET with no token. Refresh is manual only, to protect the Apps Script daily limits, and the page shows when it was last refreshed.
+Open: show standings live all the time, or let game masters hide them for a final-night reveal? Show groups on the board too? 
 
-## Sign in: session expired
+## n-expired
 
 SIGN IN: session expired
-Shown when a save fails because the 24 hour token has run out. The notice at the top says what happened and that nothing entered is lost. Username is filled in. After signing in the game master returns to the screen they were on, with their entries intact.
+Shown when a save fails because the 5 day token has run out. The notice at the top says what happened and that nothing entered is lost. Username is filled in. After signing in the game master returns to the screen they were on, with their entries intact.
 
-## Sign in: account locked
+## n-locked
 
 SIGN IN: account locked
 Shown after 10 wrong PINs. The keypad is off and the message says to ask an organizer. An organizer clears the lock in the sheet; there is no timer.
 
-## Fruits
+## n-fruits
 
 FRUITS: award fruit
 For: game masters. Reached from Scores (Award fruit for this game). Back link returns to Scores.
@@ -160,4 +173,3 @@ Fruits belong to a tribe. They are percentage bonuses on the tribe's total, no s
 Backend: one row per award in the Fruits log (time, day, game, tribe, fruit, count, entered by, note). Day 4 writes three rows. Tally, Board and Standings read these rows.
 
 Open: which games besides Day 4 give fruit and by what rule; a cap per tribe or per day; ties in a Day 4 category (equal placings share a fruit or not); whether the game master can change the fruit given for a place.
-

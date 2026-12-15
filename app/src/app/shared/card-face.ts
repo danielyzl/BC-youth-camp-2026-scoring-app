@@ -1,18 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import cardsJson from '../core/data/cards.json';
+import { FALLBACK_ICON, cardArt, wordingText } from '../core/cards';
 import { CardDef, CardTiming, TargetType } from '../core/types';
-
-interface CardArt {
-  name: string;
-  tag: string;
-  iconPath: string;
-  playTimingText: string;
-}
-
-/** Placeholder line drawings and corner tags from cards.json, by card name. Replace when real artwork arrives. */
-const ART = new Map((cardsJson as CardArt[]).map((c) => [c.name, c]));
-/** A plain card outline for cards with no art yet (e.g. Fruitful Exchange). */
-const FALLBACK_ICON = 'M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z';
 
 const TIMING_TEXT: Record<Exclude<CardTiming, ''>, string> = {
   'start of day': 'Play at start of day',
@@ -156,19 +144,10 @@ export class CardFace {
   readonly dim = input(false);
 
   protected readonly fallbackIcon = FALLBACK_ICON;
-  protected readonly art = computed(() => ART.get(this.def().card));
+  protected readonly art = computed(() => cardArt(this.def().card));
 
   /** Both pending states read as "wording pending"; the two prototype texts are kept apart. */
-  protected readonly wordingTag = computed(() => {
-    switch (this.def().wording) {
-      case 'to_confirm':
-        return 'Wording to confirm';
-      case 'rewrite':
-        return 'Rewrite needed';
-      default:
-        return '';
-    }
-  });
+  protected readonly wordingTag = computed(() => wordingText(this.def().wording));
 
   /** Attack cards show their target; power cards their timing (server value, else the cards.json placeholder). */
   protected readonly footer = computed(() => {
