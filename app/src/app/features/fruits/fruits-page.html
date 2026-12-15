@@ -1,0 +1,16 @@
+<div class="page">
+  <a class="back" routerLink="/scores">Back to scores</a>
+  <h1 class="page-title">Award fruit</h1>
+  <app-load-state [state]="store.state()" [error]="store.error()" what="Loading the fruit bonuses" (retry)="store.reload()" />
+  @if (store.config()) {
+    <div class="panel">
+      <ul>
+        @for (f of fruits(); track f.fruit) {
+          <li><span>{{ f.label }}</span><strong>+{{ f.pct }}%</strong></li>
+        }
+      </ul>
+    </div>
+    <p class="note">Phase 1 skeleton: One award and Day 4 categories are built in phase 6.</p>
+  }
+</div>
+

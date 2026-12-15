@@ -1,5 +1,30 @@
-import { ChangeDetectionStrategy, Component, ElementRef, inject, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  Injector,
+  OnDestroy,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
+
+/**
+ * How the five tabs show on a page, set per route as `data.nav` (see app.routes.ts):
+ * - bar: a fixed bar at the bottom (the working screens).
+ * - pullTab: hidden behind a pull tab that slides the bar up (the Board).
+ * - none: not shown (Welcome, Sign in).
+ */
+export type NavMode = 'bar' | 'pullTab' | 'none';
+
+/** In pullTab mode the bar closes by itself after this long, unless it has focus or the pointer is over it. */
+export const MENU_AUTO_CLOSE_MS = 6000;
 
 interface Tab {
   path: string;
@@ -7,63 +32,7 @@ interface Tab {
   icon: string;
 }
 
-/** The five tabs (Scores, Cards, Games, Tally, Board). The one copy of the bar markup, used by the bottom bar and the Board menu. */
-@Component({
-  selector: 'app-nav-tabs',
-  imports: [RouterLink, RouterLinkActive],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <nav aria-label="Main">
-      @for (tab of tabs; track tab.path) {
-        <a
-          [routerLink]="tab.path"
-          routerLinkActive="active"
-          ariaCurrentWhenActive="page"
-          [routerLinkActiveOptions]="{ exact: false }"
-          (click)="chosen.emit()"
-        >
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"
-            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path [attr.d]="tab.icon" />
-          </svg>
-          <span>{{ tab.label }}</span>
-        </a>
-      }
-    </nav>
-  `,
-  styles: `
-    :host {
-      display: block;
-    }
-    nav {
-      display: flex;
-      height: var(--bar-h);
-    }
-    a {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 3px;
-      text-decoration: none;
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--muted);
-    }
-    a.active {
-      color: var(--ink);
-      font-weight: 800;
-      box-shadow: inset 0 3px 0 var(--ink);
-    }
-  `,
-})
-export class NavTabs {
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  /** A destination was chosen. */
-  readonly chosen = output<void>();
-
-  protected readonly tabs: Tab[] = [
+const TABS: Tab[] = [] = [
     { path: '/scores', label: 'Scores', icon: 'M4 20h4L19 9l-4-4L4 16z' },
     { path: '/cards', label: 'Cards', icon: 'M5 7h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zM8 3h11a2 2 0 0 1 2 2v12' },
     {
@@ -75,8 +44,106 @@ export class NavTabs {
     { path: '/board', label: 'Board', icon: 'M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M9 20h6' },
   ];
 
-  /** Move focus to the first link (when the Board menu is opened with the keyboard). */
-  focusFirst(): void {
-    this.host.nativeElement.querySelector<HTMLAnchorElement>('a')?.focus();
+/**
+ * The app's navigation: the five tabs (Scores, Cards, Games, Tally, Board), placed once in the shell (app.ts).
+ * pullTab mode (Board.dc.html, BoardPhoneMenu.dc.html):
+ * - The tab is a real button with aria-expanded, aria-controls and "Show menu" / "Hide menu".
+ * - Closes after 6 s (not while focused or hovered), on the tab, on Escape and after choosing a destination.
+ * - While closed the bar is inert and hidden, so it cannot take focus.
+ * - Opened with the keyboard, focus moves to the first link; closing returns it to the tab.
+ */
+@Component({
+  selector: 'app-nav-tabs',
+  imports: [RouterLink, RouterLinkActive],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '[class.mode-bar]': "mode() === 'bar'",
+    '[class.mode-pull]': "mode() === 'pullTab'",
+    '[class.open]': 'open()',
+    '(document:keydown.escape)': 'onEscape()',
+  },
+  templateUrl: './nav-tabs.html',
+  styleUrl: './nav-tabs.scss',
+})
+export class NavTabs implements OnDestroy {
+  private readonly injector = inject(Injector);
+  private readonly tab = viewChild<ElementRef<HTMLButtonElement>>('tab');
+  private readonly bar = viewChild<ElementRef<HTMLElement>>('bar');
+
+  readonly mode = input<NavMode>('bar');
+  /** pullTab mode only: the bar is showing. */
+  readonly open = signal(false);
+  /** Hidden from everyone (inert): the closed pull-tab bar. */
+  protected readonly hidden = computed(() => this.mode() === 'pullTab' && !this.open());
+  protected readonly tabs = TABS;
+
+  private readonly holds = new Set<'focus' | 'pointer'>();
+  private timer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor() {
+    // A new page starts with the pull-tab bar closed.
+    effect(() => {
+      this.mode();
+      untracked(() => this.close(false));
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.stopTimer();
+  }
+
+  protected toggle(event: MouseEvent): void {
+    if (this.open()) {
+      this.close(true);
+      return;
+    }
+    // detail is 0 when a key (Enter or Space) pressed the button.
+    const byKeyboard = event.detail === 0;
+    this.open.set(true);
+    this.restartTimer();
+    if (byKeyboard) {
+      afterNextRender(() => this.bar()?.nativeElement.querySelector<HTMLAnchorElement>('a')?.focus(), {
+        injector: this.injector,
+      });
+    }
+  }
+
+  /** Close the pull-tab bar. `returnFocus`: put focus back on the tab if it was in the bar. */
+  close(returnFocus: boolean): void {
+    if (!this.open()) return;
+    const focusInside = !!this.bar()?.nativeElement.contains(document.activeElement);
+    this.open.set(false);
+    this.holds.clear();
+    this.stopTimer();
+    if (returnFocus && focusInside) this.tab()?.nativeElement.focus();
+  }
+
+  protected onEscape(): void {
+    if (this.open()) this.close(true);
+  }
+
+  protected setHold(kind: 'focus' | 'pointer', on: boolean): void {
+    if (on) this.holds.add(kind);
+    else this.holds.delete(kind);
+    if (!this.open()) return;
+    if (this.holds.size) this.stopTimer();
+    else this.restartTimer();
+  }
+
+  protected onFocusOut(event: FocusEvent): void {
+    const next = event.relatedTarget as Node | null;
+    if (next && this.bar()?.nativeElement.contains(next)) return;
+    this.setHold('focus', false);
+  }
+
+  private restartTimer(): void {
+    this.stopTimer();
+    if (this.holds.size) return;
+    this.timer = setTimeout(() => this.close(true), MENU_AUTO_CLOSE_MS);
+  }
+
+  private stopTimer(): void {
+    if (this.timer !== null) clearTimeout(this.timer);
+    this.timer = null;
   }
 }

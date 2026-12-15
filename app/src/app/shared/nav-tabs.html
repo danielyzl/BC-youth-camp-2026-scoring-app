@@ -1,0 +1,49 @@
+@if (mode() === 'pullTab') {
+  <button
+    #tab
+    type="button"
+    class="tab"
+    [attr.aria-expanded]="open()"
+    aria-controls="main-nav"
+    [attr.aria-label]="open() ? 'Hide menu' : 'Show menu'"
+    (click)="toggle($event)"
+  >
+    <span class="face">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"
+        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path [attr.d]="open() ? 'M6 9l6 6 6-6' : 'M6 15l6-6 6 6'" />
+      </svg>
+    </span>
+  </button>
+}
+@if (mode() !== 'none') {
+  <div
+    #bar
+    id="main-nav"
+    class="bar"
+    [attr.inert]="hidden() ? '' : null"
+    [attr.aria-hidden]="hidden() ? 'true' : null"
+    (focusin)="setHold('focus', true)"
+    (focusout)="onFocusOut($event)"
+    (pointerenter)="setHold('pointer', true)"
+    (pointerleave)="setHold('pointer', false)"
+  >
+    <nav aria-label="Main">
+      @for (t of tabs; track t.path) {
+        <a
+          [routerLink]="t.path"
+          routerLinkActive="active"
+          ariaCurrentWhenActive="page"
+          [routerLinkActiveOptions]="{ exact: false }"
+          (click)="close(false)"
+        >
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path [attr.d]="t.icon" />
+          </svg>
+          <span>{{ t.label }}</span>
+        </a>
+      }
+    </nav>
+  </div>
+}

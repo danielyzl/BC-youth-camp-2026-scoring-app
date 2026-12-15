@@ -1,22 +1,23 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
-import { MENU_AUTO_CLOSE_MS, PullTabMenu } from './pull-tab-menu';
+import { MENU_AUTO_CLOSE_MS, NavMode, NavTabs } from './nav-tabs';
 
-describe('PullTabMenu', () => {
+describe('NavTabs in pullTab mode (the Board menu)', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     TestBed.configureTestingModule({ providers: [provideRouter([{ path: '**', children: [] }])] });
   });
   afterEach(() => vi.useRealTimers());
 
-  function create() {
-    const fixture = TestBed.createComponent(PullTabMenu);
+  function create(mode: NavMode = 'pullTab') {
+    const fixture = TestBed.createComponent(NavTabs);
+    fixture.componentRef.setInput('mode', mode);
     document.body.appendChild(fixture.nativeElement);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     const tab = el.querySelector('button.tab') as HTMLButtonElement;
-    const bar = el.querySelector('#board-menu') as HTMLElement;
+    const bar = el.querySelector('#main-nav') as HTMLElement;
     const click = (detail: number) => {
       tab.dispatchEvent(new MouseEvent('click', { bubbles: true, detail }));
       fixture.detectChanges();
@@ -27,7 +28,7 @@ describe('PullTabMenu', () => {
   it('is a labelled button that controls a hidden, inert bar', () => {
     const { tab, bar } = create();
     expect(tab.getAttribute('aria-expanded')).toBe('false');
-    expect(tab.getAttribute('aria-controls')).toBe('board-menu');
+    expect(tab.getAttribute('aria-controls')).toBe('main-nav');
     expect(tab.getAttribute('aria-label')).toBe('Show menu');
     expect(bar.hasAttribute('inert')).toBe(true);
     expect(bar.querySelectorAll('a').length).toBe(5);
@@ -92,5 +93,28 @@ describe('PullTabMenu', () => {
     (bar.querySelector('a') as HTMLAnchorElement).click();
     fixture.detectChanges();
     expect(tab.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('bar mode: the five tabs, always reachable, no pull tab', () => {
+    const { tab, bar } = create('bar');
+    expect(tab).toBeNull();
+    expect(bar.hasAttribute('inert')).toBe(false);
+    expect(bar.querySelectorAll('a').length).toBe(5);
+  });
+
+  it('none mode: nothing shows', () => {
+    const { el } = create('none');
+    expect(el.querySelector('nav')).toBeNull();
+    expect(el.querySelector('button')).toBeNull();
+  });
+
+  it('closes when the page changes mode', () => {
+    const { fixture, click } = create();
+    click(1);
+    fixture.componentRef.setInput('mode', 'bar');
+    fixture.detectChanges();
+    fixture.componentRef.setInput('mode', 'pullTab');
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('button.tab')?.getAttribute('aria-expanded')).toBe('false');
   });
 });

@@ -1,19 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { ApiError, describeError } from '../../core/api/api-error';
 import { ApiService } from '../../core/api/api.service';
-import { newRequestId } from '../../core/api/request-id';
 import { ConfigStore } from '../../core/config.store';
 import { DraftStore } from '../../core/draft-store';
-import { ActivityEntry, Standings } from '../../core/types';
-import {
-  AdjustDraft,
-  AdjustSign,
-  REASON_MAX,
-  adjustmentPreview,
-  adjustmentProblem,
-  signedDelta,
-  signedSeeds,
-} from '../../domain/adjust';
+import { StandingsStore } from '../../core/standings.store';
+import { ActivityEntry } from '../../core/types';
+import { WriteAction } from '../../core/write-action';
+import { AdjustDraft, AdjustSign, REASON_MAX, adjustmentPreview, adjustmentProblem, signedDelta } from '../../domain/adjust';
+import { activityWhen, signedSeeds } from '../../shared/format';
 import { LoadState } from '../../shared/load-state';
 import { Segmented, SegmentOption } from '../../shared/segmented';
 import { TribeChoice, TribeOption } from '../../shared/tribe-choice';
@@ -27,6 +20,10 @@ interface StoredDraft extends AdjustDraft {
   requestId: string | null;
 }
 
+function isEmpty(d: StoredDraft): boolean {
+  return !d.tribeId && !d.amount && !d.reason && d.sign === 'add' && !d.requestId;
+}
+
 const EMPTY: AdjustDraft = { tribeId: null, sign: 'add', amount: '', reason: '' };
 
 /**
@@ -38,187 +35,13 @@ const EMPTY: AdjustDraft = { tribeId: null, sign: 'add', amount: '', reason: '' 
   selector: 'app-adjust-points',
   imports: [LoadState, Segmented, TribeChoice, TribeColorPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <p class="hint">
-      Add or take away seeds for one tribe, outside a game. Every adjustment needs a reason. It counts in the
-      tribe's seed total and shows in Tally as an adjustment.
-    </p>
-
-    <div class="field">
-      <span class="label" id="adj-tribe">Which tribe?</span>
-      <app-tribe-choice label="Which tribe?" [options]="tiles()" [selected]="tribeId()" (picked)="pickTribe($event)" />
-    </div>
-
-    <div class="field">
-      <span class="label">Add or take away?</span>
-      <app-segmented label="Add or take away" [options]="signs" [value]="sign()" (valueChange)="update({ sign: $event })" />
-    </div>
-
-    <div class="field">
-      <label class="label" for="adj-amt">How many seeds?</label>
-      <input id="adj-amt" type="number" inputmode="numeric" min="1" step="1" placeholder="0" class="amount"
-        [value]="amount()" (input)="update({ amount: value($event) })" aria-describedby="adj-preview" />
-      <span id="adj-preview" class="preview">{{ preview() }}</span>
-    </div>
-
-    <div class="field">
-      <label class="label" for="adj-note">Reason (required)</label>
-      <textarea id="adj-note" rows="3" [attr.maxlength]="reasonMax" placeholder="Example: helped pack up the hall"
-        [value]="reason()" (input)="update({ reason: value($event) })"></textarea>
-    </div>
-
-    <p class="saved" role="status" aria-live="polite">{{ message() }}</p>
-    @if (error()) {
-      <p class="error" role="alert">{{ error() }}</p>
-    }
-
-    <button type="button" class="btn-primary" [disabled]="!!problem() || sending()" (click)="apply()">
-      {{ sending() ? 'Saving…' : problem() ?? 'Apply adjustment' }}
-    </button>
-
-    <section aria-labelledby="adj-recent">
-      <div class="list-head">
-        <h2 id="adj-recent">Recent adjustments</h2>
-        <button type="button" class="btn-link" [disabled]="undoing() || !recent().length" (click)="undo()">
-          {{ undoing() ? 'Undoing…' : 'Undo last adjustment' }}
-        </button>
-      </div>
-      <app-load-state [state]="loadState()" [error]="loadError()" what="Loading the adjustments" (retry)="load()" />
-      @if (loadState() === 'ready') {
-        <ul>
-          @for (a of recent(); track a.refId) {
-            <li>
-              <span class="swatch" [style.background]="a.tribeId | tribeColor"></span>
-              <span class="what">
-                <strong>{{ store.tribeName(a.tribeId ?? '') }} {{ signed(a.delta ?? 0) }}</strong>
-                <span>{{ a.comment }}</span>
-              </span>
-              <span class="when">{{ when(a) }}</span>
-            </li>
-          } @empty {
-            <li class="empty">No adjustments yet.</li>
-          }
-        </ul>
-      }
-    </section>
-  `,
-  styles: `
-    :host {
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-    .hint {
-      font-size: 15px;
-      line-height: 1.4;
-      color: var(--hint);
-    }
-    .field {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-    .label {
-      font-size: 16px;
-      font-weight: 700;
-    }
-    .amount {
-      height: 56px;
-      padding: 0 14px;
-      border-radius: 14px;
-      border: 1.5px solid var(--dashed);
-      background: var(--surface);
-      font-size: 24px;
-      font-weight: 800;
-    }
-    .preview {
-      min-height: 18px;
-      font-size: 14px;
-      line-height: 1.3;
-      color: var(--hint);
-    }
-    textarea {
-      padding: 12px 14px;
-      border-radius: 14px;
-      border: 1.5px solid var(--dashed);
-      background: var(--surface);
-      font-size: 16px;
-      line-height: 1.4;
-      resize: none;
-    }
-    .saved {
-      font-size: 15px;
-      font-weight: 700;
-      color: var(--deep-green);
-    }
-    .saved:empty {
-      display: none;
-    }
-    .error {
-      font-size: 15px;
-      font-weight: 600;
-      color: var(--error);
-    }
-    section {
-      display: flex;
-      flex-direction: column;
-    }
-    .list-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      min-height: 44px;
-    }
-    h2 {
-      font-size: 18px;
-      font-weight: 700;
-    }
-    ul {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-    }
-    li {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      min-height: 60px;
-      padding: 6px 0;
-      border-top: 1px solid var(--divider);
-    }
-    .swatch {
-      width: 14px;
-      height: 36px;
-      border-radius: 6px;
-      flex-shrink: 0;
-    }
-    .what {
-      flex: 1;
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-      font-size: 14px;
-      line-height: 1.3;
-      color: var(--muted);
-    }
-    .what strong {
-      font-size: 16px;
-      color: var(--ink);
-    }
-    .when {
-      font-size: 13px;
-      color: var(--muted);
-      text-align: right;
-    }
-    .empty {
-      font-size: 15px;
-      color: var(--muted);
-    }
-  `,
+  templateUrl: './adjust-points.html',
+  styleUrl: './adjust-points.scss',
 })
 export class AdjustPoints {
   private readonly api = inject(ApiService);
   protected readonly store = inject(ConfigStore);
+  private readonly standings = inject(StandingsStore);
   private readonly drafts = inject(DraftStore);
 
   protected readonly signs: SegmentOption<AdjustSign>[] = [
@@ -227,20 +50,20 @@ export class AdjustPoints {
   ];
   protected readonly reasonMax = REASON_MAX;
   protected readonly signed = signedSeeds;
+  protected readonly when = activityWhen;
 
   private readonly saved = this.drafts.get<StoredDraft>(DRAFT_KEY);
   protected readonly tribeId = signal<string | null>(this.saved?.tribeId ?? null);
   protected readonly sign = signal<AdjustSign>(this.saved?.sign ?? 'add');
   protected readonly amount = signal(this.saved?.amount ?? '');
   protected readonly reason = signal(this.saved?.reason ?? '');
-  private requestId: string | null = this.saved?.requestId ?? null;
 
-  protected readonly sending = signal(false);
-  protected readonly undoing = signal(false);
-  protected readonly message = signal('');
+  /** One error line for Apply and Undo. */
   protected readonly error = signal('');
+  protected readonly save = new WriteAction({ what: 'Saving the adjustment', error: this.error, requestId: this.saved?.requestId });
+  protected readonly undoAction = new WriteAction({ what: 'Undo', error: this.error });
+  protected readonly message = signal('');
 
-  private readonly standings = signal<Standings | null>(null);
   private readonly activity = signal<ActivityEntry[] | null>(null);
   protected readonly loadError = signal<unknown>(null);
   protected readonly loadState = computed(() =>
@@ -255,9 +78,9 @@ export class AdjustPoints {
   }));
   protected readonly problem = computed(() => adjustmentProblem(this.draft()));
 
-  /** Each tribe's current seed total before the fruit bonus. */
+  /** A tribe's seed total before the fruit bonus. */
   private subtotal(tribeId: string | null): number | null {
-    return this.standings()?.tribes.find((t) => t.tribeId === tribeId)?.subtotal ?? null;
+    return tribeId ? (this.standings.subtotals()[tribeId] ?? null) : null;
   }
 
   protected readonly tiles = computed<TribeOption[]>(() =>
@@ -275,14 +98,15 @@ export class AdjustPoints {
   );
 
   constructor() {
+    // The entry and its requestId, so a forced re-sign-in loses nothing.
+    this.drafts.keep<StoredDraft>(DRAFT_KEY, () => ({ ...this.draft(), requestId: this.save.requestId() }), isEmpty);
     void this.load();
   }
 
   async load(): Promise<void> {
     this.loadError.set(null);
     try {
-      const [standings, tally] = await Promise.all([this.api.getStandings(), this.api.getTally()]);
-      this.standings.set(standings);
+      const [, tally] = await Promise.all([this.standings.refresh(), this.api.getTally()]);
       this.activity.set(tally.activity);
     } catch (err) {
       this.loadError.set(err);
@@ -304,59 +128,28 @@ export class AdjustPoints {
     if (patch.sign !== undefined) this.sign.set(patch.sign);
     if (patch.amount !== undefined) this.amount.set(patch.amount);
     if (patch.reason !== undefined) this.reason.set(patch.reason);
-    this.requestId = null;
+    this.save.reset();
     this.message.set('');
     this.error.set('');
-    this.saveDraft();
   }
 
   async apply(): Promise<void> {
-    if (this.problem() || this.sending()) return;
+    if (this.problem()) return;
     const d = this.draft();
     const tribeId = d.tribeId as string;
     const delta = signedDelta(d.sign, d.amount);
-    // One id per user action, made on the first tap and reused for every retry of it.
-    this.requestId ??= newRequestId();
-    this.saveDraft();
-    this.sending.set(true);
-    this.error.set('');
-    try {
-      await this.api.adjustPoints({ tribeId, delta, comment: d.reason.trim() }, this.requestId);
-      this.message.set(`Saved: ${this.store.tribeName(tribeId)} ${signedSeeds(delta)} seeds.`);
-      this.clearForm();
-      await this.load();
-    } catch (err) {
-      // SESSION_EXPIRED: ApiService has sent the user to Sign in; the draft (and its requestId) is kept.
-      if (!(err instanceof ApiError && err.code === 'SESSION_EXPIRED')) {
-        this.error.set(describeError(err, 'Saving the adjustment'));
-      }
-    } finally {
-      this.sending.set(false);
-    }
+    const ok = await this.save.run((id) => this.api.adjustPoints({ tribeId, delta, comment: d.reason.trim() }, id));
+    if (!ok) return;
+    this.message.set(`Saved: ${this.store.tribeName(tribeId)} ${signedSeeds(delta)} seeds.`);
+    this.clearForm();
+    await this.load();
   }
 
   async undo(): Promise<void> {
-    if (this.undoing()) return;
-    this.undoing.set(true);
     this.message.set('');
-    this.error.set('');
-    try {
-      await this.api.undoLast('adjustment', newRequestId());
-      this.message.set('Undone: the last adjustment.');
-      await this.load();
-    } catch (err) {
-      if (!(err instanceof ApiError && err.code === 'SESSION_EXPIRED')) {
-        this.error.set(describeError(err, 'Undo'));
-      }
-    } finally {
-      this.undoing.set(false);
-    }
-  }
-
-  /** "Day 2, 18:20, grace" */
-  protected when(a: ActivityEntry): string {
-    const time = new Date(a.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    return `${a.day ? `Day ${a.day}, ` : ''}${time}, ${a.by}`;
+    if (!(await this.undoAction.run((id) => this.api.undoLast('adjustment', id)))) return;
+    this.message.set('Undone: the last adjustment.');
+    await this.load();
   }
 
   private clearForm(): void {
@@ -364,13 +157,6 @@ export class AdjustPoints {
     this.sign.set(EMPTY.sign);
     this.amount.set(EMPTY.amount);
     this.reason.set(EMPTY.reason);
-    this.requestId = null;
-    this.drafts.clear(DRAFT_KEY);
-  }
-
-  private saveDraft(): void {
-    const d: StoredDraft = { ...this.draft(), requestId: this.requestId };
-    if (!d.tribeId && !d.amount && !d.reason && d.sign === 'add' && !d.requestId) this.drafts.clear(DRAFT_KEY);
-    else this.drafts.set(DRAFT_KEY, d);
+    this.save.reset();
   }
 }

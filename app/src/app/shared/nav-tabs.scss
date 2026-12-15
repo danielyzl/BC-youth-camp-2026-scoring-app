@@ -1,0 +1,129 @@
+:host {
+  display: block;
+}
+
+.bar {
+  background: var(--surface);
+  border-top: 1px solid var(--divider);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+nav {
+  display: flex;
+  max-width: 560px;
+  height: var(--bar-h);
+  margin: 0 auto;
+}
+
+a {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+a.active {
+  color: var(--ink);
+  font-weight: 800;
+  box-shadow: inset 0 3px 0 var(--ink);
+}
+
+// ---- bar: fixed at the bottom of the working screens ----
+:host(.mode-bar) .bar {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 10;
+}
+
+// ---- pullTab: the Board's hidden bar ----
+:host(.mode-pull) {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 0;
+  z-index: 20;
+  pointer-events: none;
+}
+
+.tab {
+  pointer-events: auto;
+  position: absolute;
+  left: 50%;
+  bottom: env(safe-area-inset-bottom);
+  margin-left: -60px;
+  width: 120px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  transition: bottom 0.25s ease;
+}
+
+.tab:focus-visible {
+  outline-offset: -3px;
+}
+
+.face {
+  width: 76px;
+  height: 26px;
+  border-radius: 14px 14px 0 0;
+  background: var(--surface);
+  border: 1px solid var(--divider);
+  border-bottom: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+:host(.mode-pull) .bar {
+  pointer-events: auto;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  transform: translateY(100%);
+  visibility: hidden;
+  transition:
+    transform 0.25s ease,
+    visibility 0s linear 0.25s;
+}
+
+:host(.mode-pull.open) .tab {
+  bottom: calc(var(--bar-h) + env(safe-area-inset-bottom));
+}
+
+:host(.mode-pull.open) .bar {
+  transform: none;
+  visibility: visible;
+  transition:
+    transform 0.25s ease,
+    visibility 0s;
+}
+
+@media (min-width: 900px) {
+  :host(.mode-pull:not(.open)) .tab {
+    opacity: 0.75;
+  }
+  :host(.mode-pull) nav {
+    max-width: 640px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab,
+  :host(.mode-pull) .bar,
+  :host(.mode-pull.open) .bar {
+    transition: none;
+  }
+}

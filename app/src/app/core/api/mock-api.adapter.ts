@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { environment } from '../../../environments/environment';
 import { computeTotals } from '../../domain/totals';
 import { competitionRanks } from '../../domain/placings';
-import { signedSeeds } from '../../domain/adjust';
+import { signedSeeds } from '../../shared/format';
 import { suggestEffects } from '../../domain/card-play';
 import {
   ACTIONS,

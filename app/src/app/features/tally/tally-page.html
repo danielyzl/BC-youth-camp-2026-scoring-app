@@ -1,0 +1,61 @@
+<div class="page">
+  <h1 class="page-title">Tally</h1>
+  <app-segmented label="Show" [options]="views" [(value)]="view" />
+  <app-load-state [state]="state()" [error]="error()" what="Loading the tally" (retry)="load()" />
+
+  @if (data(); as d) {
+    @if (view() === 'totals') {
+      <p class="note">
+        Tribe total = games, daily points, card changes and adjustments, plus the fruit bonus. Tap a tribe to see how
+        it adds up.
+      </p>
+      <ol class="rows">
+        @for (t of rows(); track t.tribeId) {
+          <li>
+            <button type="button" class="row" [attr.aria-expanded]="open() === t.tribeId"
+              [attr.aria-controls]="'breakdown-' + t.tribeId" (click)="toggle(t.tribeId)">
+              <span class="line">
+                <span class="place">{{ ordinal(t.rank) }}@if (t.tied) {<small>tied</small>}</span>
+                <span class="name">{{ t.name }}<small>{{ fruit(t) }}</small></span>
+                <span class="total">{{ t.total }}</span>
+              </span>
+              <span class="track"><span class="fill" [style.background]="t.tribeId | tribeColor" [style.width.%]="t.pct"></span></span>
+            </button>
+            @if (open() === t.tribeId) {
+              <ul class="breakdown" [id]="'breakdown-' + t.tribeId">
+                @for (l of breakdown(t); track l.label) {
+                  <li [class.strong]="l.strong">
+                    <span class="b-label">{{ l.label }}@if (l.sub) {<small>{{ l.sub }}</small>}</span>
+                    <span class="b-seeds">{{ l.seeds }}</span>
+                  </li>
+                }
+              </ul>
+            }
+          </li>
+        }
+      </ol>
+    } @else {
+      <div class="chips" role="group" aria-label="Show activity">
+        @for (f of filters; track f.value) {
+          <button type="button" class="btn-pill" [attr.aria-pressed]="filter() === f.value" (click)="filter.set(f.value)">
+            {{ f.label }}
+          </button>
+        }
+      </div>
+      <ul class="activity">
+        @for (a of activity(); track a.refId + a.at) {
+          <li>
+            <span class="title">{{ a.label }}@if (a.voided) { (undone)}</span>
+            @if (a.comment) {
+              <span class="detail">{{ a.comment }}</span>
+            }
+            <span class="note">{{ time(a.at) }}, entered by {{ a.by }}</span>
+          </li>
+        } @empty {
+          <li class="note">Nothing here yet.</li>
+        }
+      </ul>
+    }
+  }
+</div>
+

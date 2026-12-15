@@ -1,4 +1,4 @@
-import { adjustmentPreview, adjustmentProblem, parseAmount, signedDelta, signedSeeds } from './adjust';
+import { adjustmentPreview, adjustmentProblem, parseAmount, signedDelta } from './adjust';
 
 describe('adjust points', () => {
   it('reads whole numbers of at least 1', () => {
@@ -33,11 +33,5 @@ describe('adjust points', () => {
     expect(adjustmentPreview('Living Water', 490, 'sub', '20')).toBe('Living Water seed total: 490 to 470');
     expect(adjustmentPreview(null, 490, 'add', '20')).toBe('');
     expect(adjustmentPreview('Living Water', 490, 'add', '')).toBe('');
-  });
-
-  it('writes signed seeds with a real minus sign', () => {
-    expect(signedSeeds(15)).toBe('+15');
-    expect(signedSeeds(-10)).toBe('−10');
-    expect(signedSeeds(0)).toBe('0');
   });
 });

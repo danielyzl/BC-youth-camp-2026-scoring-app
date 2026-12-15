@@ -102,6 +102,37 @@ p {
   border: 1.5px solid var(--divider);
 }
 
+// A tribe's colour bar beside a row (set the colour with [style.background]="id | tribeColor").
+.swatch {
+  width: 14px;
+  height: 36px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.swatch-sm {
+  width: 10px;
+  height: 28px;
+  border-radius: 5px;
+}
+
+// After a write: "Saved: …" / "Sent: …" (in a role=status, hidden while empty) and the error line.
+.msg-ok {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--deep-green);
+}
+
+.msg-ok:empty {
+  display: none;
+}
+
+.msg-error {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--error);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

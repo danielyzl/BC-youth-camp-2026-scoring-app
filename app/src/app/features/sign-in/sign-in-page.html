@@ -1,0 +1,54 @@
+<form class="gate" (submit)="$event.preventDefault(); submit()">
+  <div class="stripes" aria-hidden="true">
+    <span style="background: var(--tribe-T2)"></span>
+    <span style="background: var(--tribe-T1)"></span>
+    <span style="background: var(--tribe-T4)"></span>
+    <span style="background: var(--tribe-T3)"></span>
+  </div>
+
+  @if (current(); as c) {
+    <div class="notice signed-in">
+      <strong>You are signed in as {{ c.name }}</strong>
+      @if (c.until) {
+        <span>You will be signed out on {{ c.until }}.</span>
+      }
+      <span class="actions">
+        <a class="btn-link" [routerLink]="safeReturn() || '/scores'">Carry on</a>
+        <button type="button" class="btn-link" (click)="signOut.signOut()">Sign out</button>
+      </span>
+    </div>
+  }
+
+  @if (expired()) {
+    <div class="notice" role="alert">
+      <strong>Your session ended</strong>
+      <span>Sign in again to carry on. What you were entering is kept, so nothing is lost.</span>
+    </div>
+  }
+
+  <div class="head">
+    <h1>Game master sign in</h1>
+    <p>Your name goes on every score and card you change.</p>
+  </div>
+
+  <div class="field">
+    <label for="username">Username</label>
+    <input id="username" name="username" type="text" autocomplete="username" autocapitalize="none"
+      spellcheck="false" placeholder="Your username" [value]="username()" (input)="username.set(inputValue($event))" />
+  </div>
+
+  <div class="field">
+    <label for="pin">PIN</label>
+    <input id="pin" name="pin" type="password" inputmode="numeric" autocomplete="current-password"
+      maxlength="4" placeholder="4 digits" [class.wrong]="!!error()" [value]="pin()"
+      (input)="setPin(inputValue($event))" />
+    <div class="error" role="status" aria-live="polite">{{ error() }}</div>
+  </div>
+
+  <button type="submit" class="btn-primary" [disabled]="!ready() || sending()">
+    {{ sending() ? 'Signing in…' : missing() }}
+  </button>
+
+  <app-verse-block />
+</form>
+

@@ -1,9 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ApiService } from '../../core/api/api.service';
 import { ActivityEntry, ActivityType, Tally, TribeStanding } from '../../core/types';
-import { signedSeeds } from '../../domain/adjust';
-import { ordinal } from '../../domain/placings';
-import { fruitLine } from '../../shared/fruit-line';
+import { ordinal, rankBars } from '../../domain/placings';
+import { fruitLine, signedSeeds, weekdayTime } from '../../shared/format';
 import { LoadState } from '../../shared/load-state';
 import { Segmented, SegmentOption } from '../../shared/segmented';
 import { TribeColorPipe } from '../../shared/tribe-color.pipe';
@@ -35,181 +34,8 @@ interface BreakdownLine {
   selector: 'app-tally-page',
   imports: [LoadState, Segmented, TribeColorPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <div class="page">
-      <h1 class="page-title">Tally</h1>
-      <app-segmented label="Show" [options]="views" [(value)]="view" />
-      <app-load-state [state]="state()" [error]="error()" what="Loading the tally" (retry)="load()" />
-
-      @if (data(); as d) {
-        @if (view() === 'totals') {
-          <p class="note">
-            Tribe total = games, daily points, card changes and adjustments, plus the fruit bonus. Tap a tribe to see how
-            it adds up.
-          </p>
-          <ol class="rows">
-            @for (t of d.tribes; track t.tribeId) {
-              <li>
-                <button type="button" class="row" [attr.aria-expanded]="open() === t.tribeId"
-                  [attr.aria-controls]="'breakdown-' + t.tribeId" (click)="toggle(t.tribeId)">
-                  <span class="line">
-                    <span class="place">{{ ordinal(t.rank) }}@if (tied(t.rank)) {<small>tied</small>}</span>
-                    <span class="name">{{ t.name }}<small>{{ fruit(t) }}</small></span>
-                    <span class="total">{{ t.total }}</span>
-                  </span>
-                  <span class="track"><span class="fill" [style.background]="t.tribeId | tribeColor" [style.width.%]="pct(t.total)"></span></span>
-                </button>
-                @if (open() === t.tribeId) {
-                  <ul class="breakdown" [id]="'breakdown-' + t.tribeId">
-                    @for (l of breakdown(t); track l.label) {
-                      <li [class.strong]="l.strong">
-                        <span class="b-label">{{ l.label }}@if (l.sub) {<small>{{ l.sub }}</small>}</span>
-                        <span class="b-seeds">{{ l.seeds }}</span>
-                      </li>
-                    }
-                  </ul>
-                }
-              </li>
-            }
-          </ol>
-        } @else {
-          <div class="chips" role="group" aria-label="Show activity">
-            @for (f of filters; track f.value) {
-              <button type="button" class="btn-pill" [attr.aria-pressed]="filter() === f.value" (click)="filter.set(f.value)">
-                {{ f.label }}
-              </button>
-            }
-          </div>
-          <ul class="activity">
-            @for (a of activity(); track a.refId + a.at) {
-              <li>
-                <span class="title">{{ a.label }}@if (a.voided) { (undone)}</span>
-                @if (a.comment) {
-                  <span class="detail">{{ a.comment }}</span>
-                }
-                <span class="note">{{ time(a.at) }}, entered by {{ a.by }}</span>
-              </li>
-            } @empty {
-              <li class="note">Nothing here yet.</li>
-            }
-          </ul>
-        }
-      }
-    </div>
-  `,
-  styles: `
-    .rows,
-    .activity {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-    }
-    .rows > li {
-      border-top: 1px solid var(--divider);
-    }
-    .row {
-      width: 100%;
-      display: block;
-      padding: 10px 0;
-      border: none;
-      background: transparent;
-      text-align: left;
-    }
-    .breakdown {
-      list-style: none;
-      margin: 0 0 12px;
-      padding: 4px 14px;
-      border-radius: var(--radius-control);
-      background: var(--surface);
-      border: 1px solid var(--divider);
-    }
-    .breakdown li {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      min-height: 44px;
-      padding: 6px 0;
-      font-size: 15px;
-    }
-    .breakdown li + li {
-      border-top: 1px solid var(--divider);
-    }
-    .breakdown .strong {
-      font-weight: 800;
-    }
-    .b-label {
-      display: flex;
-      flex-direction: column;
-    }
-    .b-seeds {
-      font-weight: 700;
-      white-space: nowrap;
-    }
-    .chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-    .detail {
-      font-size: 15px;
-      color: var(--hint);
-    }
-    .line {
-      display: flex;
-      width: 100%;
-      align-items: center;
-      gap: 12px;
-      margin-bottom: 8px;
-    }
-    .place {
-      width: 48px;
-      display: flex;
-      flex-direction: column;
-      font-size: 22px;
-      font-weight: 800;
-    }
-    small {
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--muted);
-    }
-    .name {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      font-size: 18px;
-      font-weight: 700;
-    }
-    .name small {
-      font-size: 13px;
-      font-weight: 400;
-    }
-    .total {
-      font-size: 28px;
-      font-weight: 800;
-    }
-    .track {
-      display: block;
-      height: 12px;
-      border-radius: 6px;
-      background: var(--track);
-    }
-    .fill {
-      display: block;
-      height: 12px;
-      border-radius: 6px;
-    }
-    .activity li {
-      border-top: 1px solid var(--divider);
-      padding: 10px 0;
-      display: flex;
-      flex-direction: column;
-    }
-    .title {
-      font-weight: 700;
-    }
-  `,
+  templateUrl: './tally-page.html',
+  styleUrl: './tally-page.scss',
 })
 export class TallyPage {
   private readonly api = inject(ApiService);
@@ -240,7 +66,7 @@ export class TallyPage {
   protected readonly state = computed(() =>
     this.loading() ? 'loading' : this.error() ? 'error' : 'ready',
   );
-  private readonly max = computed(() => Math.max(1, ...(this.data()?.tribes.map((t) => t.total) ?? [1])));
+  protected readonly rows = computed(() => rankBars(this.data()?.tribes ?? []));
   protected readonly ordinal = ordinal;
   protected readonly fruit = fruitLine;
 
@@ -287,15 +113,5 @@ export class TallyPage {
     ];
   }
 
-  protected pct(total: number): number {
-    return Math.max(2, Math.round((total / this.max()) * 100));
-  }
-
-  protected tied(rank: number): boolean {
-    return (this.data()?.tribes.filter((t) => t.rank === rank).length ?? 0) > 1;
-  }
-
-  protected time(iso: string): string {
-    return new Date(iso).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' });
-  }
+  protected readonly time = weekdayTime;
 }

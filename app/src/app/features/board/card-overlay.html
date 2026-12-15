@@ -1,0 +1,30 @@
+@if (queue.current(); as s) {
+  <div
+    #dialog
+    class="ov"
+    [class.wide]="wide()"
+    [class.leaving]="queue.leaving()"
+    role="dialog"
+    aria-modal="true"
+    [attr.aria-label]="label()"
+    tabindex="-1"
+    (click)="queue.dismiss()"
+  >
+    @if (s.play.round) {
+      <div class="round info">Round {{ s.play.round }} of {{ rounds() }}</div>
+    }
+    <div class="banner info" [style.background]="s.play.tribeId | tribeColor" [style.color]="s.play.tribeId | tribeColor: 'ink'">
+      {{ name(s.play.tribeId) }} {{ s.play.respondsToPlayId ? 'responds' : 'plays' }}
+    </div>
+    <div class="card-wrap" [attr.aria-hidden]="true">
+      <app-card-face [def]="s.def" />
+    </div>
+    <div class="lines info">
+      @if (targetLine(); as t) {
+        <span class="line1">{{ t }}</span>
+      }
+      <span class="line2">{{ seedLine() }}</span>
+    </div>
+  </div>
+}
+

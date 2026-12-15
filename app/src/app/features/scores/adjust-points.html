@@ -1,0 +1,63 @@
+<p class="hint">
+  Add or take away seeds for one tribe, outside a game. Every adjustment needs a reason. It counts in the
+  tribe's seed total and shows in Tally as an adjustment.
+</p>
+
+<div class="field">
+  <span class="label" id="adj-tribe">Which tribe?</span>
+  <app-tribe-choice label="Which tribe?" [options]="tiles()" [selected]="tribeId()" (picked)="pickTribe($event)" />
+</div>
+
+<div class="field">
+  <span class="label">Add or take away?</span>
+  <app-segmented label="Add or take away" [options]="signs" [value]="sign()" (valueChange)="update({ sign: $event })" />
+</div>
+
+<div class="field">
+  <label class="label" for="adj-amt">How many seeds?</label>
+  <input id="adj-amt" type="number" inputmode="numeric" min="1" step="1" placeholder="0" class="amount"
+    [value]="amount()" (input)="update({ amount: value($event) })" aria-describedby="adj-preview" />
+  <span id="adj-preview" class="preview">{{ preview() }}</span>
+</div>
+
+<div class="field">
+  <label class="label" for="adj-note">Reason (required)</label>
+  <textarea id="adj-note" rows="3" [attr.maxlength]="reasonMax" placeholder="Example: helped pack up the hall"
+    [value]="reason()" (input)="update({ reason: value($event) })"></textarea>
+</div>
+
+<p class="msg-ok" role="status" aria-live="polite">{{ message() }}</p>
+@if (error()) {
+  <p class="msg-error" role="alert">{{ error() }}</p>
+}
+
+<button type="button" class="btn-primary" [disabled]="!!problem() || save.busy()" (click)="apply()">
+  {{ save.busy() ? 'Saving…' : problem() ?? 'Apply adjustment' }}
+</button>
+
+<section aria-labelledby="adj-recent">
+  <div class="list-head">
+    <h2 id="adj-recent">Recent adjustments</h2>
+    <button type="button" class="btn-link" [disabled]="undoAction.busy() || !recent().length" (click)="undo()">
+      {{ undoAction.busy() ? 'Undoing…' : 'Undo last adjustment' }}
+    </button>
+  </div>
+  <app-load-state [state]="loadState()" [error]="loadError()" what="Loading the adjustments" (retry)="load()" />
+  @if (loadState() === 'ready') {
+    <ul>
+      @for (a of recent(); track a.refId) {
+        <li>
+          <span class="swatch" [style.background]="a.tribeId | tribeColor"></span>
+          <span class="what">
+            <strong>{{ store.tribeName(a.tribeId ?? '') }} {{ signed(a.delta ?? 0) }}</strong>
+            <span>{{ a.comment }}</span>
+          </span>
+          <span class="when">{{ when(a) }}</span>
+        </li>
+      } @empty {
+        <li class="empty">No adjustments yet.</li>
+      }
+    </ul>
+  }
+</section>
+

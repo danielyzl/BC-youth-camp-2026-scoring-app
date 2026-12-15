@@ -1,0 +1,131 @@
+.ov {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(14, 18, 10, 0.88);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  overflow: hidden;
+  cursor: pointer;
+  animation: ov-fade 0.4s ease-out both;
+  color: var(--on-dark);
+  outline: none;
+}
+.ov.wide {
+  gap: 18px;
+}
+.ov.leaving {
+  animation: ov-out 0.4s ease-in both;
+}
+.round {
+  position: absolute;
+  top: 24px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--cream);
+}
+.wide .round {
+  top: 28px;
+  font-size: 24px;
+}
+.banner {
+  height: 46px;
+  padding: 0 20px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.wide .banner {
+  height: 64px;
+  padding: 0 30px;
+  font-size: 40px;
+}
+.card-wrap {
+  animation: card-sweep 1.8s cubic-bezier(0.08, 0.75, 0.15, 1) both;
+  filter: drop-shadow(0 24px 30px rgba(0, 0, 0, 0.5));
+}
+.wide .card-wrap app-card-face {
+  transform: scale(1.2);
+  margin: 34px 0;
+}
+.lines {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+  padding: 0 20px;
+}
+.line1 {
+  font-size: 22px;
+  line-height: 1.15;
+  font-weight: 800;
+}
+.line2 {
+  font-size: 16px;
+  line-height: 1.25;
+  font-weight: 600;
+  color: var(--cream);
+}
+.wide .line1 {
+  font-size: 30px;
+}
+.wide .line2 {
+  font-size: 22px;
+}
+.info {
+  animation: ov-rise 2.4s ease-out both;
+}
+@keyframes ov-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes ov-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes card-sweep {
+  0% {
+    transform: translateX(120vw) rotate(10deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes ov-rise {
+  0%,
+  65% {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ov,
+  .ov.leaving,
+  .card-wrap,
+  .info {
+    animation: none;
+  }
+}
+

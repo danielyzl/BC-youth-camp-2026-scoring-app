@@ -1,4 +1,4 @@
-import { competitionRanks, isTied, ordinal } from './placings';
+import { competitionRanks, isTied, ordinal, rankBars } from './placings';
 
 describe('competitionRanks', () => {
   it('ranks distinct values from the highest', () => {
@@ -30,5 +30,18 @@ describe('ordinal', () => {
     expect([1, 2, 3, 4, 11, 12, 13, 21, 22].map(ordinal)).toEqual([
       '1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd',
     ]);
+  });
+});
+
+describe('rankBars', () => {
+  it('sizes bars against the top total and marks shared places', () => {
+    const rows = rankBars([
+      { rank: 1, total: 400 },
+      { rank: 2, total: 200 },
+      { rank: 2, total: 200 },
+      { rank: 4, total: 0 },
+    ]);
+    expect(rows.map((r) => r.pct)).toEqual([100, 50, 50, 2]);
+    expect(rows.map((r) => r.tied)).toEqual([false, true, true, false]);
   });
 });

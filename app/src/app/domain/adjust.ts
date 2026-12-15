@@ -47,10 +47,3 @@ export function adjustmentPreview(tribeName: string | null, subtotal: number | n
   if (!tribeName || subtotal === null || delta === 0) return '';
   return `${tribeName} seed total: ${subtotal} to ${subtotal + delta}`;
 }
-
-/** +20 / −20 (a real minus sign). */
-export function signedSeeds(n: number): string {
-  if (n > 0) return `+${n}`;
-  if (n < 0) return `−${Math.abs(n)}`;
-  return '0';
-}

@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { EffectRef, Injectable, effect } from '@angular/core';
 
 const PREFIX = 'ssk.draft.';
 
@@ -23,5 +23,17 @@ export class DraftStore {
 
   clear(screen: string): void {
     sessionStorage.removeItem(PREFIX + screen);
+  }
+
+  /**
+   * Keep `draft()` saved under `screen` whenever it changes; cleared instead while `isEmpty` says there is
+   * nothing worth keeping. Call it where inject() works (a component's fields or constructor).
+   */
+  keep<T>(screen: string, draft: () => T, isEmpty?: (d: T) => boolean): EffectRef {
+    return effect(() => {
+      const d = draft();
+      if (isEmpty?.(d)) this.clear(screen);
+      else this.set(screen, d);
+    });
   }
 }

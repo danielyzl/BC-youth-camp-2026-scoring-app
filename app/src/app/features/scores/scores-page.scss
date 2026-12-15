@@ -1,0 +1,53 @@
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.picker {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+select {
+  appearance: none;
+  width: 100%;
+  height: 48px;
+  border: none;
+  background: transparent;
+  padding: 0 36px 0 0;
+  font-size: var(--fs-title);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.picker svg {
+  position: absolute;
+  right: 6px;
+  pointer-events: none;
+}
+.meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.banner {
+  padding: 10px 14px;
+  border-radius: var(--radius-control);
+  border: 2px solid var(--ink);
+  background: var(--surface);
+  font-size: 15px;
+  line-height: 1.35;
+}
+.banner strong {
+  font-weight: 800;
+}
+.hint {
+  font-weight: 500;
+  color: var(--hint);
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+

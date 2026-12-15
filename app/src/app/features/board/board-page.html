@@ -1,0 +1,41 @@
+<div class="board" [class.wide]="wide()">
+  <header>
+    <img src="camp-logo.png" alt="Camp logo" height="64" />
+    <h1>Seeds so far</h1>
+  </header>
+
+  @if (data(); as d) {
+    <ol class="rows">
+      @for (t of rows(); track t.tribeId) {
+        <li>
+          <div class="line">
+            <span class="rank">{{ t.rank }}@if (t.tied) {<small>tied</small>}</span>
+            <span class="name">{{ t.name }}<small>{{ fruit(t) }}</small></span>
+            <span class="total">{{ t.total }}</span>
+          </div>
+          <div class="bar" [style.background]="t.tribeId | tribeColor" [style.width.%]="t.pct"></div>
+        </li>
+      }
+    </ol>
+    <div class="just-in"><strong>Just in</strong><span>{{ d.latestEvent?.label ?? 'Nothing yet' }}</span></div>
+  }
+
+  <app-load-state [state]="loadState()" [error]="error()" what="Loading the scores" (retry)="refresh()" />
+
+  <div class="foot">
+    <span class="status" role="status" aria-live="polite">{{ statusText() }}</span>
+    <button type="button" class="btn-pill live" [attr.aria-pressed]="live.on()" (click)="live.toggle()">
+      <span class="dot" aria-hidden="true"></span>{{ live.on() ? 'Live on' : 'Live off' }}
+    </button>
+    <button type="button" class="btn-pill" [disabled]="loading()" (click)="refresh()">
+      {{ loading() ? 'Refreshing…' : 'Refresh' }}
+    </button>
+  </div>
+
+  @if (mock) {
+    <button type="button" class="btn-link dev" (click)="simulatePlay()">Simulate a card play (mock only)</button>
+  }
+</div>
+
+<app-card-overlay [events]="live.events$" [names]="names()" [defs]="defs()" [rounds]="rounds()" [wide]="wide()" />
+

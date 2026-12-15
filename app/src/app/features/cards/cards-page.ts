@@ -1,14 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { ApiError, describeError } from '../../core/api/api-error';
 import { ApiService } from '../../core/api/api.service';
-import { newRequestId } from '../../core/api/request-id';
 import { AuthService } from '../../core/auth.service';
 import { TARGET_WORDS, cardIcon, isDefensive, wordingText } from '../../core/cards';
 import { ConfigStore } from '../../core/config.store';
 import { DraftStore } from '../../core/draft-store';
-import { CardDay, CardDef, CardEffect, CardKind, CardPlay, PlayCardRequest, Standings } from '../../core/types';
-import { signedSeeds } from '../../domain/adjust';
+import { StandingsStore } from '../../core/standings.store';
+import { WriteAction } from '../../core/write-action';
+import { CardDay, CardDef, CardEffect, CardKind, CardPlay, PlayCardRequest } from '../../core/types';
 import {
   Suggestion,
   nextTribe,
@@ -17,6 +16,7 @@ import {
   suggestResponse,
   unansweredAttacks,
 } from '../../domain/card-play';
+import { clockTime, signedSeeds } from '../../shared/format';
 import { LoadState } from '../../shared/load-state';
 import { Segmented, SegmentOption } from '../../shared/segmented';
 import { TribeChoice, TribeOption } from '../../shared/tribe-choice';
@@ -59,473 +59,15 @@ interface SeedLine {
   selector: 'app-cards-page',
   imports: [LoadState, RouterLink, Segmented, TribeChoice, TribeColorPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <div class="cards-page">
-      <div class="title-row">
-        <h1 class="page-title">Cards</h1>
-        @if (day(); as d) {
-          <span class="page-sub">Day {{ d.day }}</span>
-        }
-      </div>
-
-      <app-load-state [state]="state()" [error]="loadError()" what="Loading the cards" (retry)="load()" />
-
-      @if (state() === 'ready') {
-        <div class="layout">
-          <!-- Round and who is playing -->
-          <section class="top" aria-labelledby="round-title">
-            <div class="stack-8">
-              <div class="round-head">
-                <h2 id="round-title">Round {{ round() }} of {{ rounds() }}</h2>
-                <span class="muted small">{{ playedCount() }} of {{ tribeCount() }} tribes have played</span>
-              </div>
-              <div class="pills" role="group" aria-label="Round">
-                @for (r of roundPills(); track r.n) {
-                  <button type="button" [attr.aria-pressed]="r.on" [class.has]="r.has" [disabled]="busy()"
-                    (click)="setRound(r.n)">Round {{ r.n }}</button>
-                }
-              </div>
-              <p class="muted small">
-                You choose the round and who plays. Any tribe can play at any time, including a defence against an
-                attack. Tribes keep their own physical cards.
-              </p>
-            </div>
-            <div class="stack-8">
-              <span class="label">Who is playing?</span>
-              <app-tribe-choice label="Who is playing?" [options]="whoTiles()" [selected]="who()" (picked)="pickWho($event)" />
-            </div>
-          </section>
-
-          <!-- Play area -->
-          <section class="main" aria-labelledby="plays-title">
-            <div class="me">
-              <span class="swatch tall" [style.background]="who() | tribeColor"></span>
-              <div>
-                <h2 id="plays-title" class="me-title">{{ whoName() }} plays</h2>
-                <p class="hint">Choose the card they play.</p>
-              </div>
-            </div>
-            <p class="sent" role="status" aria-live="polite">{{ sentNote() }}</p>
-            @if (actionError()) {
-              <p class="error" role="alert">{{ actionError() }}</p>
-            }
-
-            @if (def(); as d) {
-              <div class="panel">
-                <div class="panel-head">
-                  <span class="block" [class.attack]="d.kind === 'attack'">
-                    <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
-                      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path [attr.d]="icon(d.card)" /></svg>
-                  </span>
-                  <div>
-                    <h3>{{ whoName() }} {{ responding() ? 'responds with' : 'plays' }} {{ d.card }}</h3>
-                    <p class="hint small">{{ d.effectText }}</p>
-                  </div>
-                </div>
-
-                @if (needsTarget()) {
-                  <div class="stack-8">
-                    <span class="label">{{ d.targetType === 'pick' ? 'Choose the tribe that shares the blessing.' : 'Choose the tribe it is aimed at.' }}</span>
-                    <app-tribe-choice [label]="'Target for ' + d.card" [options]="targetTiles()" [selected]="target()"
-                      [compact]="true" (picked)="pickTarget($event)" />
-                  </div>
-                }
-
-                @if (responding()) {
-                  <div class="stack-8" role="group" aria-labelledby="resp-title">
-                    <span class="label" id="resp-title">Which attack is it answering?</span>
-                    @for (a of attacks(); track a.playId) {
-                      <button type="button" class="resp" [attr.aria-pressed]="a.playId === respTo()" (click)="pickResp(a.playId)">
-                        Round {{ a.round }}: {{ playText(a) }}
-                      </button>
-                    } @empty {
-                      <p class="muted small">No attack has hit {{ whoName() }} yet. The play is recorded with no seed change.</p>
-                    }
-                  </div>
-                }
-
-                @if (suggestion()) {
-                  <div class="lines">
-                    <span class="label">Seed changes</span>
-                    <span class="hint small">{{ note() }}</span>
-                    @for (l of lines(); track l.tribeId) {
-                      <div class="line">
-                        <span class="swatch" [style.background]="l.tribeId | tribeColor"></span>
-                        <span class="line-name">
-                          <strong>{{ l.name }}</strong>
-                          <span class="muted small">
-                            @if (l.now !== null) {Now {{ l.now }}}
-                            @if (l.flag === 'halve_next_award') { · next award halved}
-                            @if (l.flag === 'cancel_halve_next_award') { · halving cancelled}
-                          </span>
-                        </span>
-                        <input type="number" inputmode="numeric" step="1" [attr.aria-label]="'Seeds for ' + l.name"
-                          [class.edited]="l.edited" [value]="l.value" (input)="edit(l.tribeId, value($event))" />
-                      </div>
-                    }
-                  </div>
-                }
-
-                <p class="muted small">Recorded as sent by {{ userName() }}, with the time. You can edit any seed number first.</p>
-                <button type="button" class="btn-primary" [disabled]="!!sendProblem() || sending()" (click)="send()">
-                  {{ sending() ? 'Sending…' : sendProblem() ?? 'Send this play' }}
-                </button>
-                <button type="button" class="btn-link" style="align-self: center" (click)="clearCard()">Choose a different card</button>
-              </div>
-            }
-
-            <div class="stack-8">
-              <app-segmented label="Card type" [options]="kindOptions" [value]="filter()" (valueChange)="setFilter($event)" />
-              <div class="card-list">
-                @for (c of cardList(); track c.card) {
-                  <button type="button" class="card-row" [attr.aria-pressed]="c.card === card()" (click)="pickCard(c.card)">
-                    <span class="block" [class.attack]="c.kind === 'attack'">
-                      <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
-                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path [attr.d]="icon(c.card)" /></svg>
-                    </span>
-                    <span class="card-text">
-                      <strong>{{ c.card }}</strong>
-                      <span class="hint small">{{ c.effectText }}</span>
-                      <span class="muted xsmall">{{ cardSub(c) }}</span>
-                    </span>
-                  </button>
-                }
-              </div>
-            </div>
-          </section>
-
-          <!-- Played today -->
-          <section class="log" aria-labelledby="log-title">
-            <div class="log-head">
-              <h2 id="log-title">Played today</h2>
-              <button type="button" class="btn-link" [disabled]="busy() || !played().length" (click)="undo()">
-                {{ undoing() ? 'Undoing…' : 'Undo last play' }}
-              </button>
-            </div>
-            <ul>
-              @for (p of played(); track p.playId) {
-                <li>
-                  <span class="swatch" [style.background]="p.tribeId | tribeColor"></span>
-                  <span class="log-text">
-                    <strong>{{ playText(p) }}</strong>
-                    <span class="muted small">{{ effectsText(p) }}</span>
-                  </span>
-                  <span class="muted small" style="text-align: right">Round {{ p.round }}, {{ time(p.enteredAt) }}</span>
-                </li>
-              } @empty {
-                <li class="muted">No plays yet today.</li>
-              }
-            </ul>
-            <a routerLink="/tally" class="history">Full card history is in Tally</a>
-          </section>
-        </div>
-      }
-    </div>
-  `,
-  styles: `
-    .cards-page {
-      width: 100%;
-      max-width: 560px;
-      margin: 0 auto;
-      padding: 20px 20px 32px;
-      display: flex;
-      flex-direction: column;
-      gap: 18px;
-    }
-    .title-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-    .layout {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      grid-template-areas: 'top' 'main' 'log';
-      gap: 18px 32px;
-      align-items: start;
-    }
-    @media (min-width: 900px) {
-      .cards-page {
-        max-width: 1168px;
-        padding: 32px 56px 40px;
-      }
-      .layout {
-        grid-template-columns: 420px minmax(0, 1fr);
-        grid-template-areas: 'top main' 'log main';
-        grid-template-rows: auto 1fr;
-      }
-      .card-list {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-    }
-    .top {
-      grid-area: top;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-    .main {
-      grid-area: main;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-      min-width: 0;
-    }
-    .log {
-      grid-area: log;
-      display: flex;
-      flex-direction: column;
-    }
-    .stack-8 {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-    h2 {
-      font-size: 20px;
-      font-weight: 800;
-    }
-    h3 {
-      font-size: 20px;
-      line-height: 1.15;
-      font-weight: 800;
-    }
-    .label {
-      font-size: 15px;
-      font-weight: 700;
-    }
-    .muted {
-      color: var(--muted);
-    }
-    .hint {
-      color: var(--hint);
-    }
-    .small {
-      font-size: 14px;
-      line-height: 1.35;
-    }
-    .xsmall {
-      font-size: 12px;
-      line-height: 1.3;
-      font-weight: 600;
-    }
-    .round-head {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 12px;
-    }
-    .pills {
-      display: flex;
-      gap: 8px;
-    }
-    .pills button {
-      flex: 1;
-      height: 44px;
-      border-radius: 22px;
-      border: 1.5px dashed var(--dashed);
-      background: transparent;
-      color: var(--muted);
-      font-size: 15px;
-      font-weight: 700;
-    }
-    .pills button.has {
-      border: 2px solid var(--ink);
-      color: var(--ink);
-    }
-    .pills button[aria-pressed='true'] {
-      border: 3px solid var(--ink);
-      background: var(--ink);
-      color: var(--on-dark);
-    }
-    .me {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-    .me-title {
-      font-size: 24px;
-      line-height: 1.1;
-      letter-spacing: -0.01em;
-    }
-    .swatch {
-      width: 10px;
-      height: 28px;
-      border-radius: 5px;
-      flex-shrink: 0;
-    }
-    .swatch.tall {
-      width: 14px;
-      height: 40px;
-      border-radius: 6px;
-    }
-    .sent {
-      font-size: 15px;
-      font-weight: 700;
-      color: var(--deep-green);
-    }
-    .sent:empty {
-      display: none;
-    }
-    .error {
-      font-size: 15px;
-      font-weight: 600;
-      color: var(--error);
-    }
-    .panel {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      padding: 16px;
-      border-radius: var(--radius-panel);
-      background: var(--surface);
-      border: 2px solid var(--ink);
-    }
-    .panel-head {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-    .block {
-      width: 52px;
-      height: 52px;
-      flex-shrink: 0;
-      border-radius: 10px;
-      background: var(--card-power);
-      color: var(--card-on-block);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .block.attack {
-      background: var(--card-attack);
-    }
-    .resp {
-      min-height: 52px;
-      border-radius: 14px;
-      padding: 6px 14px;
-      text-align: left;
-      font-size: 15px;
-      line-height: 1.25;
-      font-weight: 600;
-      border: 1.5px solid var(--divider);
-      background: var(--surface);
-    }
-    .resp[aria-pressed='true'] {
-      border: 3px solid var(--ink);
-    }
-    .lines {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-    .line {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      min-height: 60px;
-      padding: 8px 0;
-      border-top: 1px solid var(--divider);
-      margin-top: 6px;
-    }
-    .line-name {
-      flex: 1;
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-      font-size: 15px;
-    }
-    .line input {
-      width: 88px;
-      height: 44px;
-      padding: 0 12px;
-      border-radius: 10px;
-      border: 1.5px solid var(--dashed);
-      background: var(--surface);
-      font-size: 17px;
-      font-weight: 700;
-    }
-    .line input.edited {
-      border: 3px solid var(--ink);
-    }
-    .card-list {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      gap: 10px;
-    }
-    .card-row {
-      min-height: 76px;
-      border-radius: 14px;
-      padding: 8px 12px 8px 8px;
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      text-align: left;
-      border: 1.5px solid var(--divider);
-      background: var(--surface);
-    }
-    .card-row[aria-pressed='true'] {
-      border: 3px solid var(--ink);
-    }
-    .card-text {
-      flex: 1;
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 1px;
-    }
-    .card-text strong {
-      font-size: 16px;
-      line-height: 1.15;
-      font-weight: 800;
-    }
-    .log-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      min-height: 44px;
-    }
-    .log ul {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-    }
-    .log li {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      min-height: 56px;
-      padding: 6px 0;
-      border-top: 1px solid var(--divider);
-    }
-    .log .swatch {
-      width: 14px;
-      height: 34px;
-      border-radius: 6px;
-    }
-    .log-text {
-      flex: 1;
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-      font-size: 16px;
-    }
-    .history {
-      min-height: 44px;
-      display: flex;
-      align-items: center;
-      border-top: 1px solid var(--divider);
-      color: var(--ink);
-      font-size: 15px;
-      font-weight: 700;
-    }
-  `,
+  templateUrl: './cards-page.html',
+  styleUrl: './cards-page.scss',
 })
 export class CardsPage {
   protected readonly store = inject(ConfigStore);
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
   private readonly drafts = inject(DraftStore);
+  private readonly standingsStore = inject(StandingsStore);
 
   protected readonly kindOptions: SegmentOption<KindFilter>[] = [
     { value: 'all', label: 'All' },
@@ -535,11 +77,10 @@ export class CardsPage {
 
   // ---- Server state ----
   protected readonly day = signal<CardDay | null>(null);
-  private readonly standings = signal<Standings | null>(null);
   protected readonly loadError = signal<unknown>(null);
   protected readonly state = computed(() => {
     if (this.loadError() || this.store.state() === 'error') return 'error';
-    if (!this.day() || !this.standings() || this.store.state() !== 'ready') return 'loading';
+    if (!this.day() || !this.standingsStore.standings() || this.store.state() !== 'ready') return 'loading';
     return 'ready';
   });
 
@@ -552,15 +93,14 @@ export class CardsPage {
   private readonly respPicked = signal<string | null>(this.saved?.respTo ?? null);
   private readonly edits = signal<Record<string, string>>(this.saved?.edits ?? {});
   protected readonly filter = signal<KindFilter>(this.saved?.filter ?? 'all');
-  /** One id per Send: made on the first tap, reused for retries, dropped when the entry changes. */
-  private readonly requestId = signal<string | null>(this.saved?.requestId ?? null);
-
-  protected readonly sending = signal(false);
-  protected readonly undoing = signal(false);
-  private readonly settingRound = signal(false);
-  protected readonly busy = computed(() => this.sending() || this.undoing() || this.settingRound());
-  protected readonly sentNote = signal('');
+  /** One error line for Send, Undo and the round pills. */
   protected readonly actionError = signal('');
+  /** Send keeps its requestId in the draft: reused for retries, dropped when the entry changes. */
+  protected readonly sendAction = new WriteAction({ what: 'Sending the play', error: this.actionError, requestId: this.saved?.requestId });
+  protected readonly undoAction = new WriteAction({ what: 'Undo', error: this.actionError });
+  private readonly roundAction = new WriteAction({ what: 'Changing the round', error: this.actionError });
+  protected readonly busy = computed(() => this.sendAction.busy() || this.undoAction.busy() || this.roundAction.busy());
+  protected readonly sentNote = signal('');
 
   // ---- Derived ----
   protected readonly round = computed(() => this.day()?.round ?? 1);
@@ -593,9 +133,7 @@ export class CardsPage {
     const picked = this.respPicked();
     return list.some((a) => a.playId === picked) ? picked : (list[0]?.playId ?? null);
   });
-  private readonly totals = computed<Record<string, number>>(() =>
-    Object.fromEntries((this.standings()?.tribes ?? []).map((t) => [t.tribeId, t.subtotal])),
-  );
+  private readonly totals = this.standingsStore.subtotals;
 
   protected readonly suggestion = computed<Suggestion | null>(() => {
     const card = this.card();
@@ -694,18 +232,15 @@ export class CardsPage {
 
   constructor() {
     void this.load();
-    effect(() => {
-      const d: PlayDraft = {
-        who: this.whoPicked(),
-        card: this.card(),
-        target: this.target(),
-        respTo: this.respPicked(),
-        edits: this.edits(),
-        filter: this.filter(),
-        requestId: this.requestId(),
-      };
-      this.drafts.set(DRAFT_KEY, d);
-    });
+    this.drafts.keep<PlayDraft>(DRAFT_KEY, () => ({
+      who: this.whoPicked(),
+      card: this.card(),
+      target: this.target(),
+      respTo: this.respPicked(),
+      edits: this.edits(),
+      filter: this.filter(),
+      requestId: this.sendAction.requestId(),
+    }));
   }
 
   async load(): Promise<void> {
@@ -721,9 +256,9 @@ export class CardsPage {
 
   /** getCardDay and the subtotals (the percentage base), after every change. */
   private async refresh(): Promise<void> {
-    const [day, standings] = await Promise.all([this.api.getCardDay(), this.api.getStandings()]);
+    const [day] = await Promise.all([this.api.getCardDay(), this.standingsStore.refresh()]);
     this.day.set(day);
-    this.standings.set(standings);
+    if (this.standingsStore.error()) throw this.standingsStore.error();
   }
 
   // ---- Choosing ----
@@ -739,7 +274,7 @@ export class CardsPage {
     this.target.set(null);
     this.respPicked.set(null);
     this.edits.set({});
-    this.requestId.set(null);
+    this.sendAction.reset();
     this.sentNote.set('');
     this.actionError.set('');
   }
@@ -747,18 +282,18 @@ export class CardsPage {
   protected pickTarget(tribeId: string): void {
     this.target.set(this.target() === tribeId ? null : tribeId);
     this.edits.set({});
-    this.requestId.set(null);
+    this.sendAction.reset();
   }
 
   protected pickResp(playId: string): void {
     this.respPicked.set(playId);
     this.edits.set({});
-    this.requestId.set(null);
+    this.sendAction.reset();
   }
 
   protected edit(tribeId: string, value: string): void {
     this.edits.update((e) => ({ ...e, [tribeId]: value }));
-    this.requestId.set(null);
+    this.sendAction.reset();
   }
 
   protected setFilter(f: KindFilter): void {
@@ -770,7 +305,7 @@ export class CardsPage {
     this.target.set(null);
     this.respPicked.set(null);
     this.edits.set({});
-    this.requestId.set(null);
+    this.sendAction.reset();
     this.actionError.set('');
   }
 
@@ -778,24 +313,16 @@ export class CardsPage {
 
   async setRound(n: number): Promise<void> {
     if (this.busy() || n === this.round()) return;
-    this.settingRound.set(true);
-    this.actionError.set('');
-    try {
-      await this.api.setCardRound(n, newRequestId());
-      this.whoPicked.set(null);
-      this.clearCard();
-      this.sentNote.set('');
-      await this.refresh();
-    } catch (err) {
-      this.showError(err, 'Changing the round');
-    } finally {
-      this.settingRound.set(false);
-    }
+    if (!(await this.roundAction.run((id) => this.api.setCardRound(n, id)))) return;
+    this.whoPicked.set(null);
+    this.clearCard();
+    this.sentNote.set('');
+    await this.refreshQuietly();
   }
 
   async send(): Promise<void> {
     const d = this.def();
-    if (!d || this.sendProblem() || this.sending()) return;
+    if (!d || this.sendProblem() || this.busy()) return;
     const who = this.who();
     const responding = this.responding();
     const req: PlayCardRequest = {
@@ -810,43 +337,29 @@ export class CardsPage {
     if (this.needsTarget() && this.target()) req.targetTribeId = this.target() as string;
     if (responding && this.respTo()) req.respondsToPlayId = this.respTo() as string;
 
-    if (!this.requestId()) this.requestId.set(newRequestId());
-    this.sending.set(true);
-    this.actionError.set('');
-    try {
-      await this.api.playCard(req, this.requestId() as string);
-      this.sentNote.set(`Sent: ${this.store.tribeName(who)} ${responding ? 'responded with' : 'played'} ${d.card}.`);
-      this.clearCard();
-      await this.refresh();
-      // Next: the first tribe that has not played this round, or the same tribe if all have.
-      this.whoPicked.set(nextTribe(this.order(), this.summary(), who));
-    } catch (err) {
-      this.showError(err, 'Sending the play');
-    } finally {
-      this.sending.set(false);
-    }
+    if (!(await this.sendAction.run((id) => this.api.playCard(req, id)))) return;
+    this.sentNote.set(`Sent: ${this.store.tribeName(who)} ${responding ? 'responded with' : 'played'} ${d.card}.`);
+    this.clearCard();
+    await this.refreshQuietly();
+    // Next: the first tribe that has not played this round, or the same tribe if all have.
+    this.whoPicked.set(nextTribe(this.order(), this.summary(), who));
   }
 
   async undo(): Promise<void> {
     if (this.busy()) return;
-    this.undoing.set(true);
-    this.actionError.set('');
     this.sentNote.set('');
-    try {
-      await this.api.undoLast('play', newRequestId());
-      this.sentNote.set('Undone: the last play.');
-      await this.refresh();
-    } catch (err) {
-      this.showError(err, 'Undo');
-    } finally {
-      this.undoing.set(false);
-    }
+    if (!(await this.undoAction.run((id) => this.api.undoLast('play', id)))) return;
+    this.sentNote.set('Undone: the last play.');
+    await this.refreshQuietly();
   }
 
-  /** SESSION_EXPIRED: ApiService has gone to Sign in and the draft is kept, so nothing to show here. */
-  private showError(err: unknown, what: string): void {
-    if (err instanceof ApiError && err.code === 'SESSION_EXPIRED') return;
-    this.actionError.set(describeError(err, what));
+  /** After a write: a failed reload shows in the error line, not as a load error. */
+  private async refreshQuietly(): Promise<void> {
+    try {
+      await this.refresh();
+    } catch {
+      this.actionError.set('Done, but the screen did not update. Reload the page to see the latest.');
+    }
   }
 
   // ---- Text ----
@@ -879,9 +392,7 @@ export class CardsPage {
     return parts.length ? parts.join(', ') : 'No seed change';
   }
 
-  protected time(iso: string): string {
-    return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  }
+  protected readonly clock = clockTime;
 
   protected value(e: Event): string {
     return (e.target as HTMLInputElement).value;

@@ -1,0 +1,162 @@
+<div class="cards-page">
+  <div class="title-row">
+    <h1 class="page-title">Cards</h1>
+    @if (day(); as d) {
+      <span class="page-sub">Day {{ d.day }}</span>
+    }
+  </div>
+
+  <app-load-state [state]="state()" [error]="loadError()" what="Loading the cards" (retry)="load()" />
+
+  @if (state() === 'ready') {
+    <div class="layout">
+      <!-- Round and who is playing -->
+      <section class="top" aria-labelledby="round-title">
+        <div class="stack-8">
+          <div class="round-head">
+            <h2 id="round-title">Round {{ round() }} of {{ rounds() }}</h2>
+            <span class="muted small">{{ playedCount() }} of {{ tribeCount() }} tribes have played</span>
+          </div>
+          <div class="pills" role="group" aria-label="Round">
+            @for (r of roundPills(); track r.n) {
+              <button type="button" [attr.aria-pressed]="r.on" [class.has]="r.has" [disabled]="busy()"
+                (click)="setRound(r.n)">Round {{ r.n }}</button>
+            }
+          </div>
+          <p class="muted small">
+            You choose the round and who plays. Any tribe can play at any time, including a defence against an
+            attack. Tribes keep their own physical cards.
+          </p>
+        </div>
+        <div class="stack-8">
+          <span class="label">Who is playing?</span>
+          <app-tribe-choice label="Who is playing?" [options]="whoTiles()" [selected]="who()" (picked)="pickWho($event)" />
+        </div>
+      </section>
+
+      <!-- Play area -->
+      <section class="main" aria-labelledby="plays-title">
+        <div class="me">
+          <span class="swatch" [style.background]="who() | tribeColor"></span>
+          <div>
+            <h2 id="plays-title" class="me-title">{{ whoName() }} plays</h2>
+            <p class="hint">Choose the card they play.</p>
+          </div>
+        </div>
+        <p class="msg-ok" role="status" aria-live="polite">{{ sentNote() }}</p>
+        @if (actionError()) {
+          <p class="msg-error" role="alert">{{ actionError() }}</p>
+        }
+
+        @if (def(); as d) {
+          <div class="panel">
+            <div class="panel-head">
+              <span class="block" [class.attack]="d.kind === 'attack'">
+                <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path [attr.d]="icon(d.card)" /></svg>
+              </span>
+              <div>
+                <h3>{{ whoName() }} {{ responding() ? 'responds with' : 'plays' }} {{ d.card }}</h3>
+                <p class="hint small">{{ d.effectText }}</p>
+              </div>
+            </div>
+
+            @if (needsTarget()) {
+              <div class="stack-8">
+                <span class="label">{{ d.targetType === 'pick' ? 'Choose the tribe that shares the blessing.' : 'Choose the tribe it is aimed at.' }}</span>
+                <app-tribe-choice [label]="'Target for ' + d.card" [options]="targetTiles()" [selected]="target()"
+                  [compact]="true" (picked)="pickTarget($event)" />
+              </div>
+            }
+
+            @if (responding()) {
+              <div class="stack-8" role="group" aria-labelledby="resp-title">
+                <span class="label" id="resp-title">Which attack is it answering?</span>
+                @for (a of attacks(); track a.playId) {
+                  <button type="button" class="resp" [attr.aria-pressed]="a.playId === respTo()" (click)="pickResp(a.playId)">
+                    Round {{ a.round }}: {{ playText(a) }}
+                  </button>
+                } @empty {
+                  <p class="muted small">No attack has hit {{ whoName() }} yet. The play is recorded with no seed change.</p>
+                }
+              </div>
+            }
+
+            @if (suggestion()) {
+              <div class="lines">
+                <span class="label">Seed changes</span>
+                <span class="hint small">{{ note() }}</span>
+                @for (l of lines(); track l.tribeId) {
+                  <div class="line">
+                    <span class="swatch swatch-sm" [style.background]="l.tribeId | tribeColor"></span>
+                    <span class="line-name">
+                      <strong>{{ l.name }}</strong>
+                      <span class="muted small">
+                        @if (l.now !== null) {Now {{ l.now }}}
+                        @if (l.flag === 'halve_next_award') { · next award halved}
+                        @if (l.flag === 'cancel_halve_next_award') { · halving cancelled}
+                      </span>
+                    </span>
+                    <input type="number" inputmode="numeric" step="1" [attr.aria-label]="'Seeds for ' + l.name"
+                      [class.edited]="l.edited" [value]="l.value" (input)="edit(l.tribeId, value($event))" />
+                  </div>
+                }
+              </div>
+            }
+
+            <p class="muted small">Recorded as sent by {{ userName() }}, with the time. You can edit any seed number first.</p>
+            <button type="button" class="btn-primary" [disabled]="!!sendProblem() || sendAction.busy()" (click)="send()">
+              {{ sendAction.busy() ? 'Sending…' : sendProblem() ?? 'Send this play' }}
+            </button>
+            <button type="button" class="btn-link" style="align-self: center" (click)="clearCard()">Choose a different card</button>
+          </div>
+        }
+
+        <div class="stack-8">
+          <app-segmented label="Card type" [options]="kindOptions" [value]="filter()" (valueChange)="setFilter($event)" />
+          <div class="card-list">
+            @for (c of cardList(); track c.card) {
+              <button type="button" class="card-row" [attr.aria-pressed]="c.card === card()" (click)="pickCard(c.card)">
+                <span class="block" [class.attack]="c.kind === 'attack'">
+                  <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path [attr.d]="icon(c.card)" /></svg>
+                </span>
+                <span class="card-text">
+                  <strong>{{ c.card }}</strong>
+                  <span class="hint small">{{ c.effectText }}</span>
+                  <span class="muted xsmall">{{ cardSub(c) }}</span>
+                </span>
+              </button>
+            }
+          </div>
+        </div>
+      </section>
+
+      <!-- Played today -->
+      <section class="log" aria-labelledby="log-title">
+        <div class="log-head">
+          <h2 id="log-title">Played today</h2>
+          <button type="button" class="btn-link" [disabled]="busy() || !played().length" (click)="undo()">
+            {{ undoAction.busy() ? 'Undoing…' : 'Undo last play' }}
+          </button>
+        </div>
+        <ul>
+          @for (p of played(); track p.playId) {
+            <li>
+              <span class="swatch" [style.background]="p.tribeId | tribeColor"></span>
+              <span class="log-text">
+                <strong>{{ playText(p) }}</strong>
+                <span class="muted small">{{ effectsText(p) }}</span>
+              </span>
+              <span class="muted small" style="text-align: right">Round {{ p.round }}, {{ clock(p.enteredAt) }}</span>
+            </li>
+          } @empty {
+            <li class="muted">No plays yet today.</li>
+          }
+        </ul>
+        <a routerLink="/tally" class="history">Full card history is in Tally</a>
+      </section>
+    </div>
+  }
+</div>
+

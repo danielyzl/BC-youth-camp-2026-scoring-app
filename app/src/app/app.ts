@@ -3,22 +3,24 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { AccountLine } from './shared/account-line';
-import { BottomBar } from './shared/bottom-bar';
+import { NavMode, NavTabs } from './shared/nav-tabs';
 
+/**
+ * The shell: the parent of every page. It stays on screen while the router swaps the page in <router-outlet>.
+ * The nav mode comes from the page's route (data.nav); it only changes the navigation, never the outlet.
+ */
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, AccountLine, BottomBar],
+  imports: [RouterOutlet, AccountLine, NavTabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <main [class.with-bar]="showBar()">
+    <main [class.with-bar]="nav() === 'bar'">
       <router-outlet />
-      @if (showBar()) {
+      @if (nav() === 'bar') {
         <app-account-line />
       }
     </main>
-    @if (showBar()) {
-      <app-bottom-bar />
-    }
+    <app-nav-tabs [mode]="nav()" />
   `,
   styles: `
     main.with-bar {
@@ -30,20 +32,16 @@ export class App {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
 
-  /** True when the deepest active route that sets data.bar sets it to true. */
-  protected readonly showBar = toSignal(
+  /** The deepest active route's data.nav; 'none' when it sets none (Welcome, Sign in). */
+  protected readonly nav = toSignal(
     this.router.events.pipe(
       filter((e) => e instanceof NavigationEnd),
       map(() => {
-        let r: ActivatedRoute | null = this.route;
-        let bar = false;
-        while (r) {
-          if (r.snapshot.routeConfig?.data && 'bar' in r.snapshot.routeConfig.data) bar = !!r.snapshot.data['bar'];
-          r = r.firstChild;
-        }
-        return bar;
+        let r = this.route.snapshot;
+        while (r.firstChild) r = r.firstChild;
+        return (r.data['nav'] as NavMode | undefined) ?? 'none';
       }),
     ),
-    { initialValue: false },
+    { initialValue: 'none' as NavMode },
   );
 }

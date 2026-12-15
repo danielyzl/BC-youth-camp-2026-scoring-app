@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { AuthService } from '../core/auth.service';
 import { ConfigStore } from '../core/config.store';
-import { SignOutService, signOutWhen, tokenLife } from '../core/sign-out.service';
+import { SignOutService } from '../core/sign-out.service';
+import { signOutWhen, tokenLife } from './format';
 
 /**
  * Who is signed in, when the sign-in runs out, and Sign out.

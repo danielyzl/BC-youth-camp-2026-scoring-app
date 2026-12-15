@@ -27,3 +27,21 @@ export function ordinal(n: number): string {
       return `${n}th`;
   }
 }
+
+export interface RankedRow {
+  rank: number;
+  total: number;
+}
+
+/**
+ * Board and Tally rows: each tribe's bar width (% of the top total, at least 2 so a bar always shows)
+ * and whether it shares its place ("tied").
+ */
+export function rankBars<T extends RankedRow>(rows: readonly T[]): (T & { pct: number; tied: boolean })[] {
+  const max = Math.max(1, ...rows.map((r) => r.total));
+  return rows.map((r) => ({
+    ...r,
+    pct: Math.max(2, Math.round((r.total / max) * 100)),
+    tied: rows.filter((o) => o.rank === r.rank).length > 1,
+  }));
+}
