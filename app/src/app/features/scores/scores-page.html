@@ -29,12 +29,6 @@
     @if (isAdjust()) {
       <app-adjust-points />
     } @else {
-      @for (f of c.activeFlags; track f.flagId) {
-        <div class="banner" role="note">
-          <strong>Rocky Ground:</strong> {{ store.tribeName(f.tribeId) }}'s next award is halved.
-        </div>
-      }
-
       <p class="hint">Tap the tribe that finished first.</p>
       <div class="tiles">
         @for (t of store.tribesForTiles(); track t.tribeId) {

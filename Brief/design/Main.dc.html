@@ -41,11 +41,6 @@ button,input,select{font-family:inherit}
 
 <sc-if value="{{ isGame }}" hint-placeholder-val="{{ true }}">
 <div style="display: flex; flex-direction: column; gap: 16px">
-<sc-if value="{{ showRocky }}" hint-placeholder-val="{{ true }}">
-<div role="note" style="padding: 10px 14px; border-radius: 14px; border: 2px solid #1D2318; background: #FFFFFF; font-size: 15px; line-height: 1.35">
-<span style="font-weight: 800">Rocky Ground:</span> Mighty Wind's next award is halved. The seeds below are already halved. You can still edit them.
-</div>
-</sc-if>
 <sc-if value="{{ showScoredNote }}" hint-placeholder-val="{{ false }}">
 <div role="note" style="padding: 10px 14px; border-radius: 14px; border: 1.5px dashed #8A9381; font-size: 15px; line-height: 1.35; color: #3C4436">This game is already scored. To score it again, undo the last award first.</div>
 </sc-if>
@@ -248,16 +243,14 @@ const ents = isGroup
 : TRIBES.map((t) => ({ id: t.id, tribe: t, name: t.name, sub: '' }));
 const total = ents.length;
 const demo = !st.order && gseg === 'night';
-const HALVED = { t3: true };
-const halvedOf = (id) => !!HALVED[id.slice(0, 2)];
 const order = st.order || (demo ? (isGroup ? ['t2a', 't1a', 't4b', 't3a', 't2b'] : ['t2', 't4', 't1']) : []);
 const ov = st.seeds || (demo && isGroup ? { t1a: { v: '80', pos: 1 } } : {});
 
 const vals = order.map((id, i) => {
 const o = ov[id];
 const keep = o && o.pos === i;
-const def = halvedOf(id) ? Math.round(preset[i] * 0.5) : preset[i];
-return { id, i, preset: preset[i], def, halved: halvedOf(id), val: keep ? String(o.v) : String(def), edited: !!keep && String(o.v) !== String(def) };
+const def = preset[i];
+return { id, i, preset: preset[i], def, val: keep ? String(o.v) : String(def), edited: !!keep && String(o.v) !== String(def) };
 });
 const nums = vals.map((v) => Number(v.val));
 const placeOf = (k) => 1 + nums.filter((n) => n > nums[k]).length;
@@ -270,7 +263,7 @@ const t = e.tribe;
 const label = e.name + (e.sub ? ', ' + e.sub : '');
 return {
 name: e.name,
-sub: e.sub + (halvedOf(e.id) ? (e.sub ? ', halved' : 'Next award halved') : ''),
+sub: e.sub,
 edge: t.edge,
 borderStyle: 'solid',
 bg: ranked ? t.color : '#FFFFFF',
@@ -294,7 +287,7 @@ return {
 place: placed ? ORD(placeOf(k)) : '–',
 tied: placed && tiedOf(k) ? 'tied' : '',
 name: e.name,
-sub: (e.sub ? e.sub + ', ' : '') + (placed ? 'preset ' + v.preset + (v.halved ? ', halved by Rocky Ground' : '') + (v.edited ? ', edited' : '') : halvedOf(e.id) ? 'not placed yet, next award halved' : 'not placed yet'),
+sub: (e.sub ? e.sub + ', ' : '') + (placed ? 'preset ' + v.preset + (v.edited ? ', edited' : '') : 'not placed yet'),
 bg: e.tribe.color,
 edge: e.tribe.edge,
 aria: 'Seeds for ' + label,
@@ -363,7 +356,6 @@ statusBg: STATUS[0] === 'yes' ? '#1D2318' : '#FFFFFF',
 statusFg: STATUS[0] === 'yes' ? '#FFFFFF' : '#1D2318',
 statusBorder: STATUS[0] === 'yes' ? '2px solid #1D2318' : STATUS[0] === 'partial' ? '2px solid #1D2318' : '1.5px dashed #8A9381',
 showScoredNote: STATUS[0] === 'yes',
-showRocky: !isRace || true,
 showSums: isGroup,
 sums: sumsRaw,
 raceSums: TRIBES.map((t, i) => ({ name: t.name, bg: t.color, edge: t.edge, sum: RACE[i] })),

@@ -1,31 +1,36 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { TribeColorPipe } from './tribe-color.pipe';
 
-export interface TribeOption {
-  tribeId: string;
+export interface ChoiceOption {
+  /** What `picked` sends back. */
+  id: string;
   name: string;
-  /** Small second line ("Seed total 490", "Not yet this round"). */
+  /** Small second line ("Seed total 490", "Not yet this round", "Living Water holds 2"). */
   sub?: string;
+  /** A tribe tile: its border and, when chosen, its fill take the tribe colour. Without it the tile is neutral. */
+  tribeId?: string;
 }
 
 /**
- * A 2-column grid of tribe buttons; the chosen one is filled with the tribe colour (aria-pressed).
- * Used for "Which tribe?" (Adjust points), "Who is playing?" and card targets.
+ * A 2-column grid of pick-one tiles (aria-pressed). Tribe tiles are tribe coloured; other tiles (fruits)
+ * are white with an ink border when chosen.
+ * Used for "Which tribe?" (Adjust points), "Who is playing?", card targets and the fruit pickers.
  */
 @Component({
-  selector: 'app-tribe-choice',
+  selector: 'app-choice-tiles',
   imports: [TribeColorPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div role="group" [attr.aria-label]="label()" [class.compact]="compact()">
-      @for (o of options(); track o.tribeId) {
+      @for (o of options(); track o.id) {
         <button
           type="button"
-          [attr.aria-pressed]="o.tribeId === selected()"
-          [style.--tc]="o.tribeId | tribeColor"
-          [style.--tc-ink]="o.tribeId | tribeColor: 'ink'"
+          [class.neutral]="!o.tribeId"
+          [attr.aria-pressed]="o.id === selected()"
+          [style.--tc]="o.tribeId ? (o.tribeId | tribeColor) : null"
+          [style.--tc-ink]="o.tribeId ? (o.tribeId | tribeColor: 'ink') : null"
           [disabled]="disabled()"
-          (click)="picked.emit(o.tribeId)"
+          (click)="picked.emit(o.id)"
         >
           <span class="name">{{ o.name }}</span>
           @if (o.sub) {
@@ -63,6 +68,14 @@ export interface TribeOption {
       background: var(--tc);
       color: var(--tc-ink);
     }
+    button.neutral {
+      border: 1.5px solid var(--divider);
+    }
+    button.neutral[aria-pressed='true'] {
+      border: 3px solid var(--ink);
+      background: var(--surface);
+      color: var(--ink);
+    }
     button:disabled {
       opacity: 0.6;
     }
@@ -79,12 +92,15 @@ export interface TribeOption {
       line-height: 1.25;
       font-weight: 500;
     }
+    .neutral .sub {
+      color: var(--muted);
+    }
   `,
 })
-export class TribeChoice {
+export class ChoiceTiles {
   /** Accessible name of the group ("Which tribe?"). */
   readonly label = input.required<string>();
-  readonly options = input.required<TribeOption[]>();
+  readonly options = input.required<ChoiceOption[]>();
   readonly selected = input<string | null>(null);
   readonly compact = input(false);
   readonly disabled = input(false);

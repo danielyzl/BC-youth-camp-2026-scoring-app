@@ -34,9 +34,7 @@ export function describeError(err: unknown, action = 'That'): string {
     case 'CONFLICT':
       if (err.reason === 'ALREADY_SCORED') return 'Already scored. Undo that award first.';
       if (err.reason === 'NOTHING_TO_UNDO') return 'There is nothing to undo.';
-      if (err.reason === 'FLAG_ALREADY_USED') {
-        return 'Its Rocky Ground flag was already used by an award. Undo that award first.';
-      }
+      // NO_FRUIT, NOT_ENOUGH_SEEDS: the server's message names the tribe.
       return err.message;
     default:
       return err.message;

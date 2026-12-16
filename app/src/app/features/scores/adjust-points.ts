@@ -10,7 +10,7 @@ import { activityWhen, signedSeeds } from '../../shared/format';
 import { ActivityItem, ActivityList } from '../../shared/activity-list';
 import { LoadState } from '../../shared/load-state';
 import { Segmented, SegmentOption } from '../../shared/segmented';
-import { TribeChoice, TribeOption } from '../../shared/tribe-choice';
+import { ChoiceOption, ChoiceTiles } from '../../shared/choice-tiles';
 
 const DRAFT_KEY = 'scores.adjust';
 const RECENT_COUNT = 5;
@@ -33,7 +33,7 @@ const EMPTY: AdjustDraft = { tribeId: null, sign: 'add', amount: '', reason: '' 
  */
 @Component({
   selector: 'app-adjust-points',
-  imports: [ActivityList, LoadState, Segmented, TribeChoice],
+  imports: [ActivityList, ChoiceTiles, LoadState, Segmented],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './adjust-points.html',
   styleUrl: './adjust-points.scss',
@@ -81,10 +81,10 @@ export class AdjustPoints {
     return tribeId ? (this.standings.subtotals()[tribeId] ?? null) : null;
   }
 
-  protected readonly tiles = computed<TribeOption[]>(() =>
+  protected readonly tiles = computed<ChoiceOption[]>(() =>
     this.store.tribesForTiles().map((t) => {
       const n = this.subtotal(t.tribeId);
-      return { tribeId: t.tribeId, name: t.name, sub: n === null ? '' : `Seed total ${n}` };
+      return { id: t.tribeId, tribeId: t.tribeId, name: t.name, sub: n === null ? '' : `Seed total ${n}` };
     }),
   );
   protected readonly preview = computed(() => {

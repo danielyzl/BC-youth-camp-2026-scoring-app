@@ -11,7 +11,7 @@ import { routes } from './app.routes';
 /**
  * Smoke test on the mock adapter, through the real screens:
  * sign in (from the Board), adjust points and undo, play cards in any order across rounds
- * including a response, undo a play, and a Live overlay on the Board.
+ * including a response, the three fruit cards with undo, and a Live overlay on the Board.
  */
 describe('smoke: v1.1 flows on the mock', () => {
   let harness: RouterTestingHarness;
@@ -138,16 +138,56 @@ describe('smoke: v1.1 flows on the mock', () => {
     // Back to round 1, a tribe plays out of order; then undo it.
     await tap('Round 1', q('.pills'));
     await untilText('Round 1 of 3');
+    const tribe = async (id: string) => (await TestBed.inject(ApiService).getStandings()).tribes.find((t) => t.tribeId === id)!;
+    const before = await tribe('T4');
     await tap('Mighty Wind', q('section.top'));
     await tap('Photosynthesis', q('.card-list'));
+    await untilText('Seed and fruit changes');
     await tap('Send this play');
     await untilText('Sent: Mighty Wind played Photosynthesis.');
     await untilText('2 of 4 tribes have played');
+    // 20 seeds for a grape: the fruit count and the bonus change.
+    let mw = await tribe('T4');
+    expect(mw.grapes).toBe(before.grapes + 1);
+    expect(mw.subtotal).toBe(before.subtotal - 20);
+    expect(mw.fruitBonus).not.toBe(before.fruitBonus);
     await tap('Undo last play');
     await untilText('Undone: the last play.');
     await untilText('1 of 4 tribes have played');
-    s = await TestBed.inject(ApiService).getStandings();
-    expect(s.tribes.find((t) => t.tribeId === 'T4')?.cards).toBe(0);
+    mw = await tribe('T4');
+    expect(mw.cards).toBe(0);
+    expect(mw.grapes).toBe(before.grapes);
+
+    // Thorn Trap: Firm Foundation only holds grapes, so the grape is chosen without a tap.
+    await tap('Mighty Wind', q('section.top'));
+    await tap('Thorn Trap', q('.card-list'));
+    await untilText('Choose a tribe first');
+    await tap('Firm Foundation', q('.panel'));
+    await untilText('Which fruit does Firm Foundation lose?');
+    await tap('Send this play');
+    await untilText('Sent: Mighty Wind played Thorn Trap.');
+    expect((await tribe('T3')).grapes).toBe(1);
+    expect((await tribe('T4')).grapes).toBe(1);
+    await tap('Undo last play');
+    await untilText('Undone: the last play.');
+    expect((await tribe('T3')).grapes).toBe(2);
+
+    // Fruitful Exchange: Mighty Wind gives its watermelon (the only one) and takes Living Water's apple.
+    await tap('Mighty Wind', q('section.top'));
+    await tap('Fruitful Exchange', q('.card-list'));
+    await tap('Living Water', q('.panel'));
+    await untilText('Which fruit do you give?');
+    await untilText('Choose a fruit first');
+    await tap('Apple', q('.panel'));
+    await tap('Send this play');
+    await untilText('Sent: Mighty Wind played Fruitful Exchange.');
+    mw = await tribe('T4');
+    const lw = await tribe('T1');
+    expect([mw.apples, mw.watermelons]).toEqual([1, 0]);
+    expect([lw.apples, lw.watermelons]).toEqual([0, 1]);
+    await tap('Undo last play');
+    await untilText('Undone: the last play.');
+    expect((await tribe('T4')).watermelons).toBe(1);
 
     // ---- Board: Live on, a simulated play shows once ----
     await harness.navigateByUrl('/board');

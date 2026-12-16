@@ -1,4 +1,17 @@
-# Backend change request: 2026-12-16 (v1.1)
+# Backend change request (current version: 2026-12-17)
+
+## Changes in this version (read this first, then edit what you already built)
+
+**2026-12-17** (changes on top of the 2026-12-16 request below):
+1. **Card list: 13 cards.** Replace the CardDefs rows with the table in section 3. Removed: Sunlight, Deep Roots, Small Harvest, Shared Blessings, Rocky Ground, Busy Minds. New: Photosynthesis, Fruitful Exchange. Renamed: Living Waters, Rains of Blessings. All wording is final (`wording: "ok"`). Remove `inDeck`.
+2. **Remove Rocky Ground completely:** the `halve_next_award` and `cancel_halve_next_award` flags, the Flags tab or columns, `activeFlags`, `consumeFlags` on `awardSeeds`, `rockyGroundFactor`, and the `FLAG_ALREADY_USED` reason. Keep old rows if any exist (do not delete data), but stop reading and writing them.
+3. **Fruit from cards (new):** effect rows may carry `fruit` and `fruitDelta`. Fruit counts and the fruit bonus include them; undo reverses them. New refusal reasons `NO_FRUIT` and `NOT_ENOUGH_SEEDS`. Details in section 3.
+4. **`todaySeeds` (new):** add per tribe to `getStandings` and `getCardDay`. Soil cards and Small Wither use it. Details in section 3.
+5. **Defensive cards are only Shield of Faith and Reap What You Sow** (Living Waters is no longer defensive). Reap What You Sow now also carries a `targetTribeId`.
+
+**2026-12-16** (the sections below): 5-day token, flexible turns and manual rounds, no pass, responses with `respondsToPlayId`, adjustments, live feed.
+
+---
 
 Paste this into the backend session. It builds on API contract v1 (the Apps Script web app, Google Sheet "Groupings & Points 2026"). The front end design has changed in four ways, and this version includes the decisions made on 2026-12-16 (5-day token, flexible turns, no pass). Please update the Sheet tabs, the contract and `Code.gs`, then reply with the final contract for these changes (names, fields, error codes), flagging anything you cannot do or want changed.
 
@@ -59,16 +72,22 @@ New and changed:
   - Validate: the card exists; target rules by `targetType` (`none` and `all`: no target, `pick` and `other`: one target that is not the player; a response needs no target); every effect tribe exists; seeds are integers (0 allowed).
   - It applies at once: write the play row and its effect rows under the lock, and add each effect's seeds to that tribe's `cards` total.
   - There are no blocks as such. A response is an ordinary play whose effects the game master sets (normally the reverse of the attack's effect on the responder, giving the seeds back to the attacker). Keep `suggestedSeeds` next to the final `seeds`.
-  - Rocky Ground is no longer a card, so nothing creates a `halve_next_award` flag now. Keep the flag code and `activeFlags` / `consumeFlags` dormant and do not delete them; the organizer has not decided yet whether to remove them. Tell me what you recommend.
-  - Fruit cards: Photosynthesis (20 seeds become 1 fruit), Thorn Trap (steal 1 fruit) and Fruitful Exchange (exchange 1 fruit) change fruit counts. Today the only way to change fruits is awarding them on the Fruits screen. The app records these plays and moves seeds only. Tell me what you recommend for fruit changes (for example a `fruitDelta` per effect row), but do not build it until I confirm.
-- `undoLast` with `kind: "play"`: voids the latest non-voided play and its effects, logs a reversal. Refused with `FLAG_ALREADY_USED` only if a flag-creating play already had its flag used (none exist now). If the voided play was an attack that has responses, please tell me what you recommend (void the responses too, or refuse).
-- Keep `NOTHING_TO_UNDO`, `FLAG_ALREADY_USED`. `ROUND_CLOSED` is no longer used for plays.
+  - **Rocky Ground is removed.** No card creates a flag any more. Delete the flag code, the `activeFlags` and `consumeFlags` fields and `rockyGroundFactor` (see the changes above).
+  - **Fruit changes from cards (decided 2026-12-17):** an effect row may carry `fruit` (`"grape" | "apple" | "watermelon"`) and `fruitDelta` (signed integer, normally +1 or -1) next to `seeds`. Store them with the play. The tribe's fruit counts (`grapes`, `apples`, `watermelons` in `getStandings` and `getTally`) and its multiplier include them (awards plus card changes). The fruit bonus formula is unchanged. How the app uses it:
+    - Photosynthesis: the player's effect row has `seeds: -20`, `fruit: "grape"`, `fruitDelta: +1`.
+    - Thorn Trap: two rows: the target with `fruit` X and `fruitDelta: -1`, the player with the same `fruit` and `fruitDelta: +1`. The player picks X from what the target holds.
+    - Fruitful Exchange: four fruit rows: the player gives fruit G (-1 for the player, +1 for the target) and takes fruit T (-1 for the target, +1 for the player). The player picks both.
+    - Refuse a play with `CONFLICT` reason `NO_FRUIT` if any row would take a tribe below 0 of that fruit (counting earlier plays and awards). Refuse Photosynthesis with `CONFLICT` reason `NOT_ENOUGH_SEEDS` if the tribe's subtotal before fruit bonus is under 20. The app blocks these first; the server check is a safety net.
+    - `undoLast` kind `play` reverses the fruit rows as well. If undoing would take a tribe below 0 of a fruit (because a later play spent it), refuse with `CONFLICT` reason `NO_FRUIT` and tell me.
+  - **`todaySeeds`:** per tribe, the game seeds and daily points entered today (voided rows excluded; not card changes, adjustments or the fruit bonus). Return it in `getStandings` and `getCardDay`. The app uses it as the base for Good / Better / Best Soil and Small Wither. Bird Is Hungry keeps using the subtotal before fruit bonus.
+- `undoLast` with `kind: "play"`: voids the latest non-voided play and its effects, logs a reversal.  If the voided play was an attack that has responses, please tell me what you recommend (void the responses too, or refuse).
+- Keep `NOTHING_TO_UNDO`. Add `NO_FRUIT` and `NOT_ENOUGH_SEEDS`. Remove `FLAG_ALREADY_USED`. `ROUND_CLOSED` is no longer used for plays.
 - Activity feed: one `card` entry per play ("Living Water played Bird Is Hungry on Firm Foundation" or "Mighty Wind responded with Shield of Faith"), with the effects.
 - Questions for you (reply with a recommendation, do not guess):
   - Reap What You Sow: it is a response that also needs a target. The app sends it as a response play (`respondsToPlayId` = the attack answered, `targetTribeId` = the tribe that gets the same attack), with effects: the responder gets its seeds back and the target loses the same amount. Is that workable in your model?
   - Shield of Faith: a response play with `respondsToPlayId`; the effects reverse the attack's effect on the responder.
 
-- **Percentage base (decided):** the app computes suggested seeds for Soil cards and Bird Is Hungry from the tribe's current subtotal excluding the fruit bonus (`games + daily + cards + adjustments`). The fruit bonus is only an overall multiplier on the final total. No backend change, but never feed the fruit-boosted total into the app's card suggestions: `getStandings` / `getCardDay` must return the pre-bonus subtotal per tribe.
+- **Percentage bases (decided):** Bird Is Hungry uses the tribe's subtotal before fruit bonus (`games + daily + cards + adjustments`); Soil cards and Small Wither use `todaySeeds`. The fruit bonus is only an overall multiplier on the final total. Never feed the fruit-boosted total into the app's card suggestions.
 
 ## 4. Live feed for the Board (new)
 
@@ -87,4 +106,4 @@ The Board gets an opt-in Live mode for the card turns. While it is on, the Board
 2. Sheet changes (new tabs, new columns, formulas).
 3. Answers to the questions above.
 4. Anything that changes how the screens should work.
-5. A short test checklist I can run with two phones (sign in, adjust and undo, play cards in any order across rounds (change the round by hand, play two tribes in the same round), a response to an attack (Shield of Faith) and a Reap What You Sow, undo a play, Live feed latency).
+5. A short test checklist I can run with two phones (sign in, adjust and undo, play cards in any order across rounds (change the round by hand, play two tribes in the same round), a response to an attack (Shield of Faith) and a Reap What You Sow, Photosynthesis, a Thorn Trap and a Fruitful Exchange (check the fruit counts and the bonus change, then undo each and check they come back), a refused play with no fruit, undo a play, Live feed latency).

@@ -58,7 +58,8 @@ export type ErrorCode =
   | 'SERVER'
   | 'NETWORK';
 
-export type ConflictReason = 'ALREADY_SCORED' | 'NOTHING_TO_UNDO' | 'FLAG_ALREADY_USED';
+/** v1.2: NO_FRUIT and NOT_ENOUGH_SEEDS on playCard (fruit cards). */
+export type ConflictReason = 'ALREADY_SCORED' | 'NOTHING_TO_UNDO' | 'NO_FRUIT' | 'NOT_ENOUGH_SEEDS';
 
 export interface ApiErrorBody {
   code: ErrorCode;
@@ -123,13 +124,6 @@ export interface CardDef {
   wording: CardWording;
 }
 
-export interface ActiveFlag {
-  flagId: string;
-  tribeId: TribeId;
-  type: string;
-  sourcePlayId: string;
-}
-
 export interface Config {
   day: number;
   tribes: TribeConfig[];
@@ -137,9 +131,7 @@ export interface Config {
   games: GameRow[];
   presets: Preset[];
   fruitRates: FruitRates;
-  rockyGroundFactor: number;
   cardDefs: CardDef[];
-  activeFlags: ActiveFlag[];
   /** v1.1: card rounds per day (3). */
   cardRoundsPerDay: number;
   /** v1.1: how long a sign-in lasts, in hours (120). The real expiry is SignInData.expiresAt. */
@@ -157,6 +149,9 @@ export interface TribeStanding {
   /** v1.1: sum of active adjustments. subtotal = games + daily + cards + adjustments. */
   adjustments: number;
   subtotal: number;
+  /** v1.2: game seeds and daily points entered today (the base for Soil and Small Wither). */
+  todaySeeds?: number;
+  /** Fruit counts: fruit awards plus fruit changes from card plays (v1.2). */
   grapes: number;
   apples: number;
   watermelons: number;
@@ -264,13 +259,13 @@ export interface AdjustPointsData {
 
 // ---- Cards (v1.1: physical cards, plays only) ----
 
-export type CardFlag = 'halve_next_award' | 'cancel_halve_next_award';
-
 export interface CardEffect {
   tribeId: TribeId;
   seeds: number;
   suggestedSeeds: number;
-  flag?: CardFlag;
+  /** v1.2 fruit cards: a fruit that moves, and by how much (+1 / -1). */
+  fruit?: Fruit;
+  fruitDelta?: number;
 }
 
 export interface CardPlay {
@@ -294,6 +289,8 @@ export interface CardDay {
   /** Rounds per day (3). */
   rounds: number;
   plays: CardPlay[];
+  /** v1.2: per tribe, game seeds and daily points entered today. The app reads it from getStandings. */
+  todaySeeds?: Record<TribeId, number>;
 }
 
 export interface PlayCardRequest {
@@ -312,7 +309,7 @@ export interface LivePlay {
   card: string;
   targetTribeId: TribeId | null;
   blockedBy?: string | null;
-  effects: { tribeId: TribeId; seeds: number }[];
+  effects: { tribeId: TribeId; seeds: number; fruit?: Fruit; fruitDelta?: number }[];
   /** Not in the proposed contract yet; asked of the backend for "Round 2 of 3" and "responds". */
   round?: number;
   respondsToPlayId?: string | null;

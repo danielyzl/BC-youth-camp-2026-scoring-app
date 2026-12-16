@@ -2,25 +2,32 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../../core/api/api.service';
 import { AuthService } from '../../core/auth.service';
-import { TARGET_WORDS, cardIcon, isDefensive } from '../../core/cards';
+import { TARGET_WORDS, cardIcon, cardIdOf, isDefensive } from '../../core/cards';
 import { ConfigStore } from '../../core/config.store';
 import { DraftStore } from '../../core/draft-store';
 import { StandingsStore } from '../../core/standings.store';
 import { WriteAction } from '../../core/write-action';
-import { CardDay, CardDef, CardEffect, CardKind, CardPlay, PlayCardRequest } from '../../core/types';
+import { CardDay, CardDef, CardKind, CardPlay, Fruit, PlayCardRequest } from '../../core/types';
 import {
+  FruitCounts,
   Suggestion,
+  chosenFruit,
+  fruitBlockMessage,
+  fruitChange,
+  fruitOptions,
+  missingFruit,
   nextTribe,
   roundSummary,
   suggestEffects,
   suggestResponse,
+  toEffects,
   unansweredAttacks,
 } from '../../domain/card-play';
 import { clockTime, signedSeeds } from '../../shared/format';
 import { ActivityItem, ActivityList } from '../../shared/activity-list';
 import { LoadState } from '../../shared/load-state';
 import { Segmented, SegmentOption } from '../../shared/segmented';
-import { TribeChoice, TribeOption } from '../../shared/tribe-choice';
+import { ChoiceOption, ChoiceTiles } from '../../shared/choice-tiles';
 import { TribeColorPipe } from '../../shared/tribe-color.pipe';
 
 type KindFilter = 'all' | CardKind;
@@ -35,6 +42,9 @@ interface PlayDraft {
   edits: Record<string, string>;
   filter: KindFilter;
   requestId: string | null;
+  /** Fruit cards: the fruit taken and the fruit given. */
+  take?: Fruit | null;
+  give?: Fruit | null;
 }
 
 interface SeedLine {
@@ -44,7 +54,6 @@ interface SeedLine {
   suggested: number;
   value: string;
   edited: boolean;
-  flag?: CardEffect['flag'];
 }
 
 /**
@@ -56,7 +65,7 @@ interface SeedLine {
  */
 @Component({
   selector: 'app-cards-page',
-  imports: [ActivityList, LoadState, RouterLink, Segmented, TribeChoice, TribeColorPipe],
+  imports: [ActivityList, ChoiceTiles, LoadState, RouterLink, Segmented, TribeColorPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './cards-page.html',
   styleUrl: './cards-page.scss',
@@ -92,6 +101,8 @@ export class CardsPage {
   private readonly respPicked = signal<string | null>(this.saved?.respTo ?? null);
   private readonly edits = signal<Record<string, string>>(this.saved?.edits ?? {});
   protected readonly filter = signal<KindFilter>(this.saved?.filter ?? 'all');
+  private readonly takePicked = signal<Fruit | null>(this.saved?.take ?? null);
+  private readonly givePicked = signal<Fruit | null>(this.saved?.give ?? null);
   /** One error line for Send, Undo and the round pills. */
   protected readonly actionError = signal('');
   /** Send keeps its requestId in the draft: reused for retries, dropped when the entry changes. */
@@ -134,18 +145,76 @@ export class CardsPage {
     return list.some((a) => a.playId === picked) ? picked : (list[0]?.playId ?? null);
   });
   private readonly totals = this.standingsStore.subtotals;
+  /** v1.2: what each tribe earned today (Soil, Small Wither). */
+  private readonly todaySeeds = computed<Record<string, number>>(() =>
+    Object.fromEntries((this.standingsStore.standings()?.tribes ?? []).map((t) => [t.tribeId, t.todaySeeds ?? 0])),
+  );
+  /** Fruit each tribe holds (getStandings counts card fruit changes too). */
+  private readonly fruitByTribe = computed<Record<string, FruitCounts>>(() =>
+    Object.fromEntries(
+      (this.standingsStore.standings()?.tribes ?? []).map((t) => [
+        t.tribeId,
+        { grape: t.grapes, apple: t.apples, watermelon: t.watermelons },
+      ]),
+    ),
+  );
+  private readonly targetOrNull = computed(() => (this.needsTarget() ? this.target() : null));
+  private readonly fruitOpts = computed(() =>
+    this.card() ? fruitOptions(this.card() as string, this.who(), this.targetOrNull(), this.fruitByTribe()) : { take: [], give: [] },
+  );
+  private readonly take = computed(() => chosenFruit(this.fruitOpts().take, this.takePicked()));
+  private readonly give = computed(() => chosenFruit(this.fruitOpts().give, this.givePicked()));
 
   protected readonly suggestion = computed<Suggestion | null>(() => {
     const card = this.card();
     if (!card || !this.def()) return null;
     if (this.needsTarget() && !this.target()) return null;
-    const target = this.needsTarget() ? this.target() : null;
+    const target = this.targetOrNull();
     if (this.responding()) {
       const original = this.plays().find((p) => p.playId === this.respTo());
       return original ? suggestResponse(card, original, this.who(), target) : { lines: [], rule: 'recorded_only' };
     }
-    return suggestEffects(card, this.who(), target, this.totals(), this.plays());
+    return suggestEffects(card, this.who(), target, this.totals(), this.todaySeeds(), this.fruitByTribe(), this.plays(), {
+      take: this.takePicked(),
+      give: this.givePicked(),
+    });
   });
+
+  /** Why the play cannot be sent (a fruit that does not exist, too few seeds), shown in red; or ''. */
+  protected readonly fruitBlock = computed(() => {
+    const card = this.card();
+    if (!card) return '';
+    const name = (id: string) => this.store.tribeName(id);
+    const msg = fruitBlockMessage(card, this.who(), this.targetOrNull(), this.fruitByTribe(), this.totals(), name);
+    if (msg) return msg;
+    const missing = missingFruit(this.suggestion()?.fruits ?? [], this.fruitByTribe());
+    return missing ? `${name(missing.tribeId)} has no ${missing.fruit} to lose. This play cannot be sent.` : '';
+  });
+  /** Show the changes once the play is complete and can be sent. */
+  protected readonly showChanges = computed(
+    () => !!this.suggestion() && this.suggestion()?.rule !== 'needs_fruit' && !this.fruitBlock(),
+  );
+  protected readonly fruitLines = computed(() =>
+    (this.suggestion()?.fruits ?? []).map((m, i) => ({
+      key: `${i}`,
+      tribeId: m.tribeId,
+      name: this.store.tribeName(m.tribeId),
+      text: fruitChange(m.delta, m.fruit),
+    })),
+  );
+  protected readonly changesTitle = computed(() => (this.fruitLines().length ? 'Seed and fruit changes' : 'Seed changes'));
+
+  /** The fruit pickers: "Which fruit does <target> lose?" / "Which fruit do you take?" and "Which fruit do you give?". */
+  protected readonly takeTiles = computed(() => this.fruitTiles(this.fruitOpts().take, this.targetOrNull()));
+  protected readonly giveTiles = computed(() => this.fruitTiles(this.fruitOpts().give, this.who()));
+  protected readonly takeHint = computed(() =>
+    this.isThorn()
+      ? `Which fruit does ${this.store.tribeName(this.targetOrNull() ?? '')} lose?`
+      : 'Which fruit do you take?',
+  );
+  protected readonly takeChosen = this.take;
+  protected readonly giveChosen = this.give;
+
 
   protected readonly lines = computed<SeedLine[]>(() =>
     (this.suggestion()?.lines ?? []).map((l) => {
@@ -158,7 +227,6 @@ export class CardsPage {
         suggested: l.seeds,
         value,
         edited: typed !== undefined && typed !== String(l.seeds),
-        flag: l.flag,
       };
     }),
   );
@@ -175,7 +243,7 @@ export class CardsPage {
       case 'from_each_other':
         return `Each other tribe gives ${Math.abs(s.lines[1]?.seeds ?? 0)} seeds to ${who}. If a tribe answers with Shield of Faith, record that as a response.`;
       case 'percent_of_own':
-        return `Gains ${s.percent}% of the tribe's seeds before the fruit bonus.`;
+        return `Gains ${s.percent}% of the ${s.base ?? 0} seeds ${who} earned today.`;
       case 'both_gain':
         return `Both tribes gain ${s.lines[0]?.seeds ?? 0} seeds.`;
       case 'restore_lost':
@@ -183,11 +251,13 @@ export class CardsPage {
           ? `Gives back ${s.percent}% of the ${s.base} seeds ${who} lost to attacks today.`
           : `${who} has lost no seeds to attacks today, so nothing comes back. Check the numbers.`;
       case 'seeds_to_fruit':
-        return `Costs ${Math.abs(s.lines[0]?.seeds ?? 0)} seeds. Add the fruit on the Fruits screen.`;
+        return `Turns ${Math.abs(s.lines[0]?.seeds ?? 0)} seeds into 1 ${s.fruits?.[0]?.fruit ?? 'grape'}.`;
       case 'cut_percent':
-        return `Takes ${s.percent}% of ${target}'s seeds before the fruit bonus. Check the numbers.`;
-      case 'fruit_only':
-        return 'Moves a fruit, not seeds. The app does not move fruits yet, so change them by hand.';
+        return `Takes ${s.percent}% of the ${s.base ?? 0} seeds ${target} earned today. Check the numbers.`;
+      case 'fruit_steal':
+        return `${who} takes 1 ${this.take()} from ${target}. No seeds move.`;
+      case 'fruit_swap':
+        return `${who} gives 1 ${this.give()} and takes 1 ${this.take()}. No seeds move.`;
       case 'block_attack':
         return `Blocks ${original?.card ?? 'the attack'}: ${who} gets back what it lost, and ${this.store.tribeName(original?.tribeId ?? '')} loses the same. Check the numbers.`;
       case 'pass_attack_on':
@@ -200,6 +270,8 @@ export class CardsPage {
 
   protected readonly sendProblem = computed(() => {
     if (this.needsTarget() && !this.target()) return 'Choose a tribe first';
+    if (this.fruitBlock()) return 'Cannot send this play';
+    if (this.suggestion()?.rule === 'needs_fruit') return 'Choose a fruit first';
     if (this.lines().some((l) => !isWhole(l.value))) return 'Enter whole numbers';
     return null;
   });
@@ -212,21 +284,22 @@ export class CardsPage {
     })),
   );
 
-  protected readonly whoTiles = computed<TribeOption[]>(() =>
+  protected readonly whoTiles = computed<ChoiceOption[]>(() =>
     this.store.tribesForTiles().map((t) => {
       const mine = this.summary()[t.tribeId] ?? [];
       return {
+        id: t.tribeId,
         tribeId: t.tribeId,
         name: t.name,
         sub: mine.length ? `Played ${mine.map((p) => p.card).join(', ')}` : 'Not yet this round',
       };
     }),
   );
-  protected readonly targetTiles = computed<TribeOption[]>(() =>
+  protected readonly targetTiles = computed<ChoiceOption[]>(() =>
     this.store
       .tribesForTiles()
       .filter((t) => t.tribeId !== this.who())
-      .map((t) => ({ tribeId: t.tribeId, name: t.name })),
+      .map((t) => ({ id: t.tribeId, tribeId: t.tribeId, name: t.name })),
   );
   protected readonly cardList = computed(() => {
     const f = this.filter();
@@ -255,6 +328,8 @@ export class CardsPage {
       edits: this.edits(),
       filter: this.filter(),
       requestId: this.sendAction.requestId(),
+      take: this.takePicked(),
+      give: this.givePicked(),
     }));
   }
 
@@ -287,6 +362,8 @@ export class CardsPage {
   protected pickCard(card: string): void {
     this.card.set(this.card() === card ? null : card);
     this.target.set(null);
+    this.takePicked.set(null);
+    this.givePicked.set(null);
     this.respPicked.set(null);
     this.edits.set({});
     this.sendAction.reset();
@@ -296,7 +373,19 @@ export class CardsPage {
 
   protected pickTarget(tribeId: string): void {
     this.target.set(this.target() === tribeId ? null : tribeId);
+    this.takePicked.set(null);
+    this.givePicked.set(null);
     this.edits.set({});
+    this.sendAction.reset();
+  }
+
+  protected pickTake(fruit: string): void {
+    this.takePicked.set(fruit as Fruit);
+    this.sendAction.reset();
+  }
+
+  protected pickGive(fruit: string): void {
+    this.givePicked.set(fruit as Fruit);
     this.sendAction.reset();
   }
 
@@ -318,6 +407,8 @@ export class CardsPage {
   protected clearCard(): void {
     this.card.set(null);
     this.target.set(null);
+    this.takePicked.set(null);
+    this.givePicked.set(null);
     this.respPicked.set(null);
     this.edits.set({});
     this.sendAction.reset();
@@ -343,11 +434,10 @@ export class CardsPage {
     const req: PlayCardRequest = {
       tribeId: who,
       card: d.card,
-      effects: this.lines().map((l) => {
-        const e: CardEffect = { tribeId: l.tribeId, seeds: Number(l.value), suggestedSeeds: l.suggested };
-        if (l.flag) e.flag = l.flag;
-        return e;
-      }),
+      effects: toEffects(
+        this.lines().map((l) => ({ tribeId: l.tribeId, seeds: Number(l.value), suggestedSeeds: l.suggested })),
+        this.suggestion()?.fruits,
+      ),
     };
     if (this.needsTarget() && this.target()) req.targetTribeId = this.target() as string;
     if (responding && this.respTo()) req.respondsToPlayId = this.respTo() as string;
@@ -397,12 +487,30 @@ export class CardsPage {
   }
 
   protected effectsText(p: CardPlay): string {
-    const parts = p.effects
-      .filter((e) => e.seeds !== 0)
-      .map((e) => `${this.store.tribeName(e.tribeId)} ${signedSeeds(e.seeds)}`);
-    return parts.length ? parts.join(', ') : 'No seed change';
+    const parts = [
+      ...p.effects.filter((e) => e.seeds !== 0).map((e) => `${this.store.tribeName(e.tribeId)} ${signedSeeds(e.seeds)}`),
+      ...p.effects
+        .filter((e) => e.fruit && e.fruitDelta)
+        .map((e) => `${this.store.tribeName(e.tribeId)} ${fruitChange(e.fruitDelta as number, e.fruit as Fruit)}`),
+    ];
+    return parts.length ? parts.join(', ') : 'No change';
   }
 
+
+  private isThorn(): boolean {
+    return cardIdOf(this.card() ?? '') === 'thorn';
+  }
+
+  /** "Apple (+3%)", "Living Water holds 2". */
+  private fruitTiles(fruits: readonly Fruit[], holder: string | null): ChoiceOption[] {
+    const rates = this.store.config()?.fruitRates;
+    const held = holder ? this.fruitByTribe()[holder] : undefined;
+    return fruits.map((f) => ({
+      id: f,
+      name: `${f.charAt(0).toUpperCase()}${f.slice(1)} (+${Math.round((rates?.[f] ?? 0) * 100)}%)`,
+      sub: holder ? `${this.store.tribeName(holder)} holds ${held?.[f] ?? 0}` : '',
+    }));
+  }
 
   protected value(e: Event): string {
     return (e.target as HTMLInputElement).value;

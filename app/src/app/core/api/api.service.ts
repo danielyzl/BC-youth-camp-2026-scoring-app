@@ -92,7 +92,7 @@ export class ApiService {
   }
 
   awardSeeds(
-    req: { gameId: string; results: SeedResult[]; consumeFlags: string[] },
+    req: { gameId: string; results: SeedResult[] },
     requestId: string,
   ): Promise<AwardSeedsData> {
     return this.call<AwardSeedsData>(ACTIONS.awardSeeds, { ...req }, { requestId });

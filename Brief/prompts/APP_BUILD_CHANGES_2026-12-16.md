@@ -1,3 +1,20 @@
+# App build change request (current version: 2026-12-17)
+
+## Changes in this version (read this first, then edit what you already built)
+
+**2026-12-17** (on top of the 2026-12-16 request below; BUILD.md has the same list at the top of its Change log):
+1. **Card list: 13 cards.** Replace `data/cards.json` and anything built from the old 16. Removed: Sunlight, Deep Roots, Small Harvest, Shared Blessings, Rocky Ground, Busy Minds. New: Photosynthesis, Fruitful Exchange. Renamed: Living Waters, Rains of Blessings (`rains`). Wording is final; do not edit it.
+2. **Defensive cards are only `shield` and `reap`.** Living Waters is a normal end-of-day card now.
+3. **Rocky Ground is removed.** Delete the Scores banner, the halved presets, `rockyHalve`, `rockyGroundFactor`, `activeFlags`, `consumeFlags`, effect `flag` and the `FLAG_ALREADY_USED` handling, and their tests.
+4. **Fruit cards (new):** see section 4a below. Reference board: `design/CardsFruit.dc.html`.
+5. **Soil base changed:** Good / Better / Best Soil and Small Wither use `todaySeeds` (what the tribe earned today), not the subtotal. Bird Is Hungry still uses the subtotal before fruit bonus.
+6. New error reasons to handle on `playCard`: `NO_FRUIT`, `NOT_ENOUGH_SEEDS` (show the message and keep the panel).
+Design files that changed since the last request: `Cards.dc.html`, `CardsFruit.dc.html` (new), `Main.dc.html` (Rocky Ground banner removed), `canvas.json`, `PAGE_NOTES.md`. The print sheets `CardSheet*.dc.html` are not part of the app.
+
+**2026-12-16** (the sections below): hidden menu, sign in everywhere, adjust points, flexible card play.
+
+---
+
 # App build change request: 2026-12-16 (v1.1)
 
 Paste this into the Claude Code session that is building the Angular app. First replace `brief/` with the contents of the new build pack (it has an updated `BUILD.md`, updated `design/` files and this file). Then read `brief/BUILD.md` again, in particular the Change log, sections 4, 6.3, 6.5, 6.7 and 8 ("v1.1 changes"), and open the new design files listed below.
@@ -39,11 +56,22 @@ Reference: `Cards.dc.html`, `CardsSelected.dc.html`, `CardsResponse.dc.html`, `C
 - Page content, top to bottom (phone), as in the design: "Round 2 of 3" with three pills and "n of 4 tribes have played"; "Who is playing?" with four tribe tiles (2 x 2, each showing "Played <card>" or "Not yet this round"); "<Tribe> plays" and the selected-card panel (target tiles when the card needs one; for a defensive card instead a list "Which attack is it answering?" of the unanswered attacks that hit the selected tribe, newest first with the latest preselected; seed changes with editable numbers, "Recorded as sent by <username>, with the time", **Send this play**, "Choose a different card"); the card list with All / Power / Attack filter; "Played today" with **Undo last play**. On the wide layout it is two columns: round, tribe tiles and log on the left, the play area on the right.
 - After Send, select the first tribe that has not played this round (or stay on the same tribe if all have).
 - Card list: all 13 cards from `cardDefs` (final wording from the print PDF, see BUILD.md section 4), kind (power green `#457B53`, attack blue `#44566F`), effect text, kind and target. Icons: the line drawings in `data/cards.json` (placeholders). Every card is selectable. All wording is final, so there are no wording flags. Do not change card wording.
-- Suggested seed changes in one pure function `suggestEffects(card, playerId, targetId, totals, todaysPlays)` with tests (all editable placeholders): Bird Is Hungry 5% of the target's subtotal (player gains the same), Storms 15 from each other tribe to the player, Rains of Blessings +8 to the player and the chosen tribe, Good / Better / Best Soil 5 / 10 / 15% of the player's subtotal, Living Waters +50% of the seeds the player's tribe lost to attacks today (sum of its negative effects from today's attack plays), Photosynthesis -20 seeds (the fruit is added by hand on the Fruits screen), Small Wither -10% of the target's subtotal, Thorn Trap and Fruitful Exchange recorded only (the fruit moves by hand). **The percentage base is decided: the tribe's current subtotal excluding the fruit bonus (the "Before fruit bonus" figure).** Fruits are only an overall multiplier on the final total. Take `totals` from that pre-bonus subtotal, not the displayed total.
+- Suggested changes in one pure function `suggestEffects(card, playerId, targetId, totals, todaySeeds, fruitByTribe, todaysPlays)` with tests (all editable placeholders): Bird Is Hungry 5% of the target's subtotal (player gains the same), Storms 15 from each other tribe to the player, Rains of Blessings +8 to the player and the chosen tribe, Good / Better / Best Soil 5 / 10 / 15% of the player's **`todaySeeds`**, Living Waters +50% of the seeds the player's tribe lost to attacks today (sum of its negative effects from today's attack plays), Small Wither -10% of the target's `todaySeeds`, Photosynthesis, Thorn Trap and Fruitful Exchange as in 4a. **Percentage bases (decided):** Bird Is Hungry uses the tribe's current subtotal excluding the fruit bonus (the "Before fruit bonus" figure); Soil and Wither use `todaySeeds` from `getStandings` / `getCardDay`. Fruits are only an overall multiplier on the final total.
 - Responses: the cards `shield` and `reap` are the defensive ones (a constant list). Choosing one shows the "Which attack is it answering?" list. `reap` also shows target tiles (the tribe that gets the same attack). A second pure function `suggestResponse(card, original, responderId, targetId)`: if the original attack took seeds from the responder, for `shield` suggest the same amount back to the responder and the same amount off the attacker; for `reap` suggest the same amount back to the responder and off the chosen target; otherwise 0 and "recorded only". The game master can edit every number. Send with `respondsToPlayId` (and `targetTribeId` for `reap`).
 - Calls: `getCardDay` on load and after every change; `setCardRound { round }`; `playCard { tribeId, card, targetTribeId?, respondsToPlayId?, effects[] }` with a `requestId` for each user action; `undoLast { kind: "play" }`. Handle `SESSION_EXPIRED` (keep the entry), `BUSY` and non-JSON replies (retry with the same `requestId`).
 - After Send: show "Sent: Living Water played Bird Is Hungry." (or "responded with"), clear the panel. The log reads "<Tribe> played <card>" or "<Tribe> responded with <card>".
 - Note for the team: a tribe can hold more than 3 cards. The app never asks what a tribe holds and has no pass.
+
+## 4a. Fruit cards (new 2026-12-17)
+Reference: `design/CardsFruit.dc.html` (Fruitful Exchange) and BUILD.md sections 4 and 6.5. Fruit holdings (`grapes`, `apples`, `watermelons`) come from `getStandings` and already include card fruit changes.
+- **Photosynthesis:** player's effect row `seeds: -20`, `fruit: "grape"`, `fruitDelta: +1` (the highest fruit, fixed for now; keep the fruit in one constant so it can change). Blocked if the tribe's subtotal before fruit bonus is under 20.
+- **Thorn Trap:** after choosing the target, show "Which fruit does <target> lose?" as tiles of the fruits the target holds (name, bonus %, "<Tribe> holds n"). Preselect when there is only one. Effect rows: target `fruit X, fruitDelta -1`; player `fruit X, fruitDelta +1`. No seeds move.
+- **Fruitful Exchange:** after choosing the target, show "Which fruit do you take?" (the target's fruits) and "Which fruit do you give?" (the player's fruits). Four fruit rows: give G (player -1, target +1), take T (target -1, player +1). Preselect when only one option exists. No seeds move.
+- **Blocked:** if a needed fruit does not exist (the target holds none; for the exchange the player or the target holds none), do not allow Send. Show a red message "<Tribe> has no fruit to steal." (or "...to swap." / "<Tribe> has no fruit to give.") and set the button text to "Cannot send this play". With no fruit chosen yet the button reads "Choose a fruit first". Also send-time errors `NO_FRUIT` / `NOT_ENOUGH_SEEDS` use the same message area.
+- The "Seed changes" panel is titled "Seed and fruit changes" when a fruit moves and shows one read-only line per tribe (for example "+1 apple"). The seed numbers stay editable; the fruit lines are not editable.
+- The Activity entry and the card log text list the fruit change, e.g. "Spiritual Fervour -1 apple, Living Water +1 apple".
+- `suggestEffects` returns `{tribeId, seeds, suggestedSeeds, fruit?, fruitDelta?}`; add a pure `fruitOptions(card, playerId, targetId, fruitByTribe)` and `fruitBlockMessage(...)`, both with tests (no fruit, one fruit, several fruits, Photosynthesis under 20 seeds).
+- Mock adapter: store fruit rows with the play, include them in the standings fruit counts, reverse them on undo.
 
 ## 5. Board: Live mode and the card played overlay
 Reference: `Board.dc.html`, `BoardOverlay.dc.html`, `BoardPhoneOverlay.dc.html`.
@@ -56,7 +84,7 @@ Reference: `Board.dc.html`, `BoardOverlay.dc.html`, `BoardPhoneOverlay.dc.html`.
 ## Also
 - Update the mock adapter: adjustments, plays with rounds and responses, `setCardRound`, `getLive`, an events counter.
 - Update the types file for every new field. Keep `BUILD.md` in `brief/` as the source of truth; if you make a decision that the brief does not cover, add it to its section 15 and tell me.
-- Tests: `roundSummary`, `suggestEffects`, `suggestResponse`, adjustment validation and preview, live polling (fake timers: starts, backs off, stops at 45 minutes, pauses on hidden), overlay queue, menu close rules. A smoke test through sign in, adjust and undo, play cards in any order across rounds including a response, and a Live overlay on the mock.
+- Tests: `roundSummary`, `suggestEffects`, `suggestResponse`, `fruitOptions`, `fruitBlockMessage`, adjustment validation and preview, live polling (fake timers: starts, backs off, stops at 45 minutes, pauses on hidden), overlay queue, menu close rules. A smoke test through sign in, adjust and undo, play cards in any order across rounds, play each fruit card (fruit counts and bonus change; undo restores them) including a response, and a Live overlay on the mock.
 - Accessibility checks for the new pieces: tab, label, `aria-expanded`, focus return, dialog label, live status text announced politely (`aria-live="polite"` for "Sent: ...", "Saved: ...", "Reconnecting").
 
 ## Acceptance
@@ -65,3 +93,5 @@ Reference: `Board.dc.html`, `BoardOverlay.dc.html`, `BoardPhoneOverlay.dc.html`.
 - Scores: adjust and undo update Tally and the Board after a refresh.
 - Cards: change the round by hand; any tribe can play in any order; there is no limit or warning on plays per round; a response undoes the attack's effect; undo takes back the last play. There is no pass anywhere.
 - No hand, draw or round-submit code left.
+- Fruit cards: Photosynthesis adds a grape and takes 20 seeds; Thorn Trap and Fruitful Exchange show the fruit pickers; a target with no fruit blocks the play with a message; the Tally and Board fruit counts and bonus update; undo reverses it.
+- No Rocky Ground code, banner, flag field or test is left.

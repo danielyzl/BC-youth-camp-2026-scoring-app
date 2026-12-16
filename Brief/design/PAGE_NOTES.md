@@ -10,6 +10,7 @@
 - CardsDesktop.dc.html: Cards: play (desktop, card chosen)
 - CardsSelected.dc.html: Cards: play, card chosen (phone)
 - CardsResponse.dc.html: Cards: response to an attack (phone)
+- CardsFruit.dc.html: Cards: fruit card, Fruitful Exchange (phone)
 - Tally.dc.html: Tally: seed totals and activity
 - Fruits.dc.html: Fruits: award fruit
 - Board.dc.html: Board: projector view
@@ -49,9 +50,8 @@ UPDATES FROM THE BACKEND
 - Group mode shows 'Tribe totals from this game' under the rows: each tribe's two groups added together.
 - Each game shows a status: Scored, Partly scored (e.g. 3 of 9 stations) or Not scored yet. A scored game shows a note: undo the last award before scoring it again.
 - Undo last award adds a reversing entry; nothing is overwritten.
-- Rocky Ground: a tribe with an active flag shows a banner here and its preset seeds are already halved (factor 0.5; rounding rule open). Seeds stay editable.
 - Amazing Race shows the sum of the scored stations per tribe.
-Still open: which games are group-scored, Rocky Ground rounding, real group names, percentage-card base.
+Still open: which games are group-scored, real group names.
 
 ADJUST POINTS (new): the game dropdown at the top has an Other group with Adjust points. It is for one-off additions or subtractions outside a game. Choose a tribe, Add seeds or Take away seeds, enter how many seeds, and write a reason (required). A preview shows the tribe's seed total before and after. Apply adjustment saves it. Recent adjustments list who, when and why, with Undo last adjustment. Adjustments count in the tribe's seed total (before the fruit bonus) and appear in Tally as an Adjustment. Tribe only for now (not groups).
 Backend: an Adjustments record (day, tribe, signed amount, reason, who, time) and an adjustPoints action.
@@ -90,12 +90,14 @@ Cards earned from games: tribes can hold more than 3 cards by the end of the day
 
 Backend: one row per play (day, round, tribe, card, target, the attack it answers if any, who entered it, time) and one effect row per affected tribe. Plays take effect when sent. No Hands or draw. Undo voids the last play.
 
-Placeholders: seed rules (Bird Is Hungry 5%, Soil 5/10/15%, Storms 15 from each other tribe, Rains of Blessings +8 each, Living Waters gives back 50% of seeds lost to attacks today, Photosynthesis -20 seeds, Small Wither -10%) are suggestions on the tribe's current seeds excluding fruits. Thorn Trap and Fruitful Exchange are recorded only because the app cannot move fruits yet.
+Placeholders: seed rules are suggestions, every number is editable. Bird Is Hungry 5% of the target's seeds (before fruit bonus). Soil 5/10/15% and Small Wither 10% use the seeds earned TODAY. Storms 15 from each other tribe. Rains of Blessings +8 each. Living Waters gives back 50% of seeds lost to attacks today. Photosynthesis -20 seeds.
+
+Fruit cards: Photosynthesis takes 20 seeds and adds 1 grape (the highest fruit, fixed for now); it is blocked if the tribe has under 20 seeds. Thorn Trap: the player picks which of the target's fruits to steal. Fruitful Exchange: the player picks the fruit to take and the fruit to give. If a needed fruit does not exist, the play is blocked with a message. The changes feed the Fruits tally, so the bonus changes. See the board "Cards: fruit card, Fruitful Exchange".
 
 Wording: all 13 cards are final (from the print PDF). The card text says team; the app screens say tribe.
 
-OPEN: how do fruit changes from cards (Photosynthesis, Thorn Trap, Fruitful Exchange) get recorded? What happens to the Rocky Ground flag banner on Scores now that the card is gone? Can a game master change a play already sent, or only undo the last one?
-DECIDED: percentages for Soil cards and Bird Is Hungry use the tribe's current seeds excluding fruits (fruits are an overall multiplier on the final total). No fixed order, no pass, rounds set by hand. Storms and Bird Is Hungry take seeds directly from the other tribes.
+OPEN: Can a game master change a play already sent, or only undo the last one?
+DECIDED: Bird Is Hungry uses the tribe's current seeds excluding fruits; Soil cards and Small Wither use the seeds earned that day. Fruits are an overall multiplier on the final total. Rocky Ground is removed. No fixed order, no pass, rounds set by hand. Storms and Bird Is Hungry take seeds directly from the other tribes.
 
 ## n-welcome
 
@@ -124,8 +126,8 @@ Backend: totals are summed from the awards log (Plays tab for cards). Nothing is
 
 Open: do seeds convert into fruits and should a fruit count show here? Can a game master correct an old award from Activity, or only the latest one from Scores (Undo last)?
 
-CARDS AND SEEDS (planned, not yet designed): a card play can change seeds. When a game master logs a play, the panel will show the seed change per tribe (editable before confirming, e.g. Storms: Living Water -5, Spiritual Fervour +15). Tally breakdown gets a Cards line beside the games, so total = games + card changes. Activity shows each card play with its +/- seeds. Rocky Ground flags the target's next award on Scores. Shield plays cancel an attack. Fruit-only cards (Small Wither, Busy Minds) just log.
-DECISION POINT: base for percentage cards (tribe total or that day's seeds) is open, see the Cards note.
+CARDS AND SEEDS (planned, not yet designed): a card play can change seeds. When a game master logs a play, the panel will show the seed change per tribe (editable before confirming, e.g. Storms: Living Water -5, Spiritual Fervour +15). Tally breakdown gets a Cards line beside the games, so total = games + card changes. Activity shows each card play with its +/- seeds.  Shield plays cancel an attack. Fruit cards (Photosynthesis, Thorn Trap, Fruitful Exchange) change the fruit counts.
+Percentage bases are decided, see the Cards note.
 
 FRUITS: a tribe total = games + daily points + card changes, then the fruit bonus (grapes, apples, watermelons are additive percentages of that subtotal), then finale. Rows show the fruits a tribe holds. Bonus percentages are the sheet's placeholders (grape 5%, apple 3%, watermelon 1%). Group view shows group-scored games only. Ranking is worked out from totals, never stored. Not designed yet: a screen to award fruits per game.
 

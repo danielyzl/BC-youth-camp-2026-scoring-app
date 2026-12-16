@@ -30,17 +30,6 @@ select {
   gap: 10px;
   flex-wrap: wrap;
 }
-.banner {
-  padding: 10px 14px;
-  border-radius: var(--radius-control);
-  border: 2px solid var(--ink);
-  background: var(--surface);
-  font-size: 15px;
-  line-height: 1.35;
-}
-.banner strong {
-  font-weight: 800;
-}
 .hint {
   font-weight: 500;
   color: var(--hint);

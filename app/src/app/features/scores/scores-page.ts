@@ -13,7 +13,7 @@ export const ADJUST = 'adjust';
 const PICKER_KEY = 'scores.picker';
 
 /**
- * PHASE 1 SKELETON: game picker, status pill, Rocky Ground banner and the tribe tiles from getConfig.
+ * PHASE 1 SKELETON: game picker, status pill and the tribe tiles from getConfig.
  * Tapping the finishing order, presets, edits, group mode, stations and Award seeds come in phase 5.
  */
 @Component({

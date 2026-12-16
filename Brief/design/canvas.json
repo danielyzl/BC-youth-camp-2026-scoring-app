@@ -1,157 +1,46 @@
 {
  "v": 3,
- "createdOnFiles": {
-  "v": 1,
-  "at": "2026-12-13T15:10:00Z"
- },
- "title": "Seed Game Scorekeeper (game masters)",
- "launch": {
-  "view": "canvas"
- },
- "pages": [],
+ "attachments": {},
  "boards": {
-  "Main.dc.html": {
-   "x": 940,
-   "y": 0,
-   "w": 390,
-   "h": 1930,
-   "title": "Scores: award a segment",
-   "is_interactive": true
-  },
-  "Gate.dc.html": {
-   "x": 470,
-   "y": 0,
-   "w": 390,
-   "h": 880,
-   "title": "Sign in",
-   "is_interactive": true
-  },
-  "Cards.dc.html": {
-   "x": 1410,
-   "y": 0,
-   "w": 390,
-   "h": 2750,
-   "title": "Cards: play (phone)",
-   "is_interactive": true
-  },
-  "Welcome.dc.html": {
-   "x": 0,
-   "y": 0,
-   "w": 390,
-   "h": 844,
-   "title": "Welcome",
-   "is_interactive": true
-  },
-  "CardsDesktop.dc.html": {
-   "x": 1880,
-   "y": 0,
-   "w": 1280,
-   "h": 1800,
-   "title": "Cards: play (desktop, card chosen)",
-   "is_interactive": true
-  },
-  "CardStyles.dc.html": {
-   "x": 0,
-   "y": 2200,
-   "w": 1000,
-   "h": 1400,
-   "title": "Card style options"
-  },
-  "Tally.dc.html": {
-   "x": 3240,
-   "y": 0,
-   "w": 390,
-   "h": 1100,
-   "title": "Tally: seed totals and activity",
-   "is_interactive": true
-  },
   "Board.dc.html": {
-   "x": 3720,
-   "y": 0,
-   "w": 1280,
    "h": 720,
+   "is_interactive": true,
    "title": "Board: projector view",
-   "is_interactive": true
-  },
-  "BoardPhone.dc.html": {
+   "w": 1280,
    "x": 3720,
-   "y": 1600,
-   "w": 390,
-   "h": 844,
-   "title": "Board: phone view",
-   "is_interactive": true
-  },
-  "GateExpired.dc.html": {
-   "x": 470,
-   "y": 1560,
-   "w": 390,
-   "h": 980,
-   "title": "Sign in: session expired",
-   "is_interactive": true
-  },
-  "GateLocked.dc.html": {
-   "x": 470,
-   "y": 2640,
-   "w": 390,
-   "h": 880,
-   "title": "Sign in: account locked",
-   "is_interactive": true
-  },
-  "Fruits.dc.html": {
-   "x": 5080,
-   "y": 0,
-   "w": 390,
-   "h": 1500,
-   "title": "Fruits: award fruit",
-   "is_interactive": true
-  },
-  "CardsSelected.dc.html": {
-   "x": 1880,
-   "y": 1900,
-   "w": 390,
-   "h": 2750,
-   "title": "Cards: play, card chosen (phone)",
-   "is_interactive": true
-  },
-  "MainAdjust.dc.html": {
-   "x": 940,
-   "y": 3600,
-   "w": 390,
-   "h": 1060,
-   "title": "Scores: adjust points",
-   "is_interactive": true
+   "y": 0
   },
   "BoardOverlay.dc.html": {
-   "x": 3720,
-   "y": 780,
-   "w": 1280,
    "h": 720,
+   "is_interactive": true,
    "title": "Board: card played overlay (projector)",
-   "is_interactive": true
+   "w": 1280,
+   "x": 3720,
+   "y": 780
+  },
+  "BoardPhone.dc.html": {
+   "h": 844,
+   "is_interactive": true,
+   "title": "Board: phone view",
+   "w": 390,
+   "x": 3720,
+   "y": 1600
   },
   "BoardPhoneMenu.dc.html": {
-   "x": 4200,
-   "y": 1600,
-   "w": 390,
    "h": 844,
+   "is_interactive": true,
    "title": "Board: phone, menu open",
-   "is_interactive": true
+   "w": 390,
+   "x": 4200,
+   "y": 1600
   },
   "BoardPhoneOverlay.dc.html": {
-   "x": 4680,
-   "y": 1600,
-   "w": 390,
    "h": 844,
+   "is_interactive": true,
    "title": "Board: card played overlay (phone)",
-   "is_interactive": true
-  },
-  "CardsResponse.dc.html": {
-   "x": 2320,
-   "y": 1900,
    "w": 390,
-   "h": 2750,
-   "title": "Cards: response to an attack (phone)",
-   "is_interactive": true
+   "x": 4680,
+   "y": 1600
   },
   "CardSheet1.dc.html": {
    "x": 0,
@@ -166,6 +55,190 @@
    "w": 794,
    "h": 1123,
    "title": "Card sheet for printing, page 2 of 2 (A4, one of each card)"
+  },
+  "CardStyles.dc.html": {
+   "h": 1400,
+   "title": "Card style options",
+   "w": 1000,
+   "x": 0,
+   "y": 2200
+  },
+  "Cards.dc.html": {
+   "h": 2750,
+   "is_interactive": true,
+   "title": "Cards: play (phone)",
+   "w": 390,
+   "x": 1410,
+   "y": 0
+  },
+  "CardsDesktop.dc.html": {
+   "h": 1800,
+   "is_interactive": true,
+   "title": "Cards: play (desktop, card chosen)",
+   "w": 1280,
+   "x": 1880,
+   "y": 0
+  },
+  "CardsResponse.dc.html": {
+   "h": 2750,
+   "is_interactive": true,
+   "title": "Cards: response to an attack (phone)",
+   "w": 390,
+   "x": 2320,
+   "y": 1900
+  },
+  "CardsSelected.dc.html": {
+   "h": 2750,
+   "is_interactive": true,
+   "title": "Cards: play, card chosen (phone)",
+   "w": 390,
+   "x": 1880,
+   "y": 1900
+  },
+  "Fruits.dc.html": {
+   "h": 1500,
+   "is_interactive": true,
+   "title": "Fruits: award fruit",
+   "w": 390,
+   "x": 5080,
+   "y": 0
+  },
+  "Gate.dc.html": {
+   "h": 880,
+   "is_interactive": true,
+   "title": "Sign in",
+   "w": 390,
+   "x": 470,
+   "y": 0
+  },
+  "GateExpired.dc.html": {
+   "h": 980,
+   "is_interactive": true,
+   "title": "Sign in: session expired",
+   "w": 390,
+   "x": 470,
+   "y": 1560
+  },
+  "GateLocked.dc.html": {
+   "h": 880,
+   "is_interactive": true,
+   "title": "Sign in: account locked",
+   "w": 390,
+   "x": 470,
+   "y": 2640
+  },
+  "Main.dc.html": {
+   "h": 1930,
+   "is_interactive": true,
+   "title": "Scores: award a segment",
+   "w": 390,
+   "x": 940,
+   "y": 0
+  },
+  "MainAdjust.dc.html": {
+   "h": 1060,
+   "is_interactive": true,
+   "title": "Scores: adjust points",
+   "w": 390,
+   "x": 940,
+   "y": 3600
+  },
+  "Tally.dc.html": {
+   "h": 1100,
+   "is_interactive": true,
+   "title": "Tally: seed totals and activity",
+   "w": 390,
+   "x": 3240,
+   "y": 0
+  },
+  "Welcome.dc.html": {
+   "h": 844,
+   "is_interactive": true,
+   "title": "Welcome",
+   "w": 390,
+   "x": 0,
+   "y": 0
+  },
+  "CardsFruit.dc.html": {
+   "x": 2760,
+   "y": 1900,
+   "w": 390,
+   "h": 2750,
+   "title": "Cards: fruit card, Fruitful Exchange (phone)",
+   "is_interactive": true
+  }
+ },
+ "createdOnFiles": {
+  "at": "2026-12-13T15:10:00Z",
+  "v": 1
+ },
+ "designSystems": [],
+ "launch": {
+  "view": "canvas"
+ },
+ "notes": {
+  "n-board": {
+   "fill": "teal",
+   "text": "BOARD: projector and phone\nFor: game masters. Everyone signs in now, so the Board is no longer a public page. The projector device is signed in by a game master.\n\nBars show seeds per tribe, ranked left to right, with the seed number large above each bar. Equal totals share a place. A strip at the bottom shows the latest event of any kind: a game award, a fruit award, an adjustment or a card play. Each tribe shows its fruits and the bonus in brackets. Same page, two layouts by width: wide (projector) and narrow (phone). Nothing smaller than 20px at 1280 x 720 on the projector.\n\nREFRESH: the Refresh button updates the numbers when tapped.\nLIVE MODE (new): a Live toggle next to Refresh. When on, the Board checks every 6 seconds for new events and updates by itself. It is meant for the card turns at the end of the day, then switched off. It switches itself off after 45 minutes. When off, only the Refresh button updates the Board.\n\nCARD PLAYED OVERLAY (new): when a card play arrives in live mode, the screen darkens and the card swipes in from the right, slowing to rest in the middle. \"Round 2 of 3\" shows small at the top. The tribe's name and colour appear above the card (\"Living Water plays\"), the target and seed changes below. It stays for about 10 seconds (decided), or until tapped, then fades. There is no pass, so nothing shows for a tribe that does not play. Several plays arriving together are shown one after another. Reduced motion: the card appears without the swipe. Only plays that happen while Live is on are shown, never old ones when the page loads.\n\nMENU (new): a small pull tab sits at the bottom centre. Tap it to slide up the menu bar (Scores, Cards, Games, Tally, Board). It closes by itself after a few seconds or when the tab is tapped again. The tab is white with a thin border so it joins the bar. On the projector it is a little fainter.\n\nOpen: show standings live all the time, or let game masters hide them for a final-night reveal? Show groups on the board too? ",
+   "w": 390,
+   "x": 3720,
+   "y": 2500
+  },
+  "n-cards": {
+   "x": 1410,
+   "y": 2700,
+   "w": 390,
+   "fill": "teal",
+   "text": "CARDS: turn-based play\nFor: game masters, on a phone or a computer.\n\nNEW GAMEPLAY (replaces hands, draws and rounds submitted together): the cards are physical. Tribes draw and hold them by hand. The app does not know who holds what, so there is no draw button, no hand and no change cards. At the end of each day the tribes play their cards in up to 3 rounds. The turn order is NOT fixed and there is NO pass. The game master sets the round by hand, taps which tribe is playing, enters the play and sends it straight away.\n\nHow it works: the top shows the round (1 to 3, tap a pill to change it) and four tribe tiles showing what each has played this round. Tap the tribe that is playing, then tap the card from the list of 13 (filter All, Power, Attack), pick a target if the card needs one, check the seed changes (every number is editable), tap Send this play. A tribe that does not play just has no play that round. After sending, the next tribe that has not played is selected. Undo last play takes back the most recent play.\n\nDefence: Shield of Faith and Reap What You Sow are the defensive cards (Reap also asks which team gets the same attack). When one is chosen, the panel asks \"Which attack is it answering?\" and lists the attacks that hit that tribe and have not been answered yet (the latest is already selected). The suggested seeds give back what the attack took (and take it off the attacker). It does not count as that tribe's play for the round. If nothing has hit the tribe, the play is recorded with no seed change.\n\nCards earned from games: tribes can hold more than 3 cards by the end of the day. This does not change this page because the app does not track what tribes hold. It only records what is played. Normally a tribe plays one card per round.\n\nBackend: one row per play (day, round, tribe, card, target, the attack it answers if any, who entered it, time) and one effect row per affected tribe. Plays take effect when sent. No Hands or draw. Undo voids the last play.\n\nPlaceholders: seed rules are suggestions, every number is editable. Bird Is Hungry 5% of the target's seeds (before fruit bonus). Soil 5/10/15% and Small Wither 10% use the seeds earned TODAY. Storms 15 from each other tribe. Rains of Blessings +8 each. Living Waters gives back 50% of seeds lost to attacks today. Photosynthesis -20 seeds.\n\nFruit cards: Photosynthesis takes 20 seeds and adds 1 grape (the highest fruit, fixed for now); it is blocked if the tribe has under 20 seeds. Thorn Trap: the player picks which of the target's fruits to steal. Fruitful Exchange: the player picks the fruit to take and the fruit to give. If a needed fruit does not exist, the play is blocked with a message. The changes feed the Fruits tally, so the bonus changes. See the board \"Cards: fruit card, Fruitful Exchange\".\n\nWording: all 13 cards are final (from the print PDF). The card text says team; the app screens say tribe.\n\nOPEN: Can a game master change a play already sent, or only undo the last one?\nDECIDED: Bird Is Hungry uses the tribe's current seeds excluding fruits; Soil cards and Small Wither use the seeds earned that day. Fruits are an overall multiplier on the final total. Rocky Ground is removed. No fixed order, no pass, rounds set by hand. Storms and Bird Is Hungry take seeds directly from the other tribes."
+  },
+  "n-expired": {
+   "fill": "teal",
+   "text": "SIGN IN: session expired\nShown when a save fails because the 5 day token has run out. The notice at the top says what happened and that nothing entered is lost. Username is filled in. After signing in the game master returns to the screen they were on, with their entries intact.",
+   "w": 390,
+   "x": 900,
+   "y": 1560
+  },
+  "n-fruits": {
+   "fill": "teal",
+   "text": "FRUITS: award fruit\nFor: game masters. Reached from Scores (Award fruit for this game). Back link returns to Scores.\n\nTwo ways to award:\n1. One award: pick the game, the tribe, the fruit (grape, apple, watermelon) and how many. A line shows the tribe's fruit bonus before and after, and the new total, so the game master sees the effect before confirming. Award fruit saves it.\n2. Day 4 categories: pick a category (Spiritual Engagement, Cheers & Energy, Discipline), tap the tribes from best to worst. 1st gets a grape, 2nd an apple, 3rd a watermelon, last gets none. Award fruits saves the three awards at once.\n\nRecent fruit awards list the latest, with time and who entered them. Undo last fruit award adds a reversing entry; nothing is overwritten.\n\nFruits belong to a tribe. They are percentage bonuses on the tribe's total, no seeds. Bonuses shown are placeholders (grape 5%, apple 3%, watermelon 1%).\n\nBackend: one row per award in the Fruits log (time, day, game, tribe, fruit, count, entered by, note). Day 4 writes three rows. Tally, Board and Standings read these rows.\n\nOpen: which games besides Day 4 give fruit and by what rule; a cap per tribe or per day; ties in a Day 4 category (equal placings share a fruit or not); whether the game master can change the fruit given for a place.",
+   "w": 390,
+   "x": 5080,
+   "y": 1540
+  },
+  "n-gate": {
+   "fill": "teal",
+   "text": "SIGN IN\nFor: game masters.\n\nUsername plus a 4-digit PIN. Usernames are a list kept in a Users tab of the backend sheet (username, display name). For testing every game master shares one common PIN; each game master gets their own later, kept in the same tab.\n\nThe username and PIN are checked on the server, not just on the screen. The username is stamped on every score or card change.\n\nWrong PIN: the dots turn red with a message; the Sign in button stays off until the PIN matches.\n\nThe projector Board also needs a sign in now. A game master signs in on the projector device. The token lasts 5 days, so one sign in covers the whole camp, projector included.\n\nDECIDED: the server gives a token valid for 5 days (120 hours) from sign in, for everyone. A lost phone stays signed in for those 5 days, so an organizer must be able to switch a user off (an inactive user is refused at once). Wrong PIN shows the tries left (10 in all). After 10 wrong PINs the account is locked until an organizer clears it in the sheet (no timer), and the screen shows: This account is locked. Ask an organizer to unlock it. Locked and expired states are the two extra artboards below.\nSESSION EXPIRED: if a save fails because the token has run out, go back to Sign in with a notice and keep whatever the game master was entering, so an award is not lost. After signing in they return to where they were.\n\nHow the app calls the backend: writes are a POST to the Apps Script address with Content-Type text/plain and a JSON text body (action, token and the data). No custom headers; the token goes in the body. The Board read also needs the token now. Replies are JSON text that the app parses.",
+   "w": 390,
+   "x": 470,
+   "y": 920
+  },
+  "n-locked": {
+   "fill": "teal",
+   "text": "SIGN IN: account locked\nShown after 10 wrong PINs. The keypad is off and the message says to ask an organizer. An organizer clears the lock in the sheet; there is no timer.",
+   "w": 390,
+   "x": 900,
+   "y": 2640
+  },
+  "n-scores": {
+   "fill": "teal",
+   "text": "SCORES: award a segment\nFor: game masters.\n\nWho/what: 4 tribes, each with 2 groups. A game is scored by tribe (4 placings) or by group (8 placings); the game master picks with the toggle.\n\nFlow: pick the game, choose 4 tribes or 8 groups with the toggle at the top (a game may be scored either way), tap in finishing order, seeds fill in from the preset, tap Award seeds.\n\nThe rows under the tiles stay in the same fixed order as the tiles; only the placing number and seeds change.\n\nBackend: a Presets tab holds game, mode (tribe or group), place and seeds. Edited seeds are written with the award, with the game master's name.\n\nTies: if two numbers are edited to match, they share a placing (2nd, 2nd, then 4th).\n\nOpen: real group names; whether a tied pair splits the two places' seeds or keeps the typed number (now: the typed number).\n\nAMAZING RACE: choosing Amazing Race shows a station strip (1 to 9). Each station is scored like a game: tap the finishing order, check seeds, Award seeds. Scored stations are shaded. The race total is the sum of its stations (the sheet keeps a parent row with the 9 stations under it).\n\nRANKING IS NOT STORED: placings are worked out from the seeds each time. Only the seeds are saved, so ties and edits always give the right placing.\n\nBACKEND NEEDS: a Presets tab (game or station, mode tribe/group, place, seeds). Points rows need a mode (tribe or group) and, for group-scored games, one value per group (8). The data now follows tribes with 2 groups each, not 4 groups.\n\nUPDATES FROM THE BACKEND\n- Games open in tribe mode by default (every game is tribe-scored for now). Group mode is still there for games set to group.\n- Group mode shows 'Tribe totals from this game' under the rows: each tribe's two groups added together.\n- Each game shows a status: Scored, Partly scored (e.g. 3 of 9 stations) or Not scored yet. A scored game shows a note: undo the last award before scoring it again.\n- Undo last award adds a reversing entry; nothing is overwritten.\n- Amazing Race shows the sum of the scored stations per tribe.\nStill open: which games are group-scored, real group names.\n\nADJUST POINTS (new): the game dropdown at the top has an Other group with Adjust points. It is for one-off additions or subtractions outside a game. Choose a tribe, Add seeds or Take away seeds, enter how many seeds, and write a reason (required). A preview shows the tribe's seed total before and after. Apply adjustment saves it. Recent adjustments list who, when and why, with Undo last adjustment. Adjustments count in the tribe's seed total (before the fruit bonus) and appear in Tally as an Adjustment. Tribe only for now (not groups).\nBackend: an Adjustments record (day, tribe, signed amount, reason, who, time) and an adjustPoints action.\nOpen: a limit on the size of one adjustment? Do adjustments count before the fruit bonus (now: yes)?",
+   "w": 390,
+   "x": 940,
+   "y": 1970
+  },
+  "n-tally": {
+   "fill": "teal",
+   "text": "TALLY: seed totals and activity\nFor: game masters.\n\nTwo views, switched at the top.\nSeed totals: ranked list with a bar per row. Tribes or Groups chip. Tap a row to open where its seeds came from, game by game. Tribe total = tribe-scored games + both of its groups. Group view counts group-scored games only. Equal totals share a place (3rd, tied).\n\nActivity: newest first, filter All / Seeds / Fruits / Cards. Every award and card play shows time and the game master who entered it. The full card history that the Cards page links to lives here.\n\nBackend: totals are summed from the awards log (Plays tab for cards). Nothing is typed here; this page is read-only.\n\nOpen: do seeds convert into fruits and should a fruit count show here? Can a game master correct an old award from Activity, or only the latest one from Scores (Undo last)?\n\nCARDS AND SEEDS (planned, not yet designed): a card play can change seeds. When a game master logs a play, the panel will show the seed change per tribe (editable before confirming, e.g. Storms: Living Water -5, Spiritual Fervour +15). Tally breakdown gets a Cards line beside the games, so total = games + card changes. Activity shows each card play with its +/- seeds.  Shield plays cancel an attack. Fruit cards (Photosynthesis, Thorn Trap, Fruitful Exchange) change the fruit counts.\nPercentage bases are decided, see the Cards note.\n\nFRUITS: a tribe total = games + daily points + card changes, then the fruit bonus (grapes, apples, watermelons are additive percentages of that subtotal), then finale. Rows show the fruits a tribe holds. Bonus percentages are the sheet's placeholders (grape 5%, apple 3%, watermelon 1%). Group view shows group-scored games only. Ranking is worked out from totals, never stored. Not designed yet: a screen to award fruits per game.\n\nUPDATE: Activity merges game awards, fruit awards and card plays. Totals and the sorted leaderboard come from the same Standings numbers that the Board reads; tied tribes share a rank.\n\nUPDATE: the tribe breakdown has a new line, Adjustments (one-off additions or subtractions from Scores > Adjust points), counted before the fruit bonus. Activity has a new filter, Adjust, with who and why. Card changes now come from plays that have been sent (turn-based play).",
+   "w": 390,
+   "x": 3240,
+   "y": 1140
+  },
+  "n-welcome": {
+   "fill": "teal",
+   "text": "WELCOME (before sign in)\nFor: anyone who opens the app link.\n\nShows the camp logo and the theme verse, Mark 4:20 (World English Bible, public domain), and one button to sign in as a game master. No scores or other data are visible here.\n\nColours: the cream (#ECE5D4) is taken from the logo image so the logo blends in; the same cream is used on the sign in screen. The working screens use the off-white.\n\nThe Board is not public: it needs a sign in like every other page.\n\nOpen: exact translation of the verse; logo may need a transparent-background version.",
+   "w": 390,
+   "x": 0,
+   "y": 884
   }
  },
  "order": [
@@ -179,6 +252,7 @@
   "CardsDesktop.dc.html",
   "CardsSelected.dc.html",
   "CardsResponse.dc.html",
+  "CardsFruit.dc.html",
   "Tally.dc.html",
   "Fruits.dc.html",
   "Board.dc.html",
@@ -190,70 +264,6 @@
   "CardSheet1.dc.html",
   "CardSheet2.dc.html"
  ],
- "notes": {
-  "n-scores": {
-   "x": 940,
-   "y": 1970,
-   "w": 390,
-   "fill": "teal",
-   "text": "SCORES: award a segment\nFor: game masters.\n\nWho/what: 4 tribes, each with 2 groups. A game is scored by tribe (4 placings) or by group (8 placings); the game master picks with the toggle.\n\nFlow: pick the game, choose 4 tribes or 8 groups with the toggle at the top (a game may be scored either way), tap in finishing order, seeds fill in from the preset, tap Award seeds.\n\nThe rows under the tiles stay in the same fixed order as the tiles; only the placing number and seeds change.\n\nBackend: a Presets tab holds game, mode (tribe or group), place and seeds. Edited seeds are written with the award, with the game master's name.\n\nTies: if two numbers are edited to match, they share a placing (2nd, 2nd, then 4th).\n\nOpen: real group names; whether a tied pair splits the two places' seeds or keeps the typed number (now: the typed number).\n\nAMAZING RACE: choosing Amazing Race shows a station strip (1 to 9). Each station is scored like a game: tap the finishing order, check seeds, Award seeds. Scored stations are shaded. The race total is the sum of its stations (the sheet keeps a parent row with the 9 stations under it).\n\nRANKING IS NOT STORED: placings are worked out from the seeds each time. Only the seeds are saved, so ties and edits always give the right placing.\n\nBACKEND NEEDS: a Presets tab (game or station, mode tribe/group, place, seeds). Points rows need a mode (tribe or group) and, for group-scored games, one value per group (8). The data now follows tribes with 2 groups each, not 4 groups.\n\nUPDATES FROM THE BACKEND\n- Games open in tribe mode by default (every game is tribe-scored for now). Group mode is still there for games set to group.\n- Group mode shows 'Tribe totals from this game' under the rows: each tribe's two groups added together.\n- Each game shows a status: Scored, Partly scored (e.g. 3 of 9 stations) or Not scored yet. A scored game shows a note: undo the last award before scoring it again.\n- Undo last award adds a reversing entry; nothing is overwritten.\n- Rocky Ground: a tribe with an active flag shows a banner here and its preset seeds are already halved (factor 0.5; rounding rule open). Seeds stay editable.\n- Amazing Race shows the sum of the scored stations per tribe.\nStill open: which games are group-scored, Rocky Ground rounding, real group names, percentage-card base.\n\nADJUST POINTS (new): the game dropdown at the top has an Other group with Adjust points. It is for one-off additions or subtractions outside a game. Choose a tribe, Add seeds or Take away seeds, enter how many seeds, and write a reason (required). A preview shows the tribe's seed total before and after. Apply adjustment saves it. Recent adjustments list who, when and why, with Undo last adjustment. Adjustments count in the tribe's seed total (before the fruit bonus) and appear in Tally as an Adjustment. Tribe only for now (not groups).\nBackend: an Adjustments record (day, tribe, signed amount, reason, who, time) and an adjustPoints action.\nOpen: a limit on the size of one adjustment? Do adjustments count before the fruit bonus (now: yes)?"
-  },
-  "n-gate": {
-   "x": 470,
-   "y": 920,
-   "w": 390,
-   "fill": "teal",
-   "text": "SIGN IN\nFor: game masters.\n\nUsername plus a 4-digit PIN. Usernames are a list kept in a Users tab of the backend sheet (username, display name). For testing every game master shares one common PIN; each game master gets their own later, kept in the same tab.\n\nThe username and PIN are checked on the server, not just on the screen. The username is stamped on every score or card change.\n\nWrong PIN: the dots turn red with a message; the Sign in button stays off until the PIN matches.\n\nThe projector Board also needs a sign in now. A game master signs in on the projector device. The token lasts 5 days, so one sign in covers the whole camp, projector included.\n\nDECIDED: the server gives a token valid for 5 days (120 hours) from sign in, for everyone. A lost phone stays signed in for those 5 days, so an organizer must be able to switch a user off (an inactive user is refused at once). Wrong PIN shows the tries left (10 in all). After 10 wrong PINs the account is locked until an organizer clears it in the sheet (no timer), and the screen shows: This account is locked. Ask an organizer to unlock it. Locked and expired states are the two extra artboards below.\nSESSION EXPIRED: if a save fails because the token has run out, go back to Sign in with a notice and keep whatever the game master was entering, so an award is not lost. After signing in they return to where they were.\n\nHow the app calls the backend: writes are a POST to the Apps Script address with Content-Type text/plain and a JSON text body (action, token and the data). No custom headers; the token goes in the body. The Board read also needs the token now. Replies are JSON text that the app parses."
-  },
-  "n-cards": {
-   "x": 1410,
-   "y": 2700,
-   "w": 390,
-   "fill": "teal",
-   "text": "CARDS: turn-based play\nFor: game masters, on a phone or a computer.\n\nNEW GAMEPLAY (replaces hands, draws and rounds submitted together): the cards are physical. Tribes draw and hold them by hand. The app does not know who holds what, so there is no draw button, no hand and no change cards. At the end of each day the tribes play their cards in up to 3 rounds. The turn order is NOT fixed and there is NO pass. The game master sets the round by hand, taps which tribe is playing, enters the play and sends it straight away.\n\nHow it works: the top shows the round (1 to 3, tap a pill to change it) and four tribe tiles showing what each has played this round. Tap the tribe that is playing, then tap the card from the list of 13 (filter All, Power, Attack), pick a target if the card needs one, check the seed changes (every number is editable), tap Send this play. A tribe that does not play just has no play that round. After sending, the next tribe that has not played is selected. Undo last play takes back the most recent play.\n\nDefence: Shield of Faith and Reap What You Sow are the defensive cards (Reap also asks which team gets the same attack). When one is chosen, the panel asks \"Which attack is it answering?\" and lists the attacks that hit that tribe and have not been answered yet (the latest is already selected). The suggested seeds give back what the attack took (and take it off the attacker). It does not count as that tribe's play for the round. If nothing has hit the tribe, the play is recorded with no seed change.\n\nCards earned from games: tribes can hold more than 3 cards by the end of the day. This does not change this page because the app does not track what tribes hold. It only records what is played. Normally a tribe plays one card per round.\n\nBackend: one row per play (day, round, tribe, card, target, the attack it answers if any, who entered it, time) and one effect row per affected tribe. Plays take effect when sent. No Hands or draw. Undo voids the last play.\n\nPlaceholders: seed rules (Bird Is Hungry 5%, Soil 5/10/15%, Storms 15 from each other tribe, Rains of Blessings +8 each, Living Waters gives back 50% of seeds lost to attacks today, Photosynthesis -20 seeds, Small Wither -10%) are suggestions on the tribe's current seeds excluding fruits. Thorn Trap and Fruitful Exchange are recorded only because the app cannot move fruits yet.\n\nWording: all 13 cards are final (from the print PDF). The card text says team; the app screens say tribe.\n\nOPEN: how do fruit changes from cards (Photosynthesis, Thorn Trap, Fruitful Exchange) get recorded? What happens to the Rocky Ground flag banner on Scores now that the card is gone? Can a game master change a play already sent, or only undo the last one?\nDECIDED: percentages for Soil cards and Bird Is Hungry use the tribe's current seeds excluding fruits (fruits are an overall multiplier on the final total). No fixed order, no pass, rounds set by hand. Storms and Bird Is Hungry take seeds directly from the other tribes."
-  },
-  "n-welcome": {
-   "x": 0,
-   "y": 884,
-   "w": 390,
-   "fill": "teal",
-   "text": "WELCOME (before sign in)\nFor: anyone who opens the app link.\n\nShows the camp logo and the theme verse, Mark 4:20 (World English Bible, public domain), and one button to sign in as a game master. No scores or other data are visible here.\n\nColours: the cream (#ECE5D4) is taken from the logo image so the logo blends in; the same cream is used on the sign in screen. The working screens use the off-white.\n\nThe Board is not public: it needs a sign in like every other page.\n\nOpen: exact translation of the verse; logo may need a transparent-background version."
-  },
-  "n-tally": {
-   "x": 3240,
-   "y": 1140,
-   "w": 390,
-   "fill": "teal",
-   "text": "TALLY: seed totals and activity\nFor: game masters.\n\nTwo views, switched at the top.\nSeed totals: ranked list with a bar per row. Tribes or Groups chip. Tap a row to open where its seeds came from, game by game. Tribe total = tribe-scored games + both of its groups. Group view counts group-scored games only. Equal totals share a place (3rd, tied).\n\nActivity: newest first, filter All / Seeds / Fruits / Cards. Every award and card play shows time and the game master who entered it. The full card history that the Cards page links to lives here.\n\nBackend: totals are summed from the awards log (Plays tab for cards). Nothing is typed here; this page is read-only.\n\nOpen: do seeds convert into fruits and should a fruit count show here? Can a game master correct an old award from Activity, or only the latest one from Scores (Undo last)?\n\nCARDS AND SEEDS (planned, not yet designed): a card play can change seeds. When a game master logs a play, the panel will show the seed change per tribe (editable before confirming, e.g. Storms: Living Water -5, Spiritual Fervour +15). Tally breakdown gets a Cards line beside the games, so total = games + card changes. Activity shows each card play with its +/- seeds. Rocky Ground flags the target's next award on Scores. Shield plays cancel an attack. Fruit-only cards (Small Wither, Busy Minds) just log.\nDECISION POINT: base for percentage cards (tribe total or that day's seeds) is open, see the Cards note.\n\nFRUITS: a tribe total = games + daily points + card changes, then the fruit bonus (grapes, apples, watermelons are additive percentages of that subtotal), then finale. Rows show the fruits a tribe holds. Bonus percentages are the sheet's placeholders (grape 5%, apple 3%, watermelon 1%). Group view shows group-scored games only. Ranking is worked out from totals, never stored. Not designed yet: a screen to award fruits per game.\n\nUPDATE: Activity merges game awards, fruit awards and card plays. Totals and the sorted leaderboard come from the same Standings numbers that the Board reads; tied tribes share a rank.\n\nUPDATE: the tribe breakdown has a new line, Adjustments (one-off additions or subtractions from Scores > Adjust points), counted before the fruit bonus. Activity has a new filter, Adjust, with who and why. Card changes now come from plays that have been sent (turn-based play)."
-  },
-  "n-board": {
-   "x": 3720,
-   "y": 2500,
-   "w": 390,
-   "fill": "teal",
-   "text": "BOARD: projector and phone\nFor: game masters. Everyone signs in now, so the Board is no longer a public page. The projector device is signed in by a game master.\n\nBars show seeds per tribe, ranked left to right, with the seed number large above each bar. Equal totals share a place. A strip at the bottom shows the latest event of any kind: a game award, a fruit award, an adjustment or a card play. Each tribe shows its fruits and the bonus in brackets. Same page, two layouts by width: wide (projector) and narrow (phone). Nothing smaller than 20px at 1280 x 720 on the projector.\n\nREFRESH: the Refresh button updates the numbers when tapped.\nLIVE MODE (new): a Live toggle next to Refresh. When on, the Board checks every 6 seconds for new events and updates by itself. It is meant for the card turns at the end of the day, then switched off. It switches itself off after 45 minutes. When off, only the Refresh button updates the Board.\n\nCARD PLAYED OVERLAY (new): when a card play arrives in live mode, the screen darkens and the card swipes in from the right, slowing to rest in the middle. \"Round 2 of 3\" shows small at the top. The tribe's name and colour appear above the card (\"Living Water plays\"), the target and seed changes below. It stays for about 10 seconds (decided), or until tapped, then fades. There is no pass, so nothing shows for a tribe that does not play. Several plays arriving together are shown one after another. Reduced motion: the card appears without the swipe. Only plays that happen while Live is on are shown, never old ones when the page loads.\n\nMENU (new): a small pull tab sits at the bottom centre. Tap it to slide up the menu bar (Scores, Cards, Games, Tally, Board). It closes by itself after a few seconds or when the tab is tapped again. The tab is white with a thin border so it joins the bar. On the projector it is a little fainter.\n\nOpen: show standings live all the time, or let game masters hide them for a final-night reveal? Show groups on the board too? "
-  },
-  "n-expired": {
-   "x": 900,
-   "y": 1560,
-   "w": 390,
-   "fill": "teal",
-   "text": "SIGN IN: session expired\nShown when a save fails because the 5 day token has run out. The notice at the top says what happened and that nothing entered is lost. Username is filled in. After signing in the game master returns to the screen they were on, with their entries intact."
-  },
-  "n-locked": {
-   "x": 900,
-   "y": 2640,
-   "w": 390,
-   "fill": "teal",
-   "text": "SIGN IN: account locked\nShown after 10 wrong PINs. The keypad is off and the message says to ask an organizer. An organizer clears the lock in the sheet; there is no timer."
-  },
-  "n-fruits": {
-   "x": 5080,
-   "y": 1540,
-   "w": 390,
-   "fill": "teal",
-   "text": "FRUITS: award fruit\nFor: game masters. Reached from Scores (Award fruit for this game). Back link returns to Scores.\n\nTwo ways to award:\n1. One award: pick the game, the tribe, the fruit (grape, apple, watermelon) and how many. A line shows the tribe's fruit bonus before and after, and the new total, so the game master sees the effect before confirming. Award fruit saves it.\n2. Day 4 categories: pick a category (Spiritual Engagement, Cheers & Energy, Discipline), tap the tribes from best to worst. 1st gets a grape, 2nd an apple, 3rd a watermelon, last gets none. Award fruits saves the three awards at once.\n\nRecent fruit awards list the latest, with time and who entered them. Undo last fruit award adds a reversing entry; nothing is overwritten.\n\nFruits belong to a tribe. They are percentage bonuses on the tribe's total, no seeds. Bonuses shown are placeholders (grape 5%, apple 3%, watermelon 1%).\n\nBackend: one row per award in the Fruits log (time, day, game, tribe, fruit, count, entered by, note). Day 4 writes three rows. Tally, Board and Standings read these rows.\n\nOpen: which games besides Day 4 give fruit and by what rule; a cap per tribe or per day; ties in a Day 4 category (equal placings share a fruit or not); whether the game master can change the fruit given for a place."
-  }
- },
- "designSystems": []
+ "pages": [],
+ "title": "Seed Game Scorekeeper (game masters)"
 }

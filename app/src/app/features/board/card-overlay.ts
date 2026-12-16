@@ -14,8 +14,9 @@ import {
 } from '@angular/core';
 import { Observable, Subscription } from 'rxjs';
 import { cardDefsFromJson } from '../../core/cards';
-import { CardDef, LiveEvent, LivePlay } from '../../core/types';
+import { CardDef, Fruit, LiveEvent, LivePlay } from '../../core/types';
 import { signedSeeds } from '../../shared/format';
+import { fruitChange } from '../../domain/card-play';
 import { CardFace } from '../../shared/card-face';
 import { TribeColorPipe } from '../../shared/tribe-color.pipe';
 import { OverlayQueue } from './overlay-queue';
@@ -75,9 +76,14 @@ export class CardOverlay implements OnDestroy {
   protected readonly seedLine = computed(() => {
     const s = this.queue.current();
     if (!s) return '';
-    const moved = s.play.effects.filter((e) => e.seeds !== 0);
-    if (moved.length) return moved.map((e) => `${this.name(e.tribeId)} ${signedSeeds(e.seeds)} seeds`).join(', ');
-    return 'No seeds move';
+    // "Living Water +20 seeds, Firm Foundation −20 seeds"; fruit cards add "Mighty Wind +1 apple".
+    const parts = [
+      ...s.play.effects.filter((e) => e.seeds !== 0).map((e) => `${this.name(e.tribeId)} ${signedSeeds(e.seeds)} seeds`),
+      ...s.play.effects
+        .filter((e) => e.fruit && e.fruitDelta)
+        .map((e) => `${this.name(e.tribeId)} ${fruitChange(e.fruitDelta as number, e.fruit as Fruit)}`),
+    ];
+    return parts.length ? parts.join(', ') : 'No seeds move';
   });
 
   constructor() {

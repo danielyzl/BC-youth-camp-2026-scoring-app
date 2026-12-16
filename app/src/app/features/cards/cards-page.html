@@ -30,7 +30,7 @@
         </div>
         <div class="stack-8">
           <span class="label">Who is playing?</span>
-          <app-tribe-choice label="Who is playing?" [options]="whoTiles()" [selected]="who()" (picked)="pickWho($event)" />
+          <app-choice-tiles label="Who is playing?" [options]="whoTiles()" [selected]="who()" (picked)="pickWho($event)" />
         </div>
       </section>
 
@@ -64,7 +64,7 @@
             @if (needsTarget() && !responding()) {
               <div class="stack-8">
                 <span class="label">{{ d.targetType === 'pick' ? 'Choose the tribe that shares the blessing.' : 'Choose the tribe it is aimed at.' }}</span>
-                <app-tribe-choice [label]="'Target for ' + d.card" [options]="targetTiles()" [selected]="target()"
+                <app-choice-tiles [label]="'Target for ' + d.card" [options]="targetTiles()" [selected]="target()"
                   [compact]="true" (picked)="pickTarget($event)" />
               </div>
             }
@@ -85,14 +85,32 @@
             @if (needsTarget() && responding()) {
               <div class="stack-8">
                 <span class="label">Choose the tribe that receives the same attack.</span>
-                <app-tribe-choice [label]="'Target for ' + d.card" [options]="targetTiles()" [selected]="target()"
+                <app-choice-tiles [label]="'Target for ' + d.card" [options]="targetTiles()" [selected]="target()"
                   [compact]="true" (picked)="pickTarget($event)" />
               </div>
             }
 
-            @if (suggestion()) {
+            @if (takeTiles().length) {
+              <div class="stack-8">
+                <span class="label">{{ takeHint() }}</span>
+                <app-choice-tiles [label]="takeHint()" [options]="takeTiles()" [selected]="takeChosen()"
+                  [compact]="true" (picked)="pickTake($event)" />
+              </div>
+            }
+            @if (giveTiles().length) {
+              <div class="stack-8">
+                <span class="label">Which fruit do you give?</span>
+                <app-choice-tiles label="Which fruit do you give?" [options]="giveTiles()" [selected]="giveChosen()"
+                  [compact]="true" (picked)="pickGive($event)" />
+              </div>
+            }
+            @if (fruitBlock()) {
+              <p class="msg-error" role="alert">{{ fruitBlock() }}</p>
+            }
+
+            @if (showChanges()) {
               <div class="lines">
-                <span class="label">Seed changes</span>
+                <span class="label">{{ changesTitle() }}</span>
                 <span class="hint small">{{ note() }}</span>
                 @for (l of lines(); track l.tribeId) {
                   <div class="line">
@@ -105,6 +123,13 @@
                     </span>
                     <input type="number" inputmode="numeric" step="1" [attr.aria-label]="'Seeds for ' + l.name"
                       [class.edited]="l.edited" [value]="l.value" (input)="edit(l.tribeId, value($event))" />
+                  </div>
+                }
+                @for (f of fruitLines(); track f.key) {
+                  <div class="line">
+                    <span class="swatch swatch-sm" [style.background]="f.tribeId | tribeColor"></span>
+                    <strong class="line-name">{{ f.name }}</strong>
+                    <strong>{{ f.text }}</strong>
                   </div>
                 }
               </div>

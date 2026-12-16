@@ -108,9 +108,32 @@ button,input,select{font-family:inherit}
 </sc-if>
 </div>
 </sc-if>
+<sc-if value="{{ showTake }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 15px; font-weight: 700">{{ takeHint }}</span>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{ takeOpts }}" as="x" hint-placeholder-count="2">
+<button type="button" onClick="{{ x.tap }}" aria-pressed="{{ x.on }}" style="min-height: 52px; box-sizing: border-box; border-radius: 14px; padding: 6px 14px; text-align: left; display: flex; flex-direction: column; justify-content: center; cursor: pointer; border: {{ x.border }}; background: #FFFFFF; color: #1D2318"><span style="font-size: 16px; font-weight: 700; line-height: 1.15">{{ x.name }}</span><span style="font-size: 13px; color: #5A6354">{{ x.sub }}</span></button>
+</sc-for>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{ showGive }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 15px; font-weight: 700">{{ giveHint }}</span>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{ giveOpts }}" as="x" hint-placeholder-count="2">
+<button type="button" onClick="{{ x.tap }}" aria-pressed="{{ x.on }}" style="min-height: 52px; box-sizing: border-box; border-radius: 14px; padding: 6px 14px; text-align: left; display: flex; flex-direction: column; justify-content: center; cursor: pointer; border: {{ x.border }}; background: #FFFFFF; color: #1D2318"><span style="font-size: 16px; font-weight: 700; line-height: 1.15">{{ x.name }}</span><span style="font-size: 13px; color: #5A6354">{{ x.sub }}</span></button>
+</sc-for>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{ fruitBlocked }}" hint-placeholder-val="{{ false }}">
+<p role="status" style="margin: 0; padding: 12px 14px; border-radius: 12px; border: 2px solid #B3321F; font-size: 15px; line-height: 1.35; font-weight: 600; color: #B3321F; background: #FFFFFF">{{ fruitBlockMsg }}</p>
+</sc-if>
 <sc-if value="{{ showLines }}" hint-placeholder-val="{{ true }}">
 <div style="display: flex; flex-direction: column; gap: 2px">
-<span style="font-size: 15px; font-weight: 700">Seed changes</span>
+<span style="font-size: 15px; font-weight: 700">{{ changesTitle }}</span>
 <span style="font-size: 14px; line-height: 1.35; color: {{ noteColor }}">{{ note }}</span>
 <sc-for list="{{ lines }}" as="l" hint-placeholder-count="2">
 <div style="display: flex; flex-direction: column; gap: 6px; padding: 8px 0; border-top: 1px solid #D9DDD0; margin-top: 6px">
@@ -119,6 +142,13 @@ button,input,select{font-family:inherit}
 <span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 700">{{ l.name }}</span><span style="font-size: 13px; color: #5A6354">{{ l.sub }}</span></span>
 <input type="number" inputmode="numeric" aria-label="{{ l.aria }}" value="{{ l.val }}" onChange="{{ l.setVal }}" style="width: 88px; height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 10px; border: {{ l.border }}; background: #FFFFFF; color: #1D2318; font-size: 17px; font-weight: 700">
 </div>
+</div>
+</sc-for>
+<sc-for list="{{ fruitLines }}" as="f" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 4px 0; border-top: 1px solid #D9DDD0; margin-top: 6px">
+<span style="width: 10px; height: 28px; box-sizing: border-box; border-radius: 5px; flex-shrink: 0; background: {{ f.bg }}; border: 2px solid {{ f.edge }}"></span>
+<span style="flex: 1; min-width: 0; font-size: 15px; font-weight: 700">{{ f.name }}</span>
+<span style="font-size: 16px; font-weight: 800">{{ f.text }}</span>
 </div>
 </sc-for>
 </div>
@@ -189,13 +219,14 @@ button,input,select{font-family:inherit}
 
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"wide":{"editor":"boolean","default":false},"selected":{"editor":"boolean","default":false},"response":{"editor":"boolean","default":false},"$preview":{"width":390,"height":2750}}'>
+<script type="text/x-dc" data-dc-script data-props='{"wide":{"editor":"boolean","default":false},"selected":{"editor":"boolean","default":false},"response":{"editor":"boolean","default":false},"fruit":{"editor":"boolean","default":false},"$preview":{"width":390,"height":2750}}'>
 class Component extends DCLogic {
 renderVals() {
 const INK = '#1D2318';
 const wide = !!this.props.wide;
 const preselect = !!this.props.selected;
 const respDemo = !!this.props.response;
+const fruitDemo = !!this.props.fruit;
 const TRIBES = [
 { id: 1, name: 'Spiritual Fervour', color: '#D2573F', fg: '#FFFFFF', edge: '#D2573F' },
 { id: 2, name: 'Living Water', color: '#2D4A9C', fg: '#FFFFFF', edge: '#2D4A9C' },
@@ -221,6 +252,9 @@ const CARDS = [
 ];
 const FLAG = {};
 const TOT = { 1: 370, 2: 490, 3: 380, 4: 408 };
+const TODAY = { 1: 120, 2: 150, 3: 100, 4: 90 };
+const FRUIT0 = { 1: { grape: 0, apple: 1, watermelon: 0 }, 2: { grape: 1, apple: 1, watermelon: 0 }, 3: { grape: 0, apple: 0, watermelon: 1 }, 4: { grape: 2, apple: 0, watermelon: 0 } };
+const FRUITS = [{ id: 'grape', name: 'Grape', bonus: '5%' }, { id: 'apple', name: 'Apple', bonus: '3%' }, { id: 'watermelon', name: 'Watermelon', bonus: '1%' }];
 const SOIL = { goodsoil: 0.05, bettersoil: 0.1, bestsoil: 0.15 };
 const HITS = ['bird', 'thorn', 'fruitful', 'storms', 'wither'];
 const card = (id) => CARDS.find((c) => c.id === id);
@@ -232,7 +266,7 @@ const tgtWord = { none: '', pick: 'Pick a tribe', other: 'Another tribe', all: '
 
 const st = this.state || {};
 const DEMO = [
-{ round: 1, team: 1, card: 'goodsoil', target: 0, delta: 'Spiritual Fervour +19', effects: [{ t: 1, v: 19 }], time: '17:05' },
+{ round: 1, team: 1, card: 'goodsoil', target: 0, delta: 'Spiritual Fervour +6', effects: [{ t: 1, v: 6 }], time: '17:05' },
 { round: 1, team: 2, card: 'rains', target: 3, delta: 'Living Water +8, Mighty Wind +8', effects: [{ t: 2, v: 8 }, { t: 3, v: 8 }], time: '17:09' },
 { round: 1, team: 4, card: 'storms', target: 'all', delta: 'Firm Foundation +45, others −15 each', effects: [{ t: 4, v: 45 }, { t: 1, v: -15 }, { t: 2, v: -15 }, { t: 3, v: -15 }], time: '17:16' },
 { round: 2, team: 1, card: 'bird', target: 3, delta: 'Spiritual Fervour +19, Mighty Wind −19', effects: [{ t: 1, v: 19 }, { t: 3, v: -19 }], time: '17:24' }
@@ -244,12 +278,12 @@ const sentNote = st.sentNote || '';
 const inRound = plays.filter((p) => p.round === round && !p.resp);
 const played = (tid) => inRound.find((p) => p.team === tid);
 const firstOpen = TRIBES.find((t) => !played(t.id));
-const who = st.who !== undefined ? st.who : (respDemo ? 3 : (firstOpen ? firstOpen.id : 1));
+const who = st.who !== undefined ? st.who : (fruitDemo ? 2 : respDemo ? 3 : (firstOpen ? firstOpen.id : 1));
 const me = tribe(who);
-const cardId = st.card !== undefined ? st.card : (respDemo ? 'shield' : preselect ? 'bird' : '');
-const target = st.target !== undefined ? st.target : (preselect ? 4 : 0);
+const cardId = st.card !== undefined ? st.card : (fruitDemo ? 'fruitful' : respDemo ? 'shield' : preselect ? 'bird' : '');
+const target = st.target !== undefined ? st.target : (fruitDemo ? 1 : preselect ? 4 : 0);
 const edits = st.edits || {};
-const reset = { card: '', target: 0, edits: {}, respTo: undefined };
+const reset = { card: '', target: 0, edits: {}, respTo: undefined, take: '', give: '' };
 const RESPONDERS = ['shield', 'reap'];
 const resp = RESPONDERS.indexOf(cardId) > -1;
 
@@ -290,8 +324,8 @@ lines.push({ t: who2, v: 15 * others.length });
 others.forEach((t) => lines.push({ t, v: -15 }));
 note = 'Takes 15 seeds from each other tribe. A tribe that answers with Shield of Faith is recorded as a response.';
 } else if (SOIL[cid]) {
-lines.push({ t: who2, v: Math.round(TOT[who2] * SOIL[cid]) });
-note = 'Gains ' + Math.round(SOIL[cid] * 100) + '% of the tribe seeds before fruit bonus.';
+lines.push({ t: who2, v: Math.round(TODAY[who2] * SOIL[cid]) });
+note = 'Gains ' + Math.round(SOIL[cid] * 100) + '% of the ' + TODAY[who2] + ' seeds ' + tribe(who2).name + ' earned today.';
 } else if (cid === 'rains') {
 lines.push({ t: who2, v: 8 }, { t: tgt, v: 8 });
 note = 'Both tribes gain 8 seeds.';
@@ -301,20 +335,46 @@ lines.push({ t: who2, v: Math.round(lost / 2) });
 note = lost ? 'Gives back half of the ' + lost + ' seeds ' + tribe(who2).name + ' lost to attacks today.' : tribe(who2).name + ' has lost no seeds to attacks today. Recorded only.';
 } else if (cid === 'photosynthesis') {
 lines.push({ t: who2, v: -20 });
-note = 'Takes 20 seeds. Add the 1 fruit on the Fruits screen (fruit changes from cards are not linked yet).';
+note = 'Takes 20 seeds and gives 1 grape (the highest fruit, fixed for now).';
 } else if (cid === 'wither') {
-lines.push({ t: tgt, v: -Math.round(0.1 * TOT[tgt]) });
-note = 'Takes 10% of ' + tribe(tgt).name + "'s seeds (placeholder: the card says seeds earned today; the base is not confirmed).";
+lines.push({ t: tgt, v: -Math.round(0.1 * TODAY[tgt]) });
+note = 'Takes 10% of the ' + TODAY[tgt] + ' seeds ' + tribe(tgt).name + ' earned today.';
 } else if (cid === 'thorn' || cid === 'fruitful') {
-note = 'Recorded. No seed change. Move the fruit by hand (fruit moves from cards are not linked yet).';
+note = 'No seeds move. The fruit changes are listed below.';
 } else {
 note = 'Recorded. No seed change.';
 }
 return { lines, note };
 };
 
+const fruitNow = (tid) => {
+const f = { ...FRUIT0[tid] };
+plays.forEach((p) => (p.fruit || []).forEach((x) => { if (x.t === tid) f[x.f] += x.v; }));
+return f;
+};
+const fname = (id) => FRUITS.find((x) => x.id === id).name.toLowerCase();
+const heldBy = (tid) => FRUITS.filter((x) => fruitNow(tid)[x.id] > 0);
+const onlyOne = (arr, cur) => (arr.some((x) => x.id === cur) ? cur : (arr.length === 1 ? arr[0].id : ''));
+const isThorn = cardId === 'thorn', isSwap = cardId === 'fruitful', isPhoto = cardId === 'photosynthesis';
+const takeOptsRaw = (isThorn || isSwap) && target ? heldBy(target) : [];
+const giveOptsRaw = isSwap && target ? heldBy(me.id) : [];
+const take = onlyOne(takeOptsRaw, st.take);
+const give = onlyOne(giveOptsRaw, st.give);
+let fruitBlockMsg = '';
+if ((isThorn || isSwap) && target && takeOptsRaw.length === 0) fruitBlockMsg = tribe(target).name + ' has no fruit to ' + (isThorn ? 'steal.' : 'swap.') + ' This play cannot be sent.';
+else if (isSwap && target && giveOptsRaw.length === 0) fruitBlockMsg = me.name + ' has no fruit to give. This play cannot be sent.';
+else if (isPhoto && TOT[me.id] < 20) fruitBlockMsg = me.name + ' needs at least 20 seeds for Photosynthesis. This play cannot be sent.';
+let fruitEffects = [];
+if (isPhoto) fruitEffects = [{ t: me.id, f: 'grape', v: 1 }];
+if (isThorn && take) fruitEffects = [{ t: target, f: take, v: -1 }, { t: me.id, f: take, v: 1 }];
+if (isSwap && take && give) fruitEffects = [{ t: me.id, f: give, v: -1 }, { t: target, f: give, v: 1 }, { t: target, f: take, v: -1 }, { t: me.id, f: take, v: 1 }];
+const takeOpts = takeOptsRaw.map((x) => { const on = take === x.id; return { name: x.name + ' (' + x.bonus + ')', sub: tribe(target).name + ' holds ' + fruitNow(target)[x.id], on, border: on ? '3px solid #1D2318' : '1.5px solid #D9DDD0', tap: () => this.setState({ take: x.id }) }; });
+const giveOpts = giveOptsRaw.map((x) => { const on = give === x.id; return { name: x.name + ' (' + x.bonus + ')', sub: me.name + ' holds ' + fruitNow(me.id)[x.id], on, border: on ? '3px solid #1D2318' : '1.5px solid #D9DDD0', tap: () => this.setState({ give: x.id }) }; });
+const fruitMissing = (isThorn && !take) || (isSwap && (!take || !give));
+const fruitLines = fruitEffects.map((x) => ({ name: tribe(x.t).name, bg: tribe(x.t).color, edge: tribe(x.t).edge, text: (x.v > 0 ? '+' : '\u2212') + Math.abs(x.v) + ' ' + fname(x.f) }));
+const fruitText = fruitEffects.map((x) => tribe(x.t).name + ' ' + (x.v > 0 ? '+' : '\u2212') + Math.abs(x.v) + ' ' + fname(x.f)).join(', ');
 const needsTarget = !!cardId && (card(cardId).target === 'pick' || card(cardId).target === 'other');
-const ready = !!cardId && (!needsTarget || !!target);
+const ready = !!cardId && (!needsTarget || !!target) && !fruitBlockMsg && !fruitMissing;
 const calcd = ready ? calc(cardId, me.id, target) : { lines: [], note: '' };
 const lines = calcd.lines.map((l) => {
 const t = tribe(l.t);
@@ -331,7 +391,7 @@ setVal: (ev) => this.setState({ edits: { ...edits, [key]: ev.target.value } })
 const sel = cardId ? card(cardId) : null;
 const targets = TRIBES.filter((t) => t.id !== me.id).map((t) => {
 const on = target === t.id;
-return { name: t.name, pressed: on, edge: t.edge, bg: on ? t.color : '#FFFFFF', fg: on ? t.fg : INK, tap: () => this.setState({ target: on ? 0 : t.id, edits: {} }) };
+return { name: t.name, pressed: on, edge: t.edge, bg: on ? t.color : '#FFFFFF', fg: on ? t.fg : INK, tap: () => this.setState({ target: on ? 0 : t.id, edits: {}, take: '', give: '' }) };
 });
 
 const nextWho = (afterPlays, rnd) => {
@@ -341,7 +401,7 @@ return f ? f.id : me.id;
 };
 const send = () => {
 const parts = lines.filter((l) => l.v !== 0).map((l) => l.name + ' ' + signed(l.v));
-const entry = { round, team: me.id, card: cardId, target: sel.target === 'all' ? 'all' : (target || 0), delta: parts.join(', '), effects: lines.map((l) => ({ t: l.t, v: l.v })), resp, respTo: resp && attacks.length ? respTo : undefined, time: '17:31' };
+const entry = { round, team: me.id, card: cardId, target: sel.target === 'all' ? 'all' : (target || 0), delta: parts.concat(fruitText ? [fruitText] : []).join(', '), fruit: fruitEffects, effects: lines.map((l) => ({ t: l.t, v: l.v })), resp, respTo: resp && attacks.length ? respTo : undefined, time: '17:31' };
 const after = [...plays, entry];
 this.setState({ plays: after, ...reset, who: nextWho(after, round), sentNote: 'Sent: ' + me.name + (resp ? ' responded with ' : ' played ') + sel.name + '.' });
 };
@@ -391,7 +451,10 @@ hasCard: !!cardId, selName: sel ? sel.name : '', selText: sel ? sel.text : '', s
 panelTitle: sel ? (resp ? me.name + ' responds with ' + sel.name : me.name + ' plays ' + sel.name) : '',
 needsTarget, targetHint: sel && sel.target === 'pick' ? 'Choose the tribe that shares the blessing.' : 'Choose the tribe it is aimed at.', targets,
 showLines: ready, lines, note: calcd.note, noteColor: '#3C4436',
-canSend: ready, cannotSend: !ready, sendWhy: 'Choose a tribe first', send,
+canSend: ready, cannotSend: !ready, sendWhy: fruitBlockMsg ? 'Cannot send this play' : (fruitMissing ? 'Choose a fruit first' : 'Choose a tribe first'), send,
+showTake: takeOpts.length > 0, takeOpts, takeHint: isThorn ? 'Which fruit does ' + (target ? tribe(target).name : 'the tribe') + ' lose?' : 'Which fruit do you take?',
+showGive: giveOpts.length > 0, giveOpts, giveHint: 'Which fruit do you give?',
+fruitBlocked: !!fruitBlockMsg, fruitBlockMsg, fruitLines, changesTitle: fruitEffects.length ? 'Seed and fruit changes' : 'Seed changes',
 clearCard: () => this.setState({ ...reset }),
 filters, tiles, recent,
 undo: () => { const p = plays.slice(0, -1); this.setState({ plays: p, ...reset, sentNote: '' }); }

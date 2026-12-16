@@ -5,7 +5,7 @@
 
 <div class="field">
   <span class="label" id="adj-tribe">Which tribe?</span>
-  <app-tribe-choice label="Which tribe?" [options]="tiles()" [selected]="tribeId()" (picked)="pickTribe($event)" />
+  <app-choice-tiles label="Which tribe?" [options]="tiles()" [selected]="tribeId()" (picked)="pickTribe($event)" />
 </div>
 
 <div class="field">

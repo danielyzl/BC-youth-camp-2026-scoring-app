@@ -3,14 +3,14 @@ import { environment } from '../../../environments/environment';
 import { computeTotals } from '../../domain/totals';
 import { competitionRanks } from '../../domain/placings';
 import { signedSeeds } from '../../shared/format';
-import { suggestEffects } from '../../domain/card-play';
+import { cardIdOf } from '../cards';
+import { FRUITS, PHOTOSYNTHESIS_COST, fruitChange, suggestEffects, toEffects } from '../../domain/card-play';
 import {
   ACTIONS,
   ActivityEntry,
   ApiErrorBody,
   CardDay,
   CardEffect,
-  CardFlag,
   CardPlay,
   Config,
   ConflictReason,
@@ -106,16 +106,19 @@ export class MockApiAdapter implements ApiAdapter {
     const tribeId = pick(tribes);
     const card = pick(['Bird Is Hungry', 'Storms', 'Small Wither', 'Good Soil', 'Rains of Blessings', 'Photosynthesis']);
     const target = pick(tribes.filter((t) => t !== tribeId));
-    const totals = Object.fromEntries(this.standingsRows().map((t) => [t.tribeId, t.subtotal]));
+    const rows = this.standingsRows();
+    const totals = Object.fromEntries(rows.map((t) => [t.tribeId, t.subtotal]));
+    const today = Object.fromEntries(rows.map((t) => [t.tribeId, t.todaySeeds ?? 0]));
+    const fruit = Object.fromEntries(rows.map((t) => [t.tribeId, this.fruitCounts(t.tribeId)]));
     const def = s.cardDefs.find((d) => d.card === card);
     const needsTarget = def?.targetType === 'pick' || def?.targetType === 'other';
-    const lines = suggestEffects(card, tribeId, needsTarget ? target : null, totals).lines;
+    const sug = suggestEffects(card, tribeId, needsTarget ? target : null, totals, today, fruit);
     return this.playCard(
       {
         tribeId,
         card,
         targetTribeId: needsTarget ? target : undefined,
-        effects: lines.map((l) => ({ ...l, suggestedSeeds: l.seeds })),
+        effects: toEffects(sug.lines.map((l) => ({ ...l, suggestedSeeds: l.seeds })), sug.fruits),
       },
       'demo',
     );
@@ -218,11 +221,7 @@ export class MockApiAdapter implements ApiAdapter {
       games: s.games.map((g) => ({ ...g, scored: this.scored(g.gameId) })),
       presets: s.presets,
       fruitRates: s.fruitRates,
-      rockyGroundFactor: s.rockyGroundFactor,
       cardDefs: s.cardDefs,
-      activeFlags: s.flags
-        .filter((f) => f.status === 'Active')
-        .map(({ flagId, tribeId, type, sourcePlayId }) => ({ flagId, tribeId, type, sourcePlayId })),
       cardRoundsPerDay: s.cardRoundsPerDay,
       tokenHours: s.tokenHours,
     };
@@ -274,6 +273,7 @@ export class MockApiAdapter implements ApiAdapter {
     const games = sumBy('game');
     const daily = sumBy('daily');
     const finale = sumBy('finale');
+    const today = this.todaySeeds();
 
     const rows = s.tribes.map((t) => {
       const cards = s.plays
@@ -284,9 +284,7 @@ export class MockApiAdapter implements ApiAdapter {
       const adjustments = s.adjustments
         .filter((a) => !a.voided && a.tribeId === t.tribeId)
         .reduce((a, x) => a + x.delta, 0);
-      const count = (f: Fruit) =>
-        s.fruits.filter((r) => r.tribeId === t.tribeId && r.fruit === f).reduce((a, r) => a + r.count, 0);
-      const fruits = { grape: count('grape'), apple: count('apple'), watermelon: count('watermelon') };
+      const fruits = this.fruitCounts(t.tribeId);
       const totals = computeTotals(
         {
           games: games[t.tribeId] ?? 0,
@@ -306,6 +304,7 @@ export class MockApiAdapter implements ApiAdapter {
         cards,
         adjustments,
         subtotal: totals.subtotal,
+        todaySeeds: today[t.tribeId] ?? 0,
         grapes: fruits.grape,
         apples: fruits.apple,
         watermelons: fruits.watermelon,
@@ -325,6 +324,27 @@ export class MockApiAdapter implements ApiAdapter {
     // gap: seeds behind the leader (the backend's exact meaning may differ).
     rows.forEach((r, i) => ((r.position = i + 1), (r.gap = leader - r.total)));
     return rows;
+  }
+
+  /** A tribe's fruit: fruit awards plus fruit changes from applied card plays (v1.2). */
+  private fruitCounts(tribeId: string): Record<Fruit, number> {
+    const s = this.state;
+    const out = { grape: 0, apple: 0, watermelon: 0 } as Record<Fruit, number>;
+    for (const r of s.fruits.filter((x) => x.tribeId === tribeId)) out[r.fruit] += r.count;
+    for (const p of s.plays.filter((x) => x.status === 'Applied')) {
+      for (const e of p.effects) if (e.tribeId === tribeId && e.fruit && e.fruitDelta) out[e.fruit] += e.fruitDelta;
+    }
+    return out;
+  }
+
+  /** v1.2 todaySeeds: game seeds and daily points from today's (camp day) games, per tribe. */
+  private todaySeeds(): Record<string, number> {
+    const s = this.state;
+    const out: Record<string, number> = Object.fromEntries(s.tribes.map((t) => [t.tribeId, 0]));
+    for (const g of s.games.filter((x) => x.day === s.day && x.rowType === 'game' && (x.category === 'game' || x.category === 'daily'))) {
+      for (const [t, v] of Object.entries(this.tribePts(g.gameId))) out[t] = (out[t] ?? 0) + v;
+    }
+    return out;
   }
 
   private standings(): Standings {
@@ -386,6 +406,7 @@ export class MockApiAdapter implements ApiAdapter {
       round: s.cardRound[day] ?? 1,
       rounds: s.cardRoundsPerDay,
       plays: s.plays.filter((p) => p.day === day).map(({ day: _d, ...p }) => p),
+      todaySeeds: this.todaySeeds(),
     };
   }
 
@@ -427,17 +448,9 @@ export class MockApiAdapter implements ApiAdapter {
     }
     if (this.activeAward(gameId)) conflict('ALREADY_SCORED', 'Already scored. Undo that award first.');
 
-    const consume = Array.isArray(b['consumeFlags']) ? (b['consumeFlags'] as string[]) : [];
     const awardId = this.id('AW');
     const at = now();
-    for (const flagId of consume) {
-      const f = s.flags.find((x) => x.flagId === flagId && x.status === 'Active');
-      if (f) {
-        f.status = 'Used';
-        f.usedByAwardId = awardId;
-      }
-    }
-    s.awards.push({ awardId, gameId, results: results.map((r) => ({ ...r })), consumeFlags: consume, by: user, at, voided: false });
+    s.awards.push({ awardId, gameId, results: results.map((r) => ({ ...r })), by: user, at, voided: false });
     this.log({ type: 'award', at, by: user, label: `Seeds awarded for ${row.name}`, refId: awardId, day: s.day });
     this.save();
     return {
@@ -508,10 +521,6 @@ export class MockApiAdapter implements ApiAdapter {
       const target = wanted ? live.find((a) => a.awardId === wanted) : live.at(-1);
       if (!target) conflict('NOTHING_TO_UNDO', 'There is nothing to undo.');
       target.voided = true;
-      for (const f of s.flags.filter((x) => x.usedByAwardId === target.awardId)) {
-        f.status = 'Active';
-        delete f.usedByAwardId;
-      }
       const name = s.games.find((g) => g.gameId === target.gameId)?.name ?? target.gameId;
       reversal(`Award undone: ${name}`, target.awardId);
       this.save();
@@ -544,17 +553,8 @@ export class MockApiAdapter implements ApiAdapter {
     if (kind === 'play') {
       const target = s.plays.filter((p) => p.status === 'Applied').at(-1);
       if (!target) conflict('NOTHING_TO_UNDO', 'There is nothing to undo.');
-      const flags = s.flags.filter((f) => f.sourcePlayId === target.playId);
-      if (flags.some((f) => f.status === 'Used')) {
-        conflict('FLAG_ALREADY_USED', 'Its Rocky Ground flag was already used by an award. Undo that award first.');
-      }
+      // Voiding the play takes back its seed and fruit changes (both are counted from applied plays).
       target.status = 'Voided';
-      flags.forEach((f) => (f.status = 'Voided'));
-      // Undoing a response that cancelled a halving brings the halving back.
-      for (const f of s.flags.filter((x) => x.cancelledByPlayId === target.playId)) {
-        f.status = 'Active';
-        delete f.cancelledByPlayId;
-      }
       const entry = s.activity.find((e) => e.type === 'card' && e.refId === target.playId);
       if (entry) entry.voided = true;
       reversal(`Card play undone: ${entry?.label ?? target.card}`, target.playId);
@@ -603,11 +603,31 @@ export class MockApiAdapter implements ApiAdapter {
     if (rawEffects.some((e) => !s.tribes.some((t) => t.tribeId === e.tribeId) || !Number.isInteger(e.seeds))) {
       fail('VALIDATION', 'Seed changes must be whole numbers for known tribes.');
     }
+    if (rawEffects.some((e) => e.fruit !== undefined && (!FRUITS.includes(e.fruit) || !Number.isInteger(e.fruitDelta)))) {
+      fail('VALIDATION', 'A fruit change needs a known fruit and a whole number.');
+    }
     const effects: CardEffect[] = rawEffects.map((e) => {
       const out: CardEffect = { tribeId: e.tribeId, seeds: e.seeds, suggestedSeeds: Number(e.suggestedSeeds ?? e.seeds) };
-      if (e.flag) out.flag = e.flag as CardFlag;
+      if (e.fruit && e.fruitDelta) Object.assign(out, { fruit: e.fruit, fruitDelta: e.fruitDelta });
       return out;
     });
+    const tribeName = (id: string) => s.tribes.find((t) => t.tribeId === id)?.name ?? id;
+    // v1.2 server checks (the app blocks these first): a tribe cannot lose fruit it does not hold,
+    // and Photosynthesis needs at least 20 seeds before the fruit bonus.
+    if (cardIdOf(card) === 'photosynthesis') {
+      const subtotal = this.standingsRows().find((t) => t.tribeId === tribeId)?.subtotal ?? 0;
+      if (subtotal < PHOTOSYNTHESIS_COST) {
+        conflict('NOT_ENOUGH_SEEDS', `${tribe.name} needs at least ${PHOTOSYNTHESIS_COST} seeds for Photosynthesis.`);
+      }
+    }
+    for (const e of effects.filter((x) => x.fruit && (x.fruitDelta ?? 0) < 0)) {
+      const lose = -effects
+        .filter((x) => x.tribeId === e.tribeId && x.fruit === e.fruit && (x.fruitDelta ?? 0) < 0)
+        .reduce((a, x) => a + (x.fruitDelta ?? 0), 0);
+      if (this.fruitCounts(e.tribeId)[e.fruit as Fruit] < lose) {
+        conflict('NO_FRUIT', `${tribeName(e.tribeId)} has no ${e.fruit} to lose.`);
+      }
+    }
 
     const playId = this.id('PL');
     const at = now();
@@ -625,29 +645,23 @@ export class MockApiAdapter implements ApiAdapter {
       effects,
     };
     s.plays.push(row);
-    for (const e of effects) {
-      if (e.flag === 'halve_next_award') {
-        s.flags.push({ flagId: this.id('FL'), tribeId: e.tribeId, type: e.flag, sourcePlayId: playId, status: 'Active' });
-      }
-      if (e.flag === 'cancel_halve_next_award' && original) {
-        const f = s.flags.find((x) => x.sourcePlayId === original.playId && x.tribeId === e.tribeId && x.status === 'Active');
-        if (f) {
-          f.status = 'Voided';
-          f.cancelledByPlayId = playId;
-        }
-      }
-    }
     const name = (id: string | null) => s.tribes.find((t) => t.tribeId === id)?.name ?? '';
-    const label = respondsTo
-      ? `${tribe.name} responded with ${card}`
-      : `${tribe.name} played ${card}${def.targetType === 'all' ? ' on all other tribes' : target ? ` on ${name(target)}` : ''}`;
+    const fruitText = effects
+      .filter((e) => e.fruit && e.fruitDelta)
+      .map((e) => `${name(e.tribeId)} ${fruitChange(e.fruitDelta as number, e.fruit as Fruit)}`)
+      .join(', ');
+    const label =
+      (respondsTo
+        ? `${tribe.name} responded with ${card}`
+        : `${tribe.name} played ${card}${def.targetType === 'all' ? ' on all other tribes' : target ? ` on ${name(target)}` : ''}`) +
+      (fruitText ? ` (${fruitText})` : '');
     const livePlay: LivePlay = {
       playId,
       tribeId,
       card,
       targetTribeId: target,
       blockedBy: null,
-      effects: effects.map(({ tribeId: t, seeds }) => ({ tribeId: t, seeds })),
+      effects: effects.map(({ tribeId: t, seeds, fruit, fruitDelta }) => ({ tribeId: t, seeds, ...(fruit ? { fruit, fruitDelta } : {}) })),
       round: row.round,
       respondsToPlayId: respondsTo,
     };

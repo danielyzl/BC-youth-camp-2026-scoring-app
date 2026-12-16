@@ -1,5 +1,5 @@
 // Seeded demo data for MockApiAdapter. It matches the prototype demo:
-// tribe totals 529 / 449 / 384 / 381, no active flags (Rocky Ground is gone as a card),
+// tribe totals 529 / 449 / 384 / 381,
 // Amazing Race partly scored (3 of 9 stations), Day 2 cards at round 1 with no plays yet.
 // These are demo numbers only. The server is the authority for everything here.
 
@@ -29,7 +29,6 @@ export interface MockAward {
   awardId: string;
   gameId: string;
   results: SeedResult[];
-  consumeFlags: string[];
   by: string;
   at: string;
   voided: boolean;
@@ -64,17 +63,6 @@ export type MockPlay = CardPlay & { day: number };
 /** An activity row plus the live-feed counter and, for card plays, the overlay payload. */
 export type MockEvent = ActivityEntry & { eventId: number; play?: LivePlay };
 
-export interface MockFlag {
-  flagId: string;
-  tribeId: string;
-  type: string;
-  sourcePlayId: string;
-  status: 'Active' | 'Used' | 'Voided';
-  usedByAwardId?: string;
-  /** Set when a response cancelled it (cancel_halve_next_award); undoing that response restores it. */
-  cancelledByPlayId?: string;
-}
-
 export interface MockState {
   day: number;
   tribes: TribeConfig[];
@@ -82,7 +70,6 @@ export interface MockState {
   games: Omit<GameRow, 'scored'>[];
   presets: Preset[];
   fruitRates: FruitRates;
-  rockyGroundFactor: number;
   cardRoundsPerDay: number;
   tokenHours: number;
   cardDefs: CardDef[];
@@ -93,7 +80,6 @@ export interface MockState {
   /** Current card round per day, set by hand (setCardRound). */
   cardRound: Record<number, number>;
   plays: MockPlay[];
-  flags: MockFlag[];
   activity: MockEvent[];
   /** The live-feed counter: the eventId of the latest event. */
   eventCounter: number;
@@ -179,7 +165,7 @@ const tr = (a: number, b: number, c: number, d: number): SeedResult[] => [
 ];
 
 function award(n: number, gameId: string, results: SeedResult[], by: string, at: string): MockAward {
-  return { awardId: `AW${n}`, gameId, results, consumeFlags: [], by, at, voided: false };
+  return { awardId: `AW${n}`, gameId, results, by, at, voided: false };
 }
 
 export function createSeedState(): MockState {
@@ -251,7 +237,6 @@ export function createSeedState(): MockState {
     games: GAMES,
     presets: PRESETS,
     fruitRates: { grape: 0.05, apple: 0.03, watermelon: 0.01 },
-    rockyGroundFactor: 0.5,
     cardRoundsPerDay: 3,
     tokenHours: 120,
     cardDefs: cardDefsFromJson(),
@@ -261,8 +246,6 @@ export function createSeedState(): MockState {
     adjustments: [],
     cardRound: { 1: 2, 2: 1 },
     plays,
-    // Rocky Ground is no longer a card, so nothing creates a flag. The flag machinery stays dormant (brief 4).
-    flags: [],
     activity,
     eventCounter: activity.length,
     replies: {},
