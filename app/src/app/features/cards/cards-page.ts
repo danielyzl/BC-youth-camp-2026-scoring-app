@@ -17,6 +17,7 @@ import {
   unansweredAttacks,
 } from '../../domain/card-play';
 import { clockTime, signedSeeds } from '../../shared/format';
+import { ActivityItem, ActivityList } from '../../shared/activity-list';
 import { LoadState } from '../../shared/load-state';
 import { Segmented, SegmentOption } from '../../shared/segmented';
 import { TribeChoice, TribeOption } from '../../shared/tribe-choice';
@@ -57,7 +58,7 @@ interface SeedLine {
  */
 @Component({
   selector: 'app-cards-page',
-  imports: [LoadState, RouterLink, Segmented, TribeChoice, TribeColorPipe],
+  imports: [ActivityList, LoadState, RouterLink, Segmented, TribeChoice, TribeColorPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './cards-page.html',
   styleUrl: './cards-page.scss',
@@ -226,8 +227,16 @@ export class CardsPage {
     return this.defs().filter((d) => f === 'all' || d.kind === f);
   });
   /** Today's plays, newest first. */
-  protected readonly played = computed(() =>
-    [...this.plays()].sort((a, b) => b.enteredAt.localeCompare(a.enteredAt) || b.playId.localeCompare(a.playId)),
+  protected readonly played = computed<ActivityItem[]>(() =>
+    [...this.plays()]
+      .sort((a, b) => b.enteredAt.localeCompare(a.enteredAt) || b.playId.localeCompare(a.playId))
+      .map((p) => ({
+        id: p.playId,
+        tribeId: p.tribeId,
+        title: this.playText(p),
+        detail: this.effectsText(p),
+        meta: `Round ${p.round}, ${clockTime(p.enteredAt)}`,
+      })),
   );
 
   constructor() {
@@ -392,7 +401,6 @@ export class CardsPage {
     return parts.length ? parts.join(', ') : 'No seed change';
   }
 
-  protected readonly clock = clockTime;
 
   protected value(e: Event): string {
     return (e.target as HTMLInputElement).value;

@@ -7,10 +7,10 @@ import { ActivityEntry } from '../../core/types';
 import { WriteAction } from '../../core/write-action';
 import { AdjustDraft, AdjustSign, REASON_MAX, adjustmentPreview, adjustmentProblem, signedDelta } from '../../domain/adjust';
 import { activityWhen, signedSeeds } from '../../shared/format';
+import { ActivityItem, ActivityList } from '../../shared/activity-list';
 import { LoadState } from '../../shared/load-state';
 import { Segmented, SegmentOption } from '../../shared/segmented';
 import { TribeChoice, TribeOption } from '../../shared/tribe-choice';
-import { TribeColorPipe } from '../../shared/tribe-color.pipe';
 
 const DRAFT_KEY = 'scores.adjust';
 const RECENT_COUNT = 5;
@@ -33,7 +33,7 @@ const EMPTY: AdjustDraft = { tribeId: null, sign: 'add', amount: '', reason: '' 
  */
 @Component({
   selector: 'app-adjust-points',
-  imports: [LoadState, Segmented, TribeChoice, TribeColorPipe],
+  imports: [ActivityList, LoadState, Segmented, TribeChoice],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './adjust-points.html',
   styleUrl: './adjust-points.scss',
@@ -49,8 +49,6 @@ export class AdjustPoints {
     { value: 'sub', label: 'Take away seeds' },
   ];
   protected readonly reasonMax = REASON_MAX;
-  protected readonly signed = signedSeeds;
-  protected readonly when = activityWhen;
 
   private readonly saved = this.drafts.get<StoredDraft>(DRAFT_KEY);
   protected readonly tribeId = signal<string | null>(this.saved?.tribeId ?? null);
@@ -93,8 +91,17 @@ export class AdjustPoints {
     const id = this.tribeId();
     return adjustmentPreview(id ? this.store.tribeName(id) : null, this.subtotal(id), this.sign(), this.amount());
   });
-  protected readonly recent = computed(() =>
-    (this.activity() ?? []).filter((a) => a.type === 'adjustment' && !a.voided).slice(0, RECENT_COUNT),
+  protected readonly recent = computed<ActivityItem[]>(() =>
+    (this.activity() ?? [])
+      .filter((a) => a.type === 'adjustment' && !a.voided)
+      .slice(0, RECENT_COUNT)
+      .map((a) => ({
+        id: a.refId,
+        tribeId: a.tribeId ?? null,
+        title: `${this.store.tribeName(a.tribeId ?? '')} ${signedSeeds(a.delta ?? 0)}`,
+        detail: a.comment,
+        meta: activityWhen(a),
+      })),
   );
 
   constructor() {

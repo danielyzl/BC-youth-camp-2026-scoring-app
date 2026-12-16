@@ -35,29 +35,15 @@
   {{ save.busy() ? 'Saving…' : problem() ?? 'Apply adjustment' }}
 </button>
 
-<section aria-labelledby="adj-recent">
-  <div class="list-head">
-    <h2 id="adj-recent">Recent adjustments</h2>
-    <button type="button" class="btn-link" [disabled]="undoAction.busy() || !recent().length" (click)="undo()">
-      {{ undoAction.busy() ? 'Undoing…' : 'Undo last adjustment' }}
-    </button>
-  </div>
+<app-activity-list
+  heading="Recent adjustments"
+  undoLabel="Undo last adjustment"
+  empty="No adjustments yet."
+  [items]="loadState() === 'ready' ? recent() : null"
+  [busy]="undoAction.busy()"
+  [disabled]="save.busy()"
+  (undo)="undo()"
+>
   <app-load-state [state]="loadState()" [error]="loadError()" what="Loading the adjustments" (retry)="load()" />
-  @if (loadState() === 'ready') {
-    <ul>
-      @for (a of recent(); track a.refId) {
-        <li>
-          <span class="swatch" [style.background]="a.tribeId | tribeColor"></span>
-          <span class="what">
-            <strong>{{ store.tribeName(a.tribeId ?? '') }} {{ signed(a.delta ?? 0) }}</strong>
-            <span>{{ a.comment }}</span>
-          </span>
-          <span class="when">{{ when(a) }}</span>
-        </li>
-      } @empty {
-        <li class="empty">No adjustments yet.</li>
-      }
-    </ul>
-  }
-</section>
+</app-activity-list>
 

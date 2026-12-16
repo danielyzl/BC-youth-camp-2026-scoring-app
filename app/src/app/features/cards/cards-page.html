@@ -133,29 +133,18 @@
       </section>
 
       <!-- Played today -->
-      <section class="log" aria-labelledby="log-title">
-        <div class="log-head">
-          <h2 id="log-title">Played today</h2>
-          <button type="button" class="btn-link" [disabled]="busy() || !played().length" (click)="undo()">
-            {{ undoAction.busy() ? 'Undoing…' : 'Undo last play' }}
-          </button>
-        </div>
-        <ul>
-          @for (p of played(); track p.playId) {
-            <li>
-              <span class="swatch" [style.background]="p.tribeId | tribeColor"></span>
-              <span class="log-text">
-                <strong>{{ playText(p) }}</strong>
-                <span class="muted small">{{ effectsText(p) }}</span>
-              </span>
-              <span class="muted small" style="text-align: right">Round {{ p.round }}, {{ clock(p.enteredAt) }}</span>
-            </li>
-          } @empty {
-            <li class="muted">No plays yet today.</li>
-          }
-        </ul>
-        <a routerLink="/tally" class="history">Full card history is in Tally</a>
-      </section>
+      <app-activity-list
+        class="log"
+        heading="Played today"
+        undoLabel="Undo last play"
+        empty="No plays yet today."
+        [items]="played()"
+        [busy]="undoAction.busy()"
+        [disabled]="busy()"
+        (undo)="undo()"
+      >
+        <a listFoot routerLink="/tally" class="history">Full card history is in Tally</a>
+      </app-activity-list>
     </div>
   }
 </div>
