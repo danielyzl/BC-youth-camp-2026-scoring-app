@@ -61,7 +61,7 @@
               </div>
             </div>
 
-            @if (needsTarget()) {
+            @if (needsTarget() && !responding()) {
               <div class="stack-8">
                 <span class="label">{{ d.targetType === 'pick' ? 'Choose the tribe that shares the blessing.' : 'Choose the tribe it is aimed at.' }}</span>
                 <app-tribe-choice [label]="'Target for ' + d.card" [options]="targetTiles()" [selected]="target()"
@@ -82,6 +82,14 @@
               </div>
             }
 
+            @if (needsTarget() && responding()) {
+              <div class="stack-8">
+                <span class="label">Choose the tribe that receives the same attack.</span>
+                <app-tribe-choice [label]="'Target for ' + d.card" [options]="targetTiles()" [selected]="target()"
+                  [compact]="true" (picked)="pickTarget($event)" />
+              </div>
+            }
+
             @if (suggestion()) {
               <div class="lines">
                 <span class="label">Seed changes</span>
@@ -93,8 +101,6 @@
                       <strong>{{ l.name }}</strong>
                       <span class="muted small">
                         @if (l.now !== null) {Now {{ l.now }}}
-                        @if (l.flag === 'halve_next_award') { · next award halved}
-                        @if (l.flag === 'cancel_halve_next_award') { · halving cancelled}
                       </span>
                     </span>
                     <input type="number" inputmode="numeric" step="1" [attr.aria-label]="'Seeds for ' + l.name"

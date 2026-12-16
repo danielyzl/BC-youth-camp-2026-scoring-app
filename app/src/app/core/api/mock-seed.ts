@@ -1,5 +1,5 @@
 // Seeded demo data for MockApiAdapter. It matches the prototype demo:
-// tribe totals 529 / 449 / 384 / 381, a Rocky Ground flag on Mighty Wind,
+// tribe totals 529 / 449 / 384 / 381, no active flags (Rocky Ground is gone as a card),
 // Amazing Race partly scored (3 of 9 stations), Day 2 cards at round 1 with no plays yet.
 // These are demo numbers only. The server is the authority for everything here.
 
@@ -207,8 +207,7 @@ export function createSeedState(): MockState {
     fruit(6, 'D2_NIGHT', 'T1', 'grape', 1, '2026-12-28T13:40:00Z'),
   ];
 
-  const effect = (tribeId: string, seeds: number, flag?: 'halve_next_award') =>
-    flag ? { tribeId, seeds, suggestedSeeds: seeds, flag } : { tribeId, seeds, suggestedSeeds: seeds };
+  const effect = (tribeId: string, seeds: number) => ({ tribeId, seeds, suggestedSeeds: seeds });
   const play = (
     playId: string, round: number, tribeId: string, card: string, targetTribeId: string | null,
     effects: CardPlay['effects'], at: string,
@@ -218,9 +217,9 @@ export function createSeedState(): MockState {
   });
   // Day 1 card plays. Day 2 (today in the demo) has none yet, at round 1.
   const plays: MockPlay[] = [
-    play('PL2', 1, 'T2', 'Small Harvest', null, [effect('T2', 10)], '2026-12-27T14:01:00Z'),
-    play('PL3', 1, 'T3', 'Shared Blessings', 'T1', [effect('T3', 8), effect('T1', 8)], '2026-12-27T14:02:00Z'),
-    play('PL6', 2, 'T2', 'Rocky Ground', 'T4', [effect('T4', 0, 'halve_next_award')], '2026-12-27T14:11:00Z'),
+    play('PL2', 1, 'T2', 'Good Soil', null, [effect('T2', 10)], '2026-12-27T14:01:00Z'),
+    play('PL3', 1, 'T3', 'Rains of Blessings', 'T1', [effect('T3', 8), effect('T1', 8)], '2026-12-27T14:02:00Z'),
+    play('PL6', 2, 'T2', 'Thorn Trap', 'T4', [effect('T4', 0)], '2026-12-27T14:11:00Z'),
   ];
 
   const rows: ActivityEntry[] = [
@@ -228,9 +227,9 @@ export function createSeedState(): MockState {
     { type: 'fruit', at: '2026-12-27T03:20:00Z', by: 'grace', label: 'Grape awarded to Firm Foundation for Mass Game', refId: 'FR1', day: 1 },
     { type: 'fruit', at: '2026-12-27T03:21:00Z', by: 'grace', label: 'Apple awarded to Spiritual Fervour for Mass Game', refId: 'FR2', day: 1 },
     { type: 'award', at: '2026-12-27T13:40:00Z', by: 'sam', label: 'Seeds awarded for Mini Night Game', refId: 'AW2', day: 1 },
-    { type: 'card', at: '2026-12-27T14:01:00Z', by: 'grace', label: 'Spiritual Fervour played Small Harvest', refId: 'PL2', day: 1 },
-    { type: 'card', at: '2026-12-27T14:02:00Z', by: 'grace', label: 'Firm Foundation played Shared Blessings on Living Water', refId: 'PL3', day: 1 },
-    { type: 'card', at: '2026-12-27T14:11:00Z', by: 'grace', label: 'Spiritual Fervour played Rocky Ground on Mighty Wind', refId: 'PL6', day: 1 },
+    { type: 'card', at: '2026-12-27T14:01:00Z', by: 'grace', label: 'Spiritual Fervour played Good Soil', refId: 'PL2', day: 1 },
+    { type: 'card', at: '2026-12-27T14:02:00Z', by: 'grace', label: 'Firm Foundation played Rains of Blessings on Living Water', refId: 'PL3', day: 1 },
+    { type: 'card', at: '2026-12-27T14:11:00Z', by: 'grace', label: 'Spiritual Fervour played Thorn Trap on Mighty Wind', refId: 'PL6', day: 1 },
     { type: 'award', at: '2026-12-27T14:30:00Z', by: 'grace', label: 'Seeds awarded for Daily points, Day 1', refId: 'AW3', day: 1 },
     { type: 'award', at: '2026-12-28T02:00:00Z', by: 'sam', label: 'Seeds awarded for Amazing Race, station 1', refId: 'AW4', day: 2 },
     { type: 'award', at: '2026-12-28T02:20:00Z', by: 'sam', label: 'Seeds awarded for Amazing Race, station 2', refId: 'AW5', day: 2 },
@@ -262,7 +261,8 @@ export function createSeedState(): MockState {
     adjustments: [],
     cardRound: { 1: 2, 2: 1 },
     plays,
-    flags: [{ flagId: 'FL1', tribeId: 'T4', type: 'halve_next_award', sourcePlayId: 'PL6', status: 'Active' }],
+    // Rocky Ground is no longer a card, so nothing creates a flag. The flag machinery stays dormant (brief 4).
+    flags: [],
     activity,
     eventCounter: activity.length,
     replies: {},

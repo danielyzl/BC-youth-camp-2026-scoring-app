@@ -139,9 +139,9 @@ describe('smoke: v1.1 flows on the mock', () => {
     await tap('Round 1', q('.pills'));
     await untilText('Round 1 of 3');
     await tap('Mighty Wind', q('section.top'));
-    await tap('Small Harvest', q('.card-list'));
+    await tap('Photosynthesis', q('.card-list'));
     await tap('Send this play');
-    await untilText('Sent: Mighty Wind played Small Harvest.');
+    await untilText('Sent: Mighty Wind played Photosynthesis.');
     await untilText('2 of 4 tribes have played');
     await tap('Undo last play');
     await untilText('Undone: the last play.');

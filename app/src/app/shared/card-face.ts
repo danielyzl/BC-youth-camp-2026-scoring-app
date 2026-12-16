@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { FALLBACK_ICON, cardArt, wordingText } from '../core/cards';
+import { FALLBACK_ICON, cardArt } from '../core/cards';
 import { CardDef, CardTiming, TargetType } from '../core/types';
 
 const TIMING_TEXT: Record<Exclude<CardTiming, ''>, string> = {
@@ -18,7 +18,7 @@ const TARGET_TEXT: Record<TargetType, string> = {
 
 /**
  * Card face, Option B (colour block): 340px high, 3px outline, coloured block with kind, tag and icon,
- * white body with name, effect text and a wording tag, dashed footer with timing or target.
+ * white body with name and effect text, dashed footer with timing or target.
  * Power cards use logo green, attack cards the attack blue. Never tribe colours.
  */
 @Component({
@@ -39,9 +39,6 @@ const TARGET_TEXT: Record<TargetType, string> = {
       <div class="body">
         <h3 class="name">{{ def().card }}</h3>
         <p class="text">{{ def().effectText }}</p>
-        @if (wordingTag()) {
-          <span class="wording">{{ wordingTag() }}</span>
-        }
       </div>
       <div class="foot">{{ footer() }}</div>
     </article>
@@ -109,18 +106,6 @@ const TARGET_TEXT: Record<TargetType, string> = {
       line-height: 1.35;
       color: var(--hint);
     }
-    .wording {
-      align-self: flex-start;
-      height: 22px;
-      padding: 0 8px;
-      border-radius: 11px;
-      border: 1.5px dashed var(--dashed);
-      display: inline-flex;
-      align-items: center;
-      font-size: 12px;
-      font-weight: 700;
-      color: var(--muted);
-    }
     .foot {
       margin: 0 14px;
       height: 42px;
@@ -146,8 +131,6 @@ export class CardFace {
   protected readonly fallbackIcon = FALLBACK_ICON;
   protected readonly art = computed(() => cardArt(this.def().card));
 
-  /** Both pending states read as "wording pending"; the two prototype texts are kept apart. */
-  protected readonly wordingTag = computed(() => wordingText(this.def().wording));
 
   /** Attack cards show their target; power cards their timing (server value, else the cards.json placeholder). */
   protected readonly footer = computed(() => {

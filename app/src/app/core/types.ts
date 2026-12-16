@@ -13,6 +13,7 @@ export type GameCategory = 'game' | 'daily' | 'finale';
 export type Fruit = 'grape' | 'apple' | 'watermelon';
 export type CardKind = 'power' | 'attack';
 export type TargetType = 'none' | 'pick' | 'other' | 'all';
+/** Still in the contract; since 2026-12-17 every card is "ok" (final wording) and the app shows no tag. */
 export type CardWording = 'ok' | 'to_confirm' | 'rewrite';
 export type CardTiming = 'start of day' | 'before a segment' | 'reactive' | 'end of day' | '';
 export type UndoKind = 'award' | 'fruit' | 'adjustment' | 'play';

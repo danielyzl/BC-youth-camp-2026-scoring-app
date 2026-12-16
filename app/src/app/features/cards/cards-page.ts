@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../../core/api/api.service';
 import { AuthService } from '../../core/auth.service';
-import { TARGET_WORDS, cardIcon, isDefensive, wordingText } from '../../core/cards';
+import { TARGET_WORDS, cardIcon, isDefensive } from '../../core/cards';
 import { ConfigStore } from '../../core/config.store';
 import { DraftStore } from '../../core/draft-store';
 import { StandingsStore } from '../../core/standings.store';
@@ -26,8 +26,6 @@ import { TribeColorPipe } from '../../shared/tribe-color.pipe';
 type KindFilter = 'all' | CardKind;
 
 const DRAFT_KEY = 'cards.play';
-/** Not in the app (brief section 4: ignore Fruitful Exchange). */
-const LEFT_OUT = new Set(['Fruitful Exchange']);
 
 interface PlayDraft {
   who: string | null;
@@ -120,12 +118,13 @@ export class CardsPage {
     return u?.displayName || u?.username || 'you';
   });
 
-  private readonly defs = computed(() => (this.store.config()?.cardDefs ?? []).filter((d) => !LEFT_OUT.has(d.card)));
+  private readonly defs = computed(() => this.store.config()?.cardDefs ?? []);
   protected readonly def = computed<CardDef | undefined>(() => this.defs().find((d) => d.card === this.card()));
   protected readonly responding = computed(() => !!this.card() && isDefensive(this.card() as string));
   protected readonly needsTarget = computed(() => {
     const d = this.def();
-    return !!d && !this.responding() && (d.targetType === 'pick' || d.targetType === 'other');
+    // Reap What You Sow is a response that also has a target (the tribe that gets the same attack).
+    return !!d && (d.targetType === 'pick' || d.targetType === 'other');
   });
   protected readonly attacks = computed(() => (this.responding() ? unansweredAttacks(this.plays(), this.who()) : []));
   /** The attack being answered: the one tapped, else the latest. */
@@ -139,12 +138,13 @@ export class CardsPage {
   protected readonly suggestion = computed<Suggestion | null>(() => {
     const card = this.card();
     if (!card || !this.def()) return null;
+    if (this.needsTarget() && !this.target()) return null;
+    const target = this.needsTarget() ? this.target() : null;
     if (this.responding()) {
       const original = this.plays().find((p) => p.playId === this.respTo());
-      return original ? suggestResponse(original, this.who()) : { lines: [], rule: 'recorded_only' };
+      return original ? suggestResponse(card, original, this.who(), target) : { lines: [], rule: 'recorded_only' };
     }
-    if (this.needsTarget() && !this.target()) return null;
-    return suggestEffects(card, this.who(), this.needsTarget() ? this.target() : null, this.totals());
+    return suggestEffects(card, this.who(), target, this.totals(), this.plays());
   });
 
   protected readonly lines = computed<SeedLine[]>(() =>
@@ -166,28 +166,34 @@ export class CardsPage {
   protected readonly note = computed(() => {
     const s = this.suggestion();
     if (!s) return '';
+    const who = this.whoName();
     const target = this.store.tribeName(this.target() ?? '');
+    const original = this.plays().find((p) => p.playId === this.respTo());
     switch (s.rule) {
-      case 'percent_of_target':
-        return `Takes ${s.percent}% of ${target}'s seeds before the fruit bonus. Check the numbers.`;
+      case 'steal_percent':
+        return `Takes ${s.percent}% of ${target}'s seeds before the fruit bonus and gives them to ${who}. Check the numbers.`;
       case 'from_each_other':
-        return 'Takes 5 seeds from each other tribe. If a tribe answers with a Shield, record that as a response.';
+        return `Each other tribe gives ${Math.abs(s.lines[1]?.seeds ?? 0)} seeds to ${who}. If a tribe answers with Shield of Faith, record that as a response.`;
       case 'percent_of_own':
         return `Gains ${s.percent}% of the tribe's seeds before the fruit bonus.`;
-      case 'fixed':
-        return s.lines.length > 1 ? `Both tribes gain ${s.lines[0].seeds} seeds.` : `Gains ${s.lines[0]?.seeds ?? 0} seeds.`;
-      case 'halve_next_award':
-        return `${target}'s next award will be halved. No seeds move now.`;
-      case 'attack_recorded_only':
-        return 'Effect is not set yet, so no seeds move. The play is still recorded.';
-      case 'reverse_attack': {
-        const original = this.plays().find((p) => p.playId === this.respTo());
-        return `Undoes what ${original?.card ?? 'the attack'} did to ${this.whoName()}. Check the numbers.`;
-      }
-      case 'cancel_halve':
-        return 'Cancels the halving from Rocky Ground. No seeds move.';
+      case 'both_gain':
+        return `Both tribes gain ${s.lines[0]?.seeds ?? 0} seeds.`;
+      case 'restore_lost':
+        return s.base
+          ? `Gives back ${s.percent}% of the ${s.base} seeds ${who} lost to attacks today.`
+          : `${who} has lost no seeds to attacks today, so nothing comes back. Check the numbers.`;
+      case 'seeds_to_fruit':
+        return `Costs ${Math.abs(s.lines[0]?.seeds ?? 0)} seeds. Add the fruit on the Fruits screen.`;
+      case 'cut_percent':
+        return `Takes ${s.percent}% of ${target}'s seeds before the fruit bonus. Check the numbers.`;
+      case 'fruit_only':
+        return 'Moves a fruit, not seeds. The app does not move fruits yet, so change them by hand.';
+      case 'block_attack':
+        return `Blocks ${original?.card ?? 'the attack'}: ${who} gets back what it lost, and ${this.store.tribeName(original?.tribeId ?? '')} loses the same. Check the numbers.`;
+      case 'pass_attack_on':
+        return `${who} gets back what ${original?.card ?? 'the attack'} took, and ${target} loses the same. Check the numbers.`;
       default:
-        if (this.responding() && this.respTo()) return `${this.whoName()} lost no seeds to that play. Recorded only.`;
+        if (this.responding() && this.respTo()) return `${who} lost no seeds to that play. Recorded only.`;
         return 'Recorded. No seed change.';
     }
   });
@@ -378,9 +384,7 @@ export class CardsPage {
   }
 
   protected cardSub(d: CardDef): string {
-    const words = [d.kind === 'power' ? 'Power' : 'Attack', TARGET_WORDS[d.targetType]].filter(Boolean).join(', ');
-    const flag = wordingText(d.wording);
-    return flag ? `${words}. ${flag}` : words;
+    return [d.kind === 'power' ? 'Power' : 'Attack', TARGET_WORDS[d.targetType]].filter(Boolean).join(', ');
   }
 
   /** "Living Water played Bird Is Hungry on Firm Foundation" / "Mighty Wind responded with Shield of Faith". */
@@ -396,8 +400,6 @@ export class CardsPage {
     const parts = p.effects
       .filter((e) => e.seeds !== 0)
       .map((e) => `${this.store.tribeName(e.tribeId)} ${signedSeeds(e.seeds)}`);
-    if (p.effects.some((e) => e.flag === 'halve_next_award')) parts.push('next award halved');
-    if (p.effects.some((e) => e.flag === 'cancel_halve_next_award')) parts.push('halving cancelled');
     return parts.length ? parts.join(', ') : 'No seed change';
   }
 

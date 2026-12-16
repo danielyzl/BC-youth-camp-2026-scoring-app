@@ -14,29 +14,36 @@ export interface SuggestedLine {
 
 /** Which rule made the suggestion; the screen turns it into a note. */
 export type SuggestionRule =
-  | 'percent_of_target' // Bird Is Hungry
+  | 'steal_percent' // Bird Is Hungry: target loses a share, the player gains it
   | 'from_each_other' // Storms
   | 'percent_of_own' // Good / Better / Best Soil
-  | 'fixed' // Small Harvest, Shared Blessings
-  | 'halve_next_award' // Rocky Ground
-  | 'attack_recorded_only' // other attack cards: 0 seeds, still recorded
-  | 'recorded_only' // other power cards
+  | 'both_gain' // Rains of Blessings
+  | 'restore_lost' // Living Waters
+  | 'seeds_to_fruit' // Photosynthesis (the fruit is added by hand on Fruits)
+  | 'cut_percent' // Small Wither
+  | 'fruit_only' // Thorn Trap, Fruitful Exchange: the fruit moves by hand, no seeds
+  | 'recorded_only' // nothing to suggest
   | 'needs_target' // a target is needed first
-  | 'reverse_attack' // response: give back what the attack took
-  | 'cancel_halve'; // response to Rocky Ground
+  | 'block_attack' // Shield of Faith: give back what the attack took, off the attacker
+  | 'pass_attack_on'; // Reap What You Sow: give back what the attack took, off the chosen tribe
 
 export interface Suggestion {
   lines: SuggestedLine[];
   rule: SuggestionRule;
-  /** For the percentage rules: the percentage used (5, 10, 15). */
+  /** For the percentage rules: the percentage used (5, 10, 15, 50). */
   percent?: number;
+  /** Living Waters: the seeds lost to attacks today that the percentage is taken of. */
+  base?: number;
 }
 
+// Placeholder amounts (brief section 4), all editable on the screen.
 const SOIL: Record<string, number> = { goodsoil: 0.05, bettersoil: 0.1, bestsoil: 0.15 };
 const BIRD_SHARE = 0.05;
-const STORMS_EACH = 5;
-const SMALL_HARVEST = 10;
-const SHARED_EACH = 8;
+const STORMS_EACH = 15;
+const RAINS_EACH = 8;
+const LIVING_WATERS_SHARE = 0.5;
+const PHOTOSYNTHESIS_COST = 20;
+const WITHER_SHARE = 0.1;
 
 /** One function for rounding a percentage of seeds, so the rule can change in one place. */
 export function percentOf(seeds: number, share: number): number {
@@ -48,15 +55,28 @@ export function isAttackCard(card: string): boolean {
 }
 
 /**
+ * Seeds `tribeId` lost to attacks among `plays` (Living Waters' base): the sum of its negative
+ * effects from attack plays that are not undone. Pass today's plays.
+ */
+export function seedsLostToAttacks(plays: readonly CardPlay[], tribeId: TribeId): number {
+  return plays
+    .filter((p) => isLive(p) && !isResponse(p) && isAttackCard(p.card))
+    .flatMap((p) => p.effects)
+    .filter((e) => e.tribeId === tribeId && e.seeds < 0)
+    .reduce((sum, e) => sum - e.seeds, 0);
+}
+
+/**
  * Suggested seed changes for a play (not a response; see suggestResponse).
  * `totals` holds every tribe's current subtotal before the fruit bonus, keyed by tribe id;
- * its keys are also the list of tribes (for Storms).
+ * its keys are also the list of tribes (for Storms). `todaysPlays` is for Living Waters.
  */
 export function suggestEffects(
   card: string,
   playerId: TribeId,
   targetId: TribeId | null,
   totals: Record<TribeId, number>,
+  todaysPlays: readonly CardPlay[] = [],
 ): Suggestion {
   const id = cardIdOf(card);
   const others = Object.keys(totals).filter((t) => t !== playerId);
@@ -71,7 +91,7 @@ export function suggestEffects(
           { tribeId: playerId, seeds: n },
           { tribeId: targetId, seeds: -n },
         ],
-        rule: 'percent_of_target',
+        rule: 'steal_percent',
         percent: BIRD_SHARE * 100,
       };
     }
@@ -83,6 +103,15 @@ export function suggestEffects(
         ],
         rule: 'from_each_other',
       };
+    case 'rains':
+      if (!targetId) return { lines: [], rule: 'needs_target' };
+      return {
+        lines: [
+          { tribeId: playerId, seeds: RAINS_EACH },
+          { tribeId: targetId, seeds: RAINS_EACH },
+        ],
+        rule: 'both_gain',
+      };
     case 'goodsoil':
     case 'bettersoil':
     case 'bestsoil':
@@ -91,25 +120,29 @@ export function suggestEffects(
         rule: 'percent_of_own',
         percent: Math.round(SOIL[id] * 100),
       };
-    case 'smallharvest':
-      return { lines: [{ tribeId: playerId, seeds: SMALL_HARVEST }], rule: 'fixed' };
-    case 'shared':
+    case 'livingwater': {
+      const lost = seedsLostToAttacks(todaysPlays, playerId);
+      return {
+        lines: [{ tribeId: playerId, seeds: percentOf(lost, LIVING_WATERS_SHARE) }],
+        rule: 'restore_lost',
+        percent: LIVING_WATERS_SHARE * 100,
+        base: lost,
+      };
+    }
+    case 'photosynthesis':
+      return { lines: [{ tribeId: playerId, seeds: -PHOTOSYNTHESIS_COST }], rule: 'seeds_to_fruit' };
+    case 'wither':
       if (!targetId) return { lines: [], rule: 'needs_target' };
       return {
-        lines: [
-          { tribeId: playerId, seeds: SHARED_EACH },
-          { tribeId: targetId, seeds: SHARED_EACH },
-        ],
-        rule: 'fixed',
+        lines: [{ tribeId: targetId, seeds: -percentOf(seedsOf(targetId), WITHER_SHARE) }],
+        rule: 'cut_percent',
+        percent: WITHER_SHARE * 100,
       };
-    case 'rocky':
+    case 'thorn':
+    case 'fruitful':
       if (!targetId) return { lines: [], rule: 'needs_target' };
-      return { lines: [{ tribeId: targetId, seeds: 0, flag: 'halve_next_award' }], rule: 'halve_next_award' };
+      return { lines: [{ tribeId: targetId, seeds: 0 }], rule: 'fruit_only' };
     default:
-      if (isAttackCard(card)) {
-        if (!targetId) return { lines: [], rule: 'needs_target' };
-        return { lines: [{ tribeId: targetId, seeds: 0 }], rule: 'attack_recorded_only' };
-      }
       return { lines: [], rule: 'recorded_only' };
   }
 }
@@ -123,27 +156,28 @@ export interface AnsweredPlay {
 }
 
 /**
- * Suggested seed changes for a defensive card answering `original`.
- * - The attack took seeds from the responder: give the same amount back and take it off the attacker.
- * - Rocky Ground aimed at the responder: 0 seeds with flag "cancel_halve_next_award".
- * - Otherwise: recorded only.
+ * Suggested seed changes for a defensive card (`shield` or `reap`) answering `original`.
+ * If the attack took seeds from the responder, it gets them back, and the same amount comes off
+ * the attacker (Shield of Faith) or the chosen tribe (Reap What You Sow). Otherwise recorded only.
  */
-export function suggestResponse(original: AnsweredPlay, responderId: TribeId): Suggestion {
+export function suggestResponse(
+  card: string,
+  original: AnsweredPlay,
+  responderId: TribeId,
+  targetId: TribeId | null,
+): Suggestion {
+  const reap = cardIdOf(card) === 'reap';
+  if (reap && !targetId) return { lines: [], rule: 'needs_target' };
   const lost = original.effects.find((e) => e.tribeId === responderId && e.seeds < 0);
-  if (lost) {
-    const n = Math.abs(lost.seeds);
-    return {
-      lines: [
-        { tribeId: responderId, seeds: n },
-        { tribeId: original.tribeId, seeds: -n },
-      ],
-      rule: 'reverse_attack',
-    };
-  }
-  if (cardIdOf(original.card) === 'rocky' && original.targetTribeId === responderId) {
-    return { lines: [{ tribeId: responderId, seeds: 0, flag: 'cancel_halve_next_award' }], rule: 'cancel_halve' };
-  }
-  return { lines: [], rule: 'recorded_only' };
+  if (!lost) return { lines: [], rule: 'recorded_only' };
+  const n = Math.abs(lost.seeds);
+  return {
+    lines: [
+      { tribeId: responderId, seeds: n },
+      { tribeId: reap ? (targetId as TribeId) : original.tribeId, seeds: -n },
+    ],
+    rule: reap ? 'pass_attack_on' : 'block_attack',
+  };
 }
 
 export function isLive(p: CardPlay): boolean {
