@@ -13,3 +13,6 @@ desktop.ini
 
 # Logs
 *.log
+
+# Print files in the brief (kept locally, not in the repo)
+Brief/seed-cards-print.pdf

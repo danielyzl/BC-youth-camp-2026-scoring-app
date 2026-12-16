@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Card sheet (print)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 794px; height: 1123px; box-sizing: border-box; padding: 62px 40px 0; background: #FFFFFF; font-family: 'Bricolage Grotesque', system-ui, sans-serif; color: #1D2318; position: relative">
+<div style="display: grid; grid-template-columns: repeat(3, 238px); grid-auto-rows: 333px">
+<sc-for list="{{ cards }}" as="c" hint-placeholder-count="9">
+<div style="width: 238px; height: 333px; box-sizing: border-box; border: 1px dashed #8A9381; padding: 10px">
+<div style="width: 100%; height: 100%; box-sizing: border-box; border: 4px solid {{ c.blockBg }}; border-radius: 16px; background: #FFFFFF; overflow: hidden; display: flex; flex-direction: column">
+<div style="height: 42%; flex-shrink: 0; position: relative; background: {{ c.blockBg }}; display: flex; align-items: center; justify-content: center">
+<span style="position: absolute; top: 8px; left: 12px; font-size: 13px; font-weight: 700; color: #ECE5D4">{{ c.kindLabel }}</span>
+<sc-if value="{{ c.hasTag }}" hint-placeholder-val="{{ false }}">
+<span style="position: absolute; top: 8px; right: 12px; font-size: 15px; font-weight: 800; color: #ECE5D4">{{ c.tag }}</span>
+</sc-if>
+<span style="width: 72px; height: 72px; background-image: {{ c.iconUrl }}; background-size: contain; background-repeat: no-repeat; background-position: center"></span>
+</div>
+<div style="flex: 1; padding: 10px 12px 0; display: flex; flex-direction: column; gap: 6px">
+<div style="font-size: 20px; line-height: 1.1; font-weight: 800">{{ c.name }}</div>
+<div style="font-size: 14px; line-height: 1.3; color: #3C4436">{{ c.text }}</div>
+</div>
+<div style="margin: 0 12px; height: 36px; flex-shrink: 0; border-top: 2px dashed #8A9381; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: {{ c.footColor }}">{{ c.foot }}</div>
+</div>
+</div>
+</sc-for>
+</div>
+<div style="position: absolute; left: 40px; right: 40px; bottom: 40px; font-size: 12px; color: #5A6354; display: flex; justify-content: space-between"><span>Rooted and Refresh: Seed cards (63 x 88 mm each, cut along the dashed lines)</span><span>{{ pageLabel }}</span></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"page":{"editor":"number","default":1},"$preview":{"width":794,"height":1123}}'>
+class Component extends DCLogic {
+renderVals() {
+const END = 'Play at end of day';
+const HIT = 'Play when attacked';
+const CARDS = [
+{ id: 'livingwater', kind: 'power', name: 'Living Waters', tag: '', text: 'Restore 50% of the seeds your team lost to attacks today!', foot: END, target: 'none', icon: 'M12 3c3 4 6 7 6 10a6 6 0 0 1-12 0c0-3 3-6 6-10z' },
+{ id: 'photosynthesis', kind: 'power', name: 'Photosynthesis', tag: '', text: 'Convert 20 seeds into 1 fruit.', foot: END, target: 'none', icon: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2' },
+{ id: 'goodsoil', kind: 'power', name: 'Good Soil', tag: '+5%', text: 'Gain an additional 5% of the seeds earned that day.', foot: END, target: 'none', icon: 'M12 21v-8M12 13c0-4 3-6 7-6 0 4-3 6-7 6zM12 15c0-3-2-5-6-5 0 3 2 5 6 5z' },
+{ id: 'bettersoil', kind: 'power', name: 'Better Soil', tag: '+10%', text: 'Gain an additional 10% of the seeds earned that day.', foot: END, target: 'none', icon: 'M12 21v-8M12 13c0-4 3-6 7-6 0 4-3 6-7 6zM12 15c0-3-2-5-6-5 0 3 2 5 6 5z' },
+{ id: 'bestsoil', kind: 'power', name: 'Best Soil', tag: '+15%', text: 'Gain an additional 15% of the seeds earned that day.', foot: END, target: 'none', icon: 'M12 21v-8M12 13c0-4 3-6 7-6 0 4-3 6-7 6zM12 15c0-3-2-5-6-5 0 3 2 5 6 5z' },
+{ id: 'shield', kind: 'power', name: 'Shield of Faith', tag: '', text: 'Block any one attack.', foot: HIT, target: 'none', icon: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM12 8v6M9 11h6' },
+{ id: 'rains', kind: 'power', name: 'Rains of Blessings', tag: '+8', text: 'Pick a team: both teams gain 8 seeds.', foot: END, target: 'pick', icon: 'M3 12a5 5 0 1 0 10 0 5 5 0 0 0-10 0zM11 12a5 5 0 1 0 10 0 5 5 0 0 0-10 0z' },
+{ id: 'reap', kind: 'power', name: 'Reap What You Sow', tag: '', text: 'Another team receives the same attack you received.', foot: HIT, target: 'other', icon: 'M4 12a8 8 0 0 1 14-5l2 2M20 12a8 8 0 0 1-14 5l-2-2M20 5v4h-4M4 19v-4h4' },
+{ id: 'bird', kind: 'attack', name: 'Bird Is Hungry', tag: '', text: 'Steal 5% of the seeds from another team.', foot: 'Target: another team', target: 'other', icon: 'M4 18c0-8 6-13 16-13 0 8-5 14-12 14zM4 20l8-8' },
+{ id: 'thorn', kind: 'attack', name: 'Thorn Trap', tag: '', text: 'Steal 1 fruit from another team.', foot: 'Target: another team', target: 'other', icon: 'M3 20l3-10 3 6 3-12 3 12 3-6 3 10z' },
+{ id: 'fruitful', kind: 'attack', name: 'Fruitful Exchange', tag: '', text: 'Exchange 1 fruit with another team.', foot: 'Target: another team', target: 'other', icon: 'M4 8h13M13 4l4 4-4 4M20 16H7M11 12l-4 4 4 4' },
+{ id: 'storms', kind: 'attack', name: 'Storms', tag: '', text: 'All other teams give 15 seeds to the team that played this card.', foot: 'Target: all other teams', target: 'all', icon: 'M7 17a4 4 0 0 1 0-8 5 5 0 0 1 9-1 4 4 0 0 1 1 9zM12 11l-2 4h4l-2 4' },
+{ id: 'wither', kind: 'attack', name: 'Small Wither', tag: '', text: 'Choose a team. Reduce the seeds they earn today by 10%.', foot: 'Target: another team', target: 'other', icon: 'M12 21v-7M12 14c-4 0-6-3-5-7 4 0 6 3 5 7zM12 14c1-3 4-4 7-3' },
+];
+const page = Number(this.props.page) || 1;
+const iconUrl = (d) => 'url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ECE5D4" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"/></svg>') + '")';
+const slice = CARDS.slice((page - 1) * 9, page * 9);
+const cards = slice.map((c) => ({
+name: c.name, tag: c.tag, hasTag: !!c.tag, text: c.text, foot: c.foot,
+kindLabel: c.kind === 'power' ? 'Power' : 'Attack',
+blockBg: c.kind === 'power' ? '#457B53' : '#44566F',
+footColor: c.kind === 'power' ? '#2F5A3C' : '#44566F',
+iconUrl: iconUrl(c.icon)
+}));
+return { cards, pageLabel: 'Cards ' + ((page - 1) * 9 + 1) + ' to ' + ((page - 1) * 9 + slice.length) + ' of ' + CARDS.length };
+}
+}
+</script>
+</body>
+</html>

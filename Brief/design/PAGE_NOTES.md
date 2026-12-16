@@ -18,6 +18,8 @@
 - BoardPhoneMenu.dc.html: Board: phone, menu open
 - BoardPhoneOverlay.dc.html: Board: card played overlay (phone)
 - CardStyles.dc.html: Card style options
+- CardSheet1.dc.html: Card sheet for printing, page 1 of 2 (A4, one of each card)
+- CardSheet2.dc.html: Card sheet for printing, page 2 of 2 (A4, one of each card)
 
 ## n-scores
 
@@ -80,19 +82,19 @@ For: game masters, on a phone or a computer.
 
 NEW GAMEPLAY (replaces hands, draws and rounds submitted together): the cards are physical. Tribes draw and hold them by hand. The app does not know who holds what, so there is no draw button, no hand and no change cards. At the end of each day the tribes play their cards in up to 3 rounds. The turn order is NOT fixed and there is NO pass. The game master sets the round by hand, taps which tribe is playing, enters the play and sends it straight away.
 
-How it works: the top shows the round (1 to 3, tap a pill to change it) and four tribe tiles showing what each has played this round. Tap the tribe that is playing, then tap the card from the list of 16 (filter All, Power, Attack), pick a target if the card needs one, check the seed changes (every number is editable), tap Send this play. A tribe that does not play just has no play that round. After sending, the next tribe that has not played is selected. Undo last play takes back the most recent play.
+How it works: the top shows the round (1 to 3, tap a pill to change it) and four tribe tiles showing what each has played this round. Tap the tribe that is playing, then tap the card from the list of 13 (filter All, Power, Attack), pick a target if the card needs one, check the seed changes (every number is editable), tap Send this play. A tribe that does not play just has no play that round. After sending, the next tribe that has not played is selected. Undo last play takes back the most recent play.
 
-Defence: Shield of Faith, Living Water, Deep Roots and Reap What You Sow are defensive cards. When one is chosen, the panel asks "Which attack is it answering?" and lists the attacks that hit that tribe and have not been answered yet (the latest is already selected). The suggested seeds give back what the attack took (and take it off the attacker). It does not count as that tribe's play for the round. If nothing has hit the tribe, the play is recorded with no seed change.
+Defence: Shield of Faith and Reap What You Sow are the defensive cards (Reap also asks which team gets the same attack). When one is chosen, the panel asks "Which attack is it answering?" and lists the attacks that hit that tribe and have not been answered yet (the latest is already selected). The suggested seeds give back what the attack took (and take it off the attacker). It does not count as that tribe's play for the round. If nothing has hit the tribe, the play is recorded with no seed change.
 
 Cards earned from games: tribes can hold more than 3 cards by the end of the day. This does not change this page because the app does not track what tribes hold. It only records what is played. Normally a tribe plays one card per round.
 
 Backend: one row per play (day, round, tribe, card, target, the attack it answers if any, who entered it, time) and one effect row per affected tribe. Plays take effect when sent. No Hands or draw. Undo voids the last play.
 
-Placeholders: seed rules (Bird Is Hungry 5%, soil percentages, Storms -5 from each other tribe) are suggestions on the tribe's current seeds excluding fruits. Thorn Trap, Busy Minds and Small Wither are recorded only until their wording is rewritten.
+Placeholders: seed rules (Bird Is Hungry 5%, Soil 5/10/15%, Storms 15 from each other tribe, Rains of Blessings +8 each, Living Waters gives back 50% of seeds lost to attacks today, Photosynthesis -20 seeds, Small Wither -10%) are suggestions on the tribe's current seeds excluding fruits. Thorn Trap and Fruitful Exchange are recorded only because the app cannot move fruits yet.
 
-Wording flags: Sunlight, Deep Roots and Reap What You Sow say Wording to confirm; Thorn Trap, Small Wither and Busy Minds say Rewrite needed. Fruitful Exchange is ignored (not on this page).
+Wording: all 13 cards are final (from the print PDF). The card text says team; the app screens say tribe.
 
-OPEN: how are Reap What You Sow and Deep Roots entered as responses? Can a game master change a play already sent, or only undo the last one?
+OPEN: how do fruit changes from cards (Photosynthesis, Thorn Trap, Fruitful Exchange) get recorded? What happens to the Rocky Ground flag banner on Scores now that the card is gone? Can a game master change a play already sent, or only undo the last one?
 DECIDED: percentages for Soil cards and Bird Is Hungry use the tribe's current seeds excluding fruits (fruits are an overall multiplier on the final total). No fixed order, no pass, rounds set by hand. Storms and Bird Is Hungry take seeds directly from the other tribes.
 
 ## n-welcome

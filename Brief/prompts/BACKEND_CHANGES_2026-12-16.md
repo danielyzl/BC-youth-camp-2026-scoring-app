@@ -28,6 +28,26 @@ New gameplay: the cards are physical. Tribes draw and hold them by hand and can 
 
 Retire (stop requiring or using): `getHands`, `drawHand`, `overwriteCard`, `getRound`, `chooseCard`, `submitRound`, the Hands tab, `inDeck`, and the reasons `ALREADY_DRAWN`, `CARD_ALREADY_PLAYED`, `ACTION_LIMIT`. Do not add `cardTurnOrder`, `NOT_YOUR_TURN` or any pass. Keep the old data if any (do not delete). Keep `CardDefs` (card, kind, targetType, timing, effectText, notes, wording).
 
+**The card list changed on 2026-12-17.** Replace the CardDefs rows with these 13 final cards (wording is final, so set `wording: "ok"` for all). Remove Sunlight, Deep Roots, Small Harvest, Shared Blessings, Rocky Ground, Busy Minds and the old Living Water row; Fruitful Exchange stays and is now a real card. The ids the app uses are in brackets. Target type: none, pick (choose a team), other (another team), all (all other teams).
+
+| id | Card | Kind | Target | Timing / target line | Effect text |
+|---|---|---|---|---|---|
+| livingwater | Living Waters | power | none | Play at end of day | Restore 50% of the seeds your team lost to attacks today! |
+| photosynthesis | Photosynthesis | power | none | Play at end of day | Convert 20 seeds into 1 fruit. |
+| goodsoil | Good Soil (+5%) | power | none | Play at end of day | Gain an additional 5% of the seeds earned that day. |
+| bettersoil | Better Soil (+10%) | power | none | Play at end of day | Gain an additional 10% of the seeds earned that day. |
+| bestsoil | Best Soil (+15%) | power | none | Play at end of day | Gain an additional 15% of the seeds earned that day. |
+| shield | Shield of Faith | power | none | Play when attacked | Block any one attack. |
+| rains | Rains of Blessings (+8) | power | pick | Play at end of day | Pick a team: both teams gain 8 seeds. |
+| reap | Reap What You Sow | power | other | Play when attacked | Another team receives the same attack you received. |
+| bird | Bird Is Hungry | attack | other | Target: another team | Steal 5% of the seeds from another team. |
+| thorn | Thorn Trap | attack | other | Target: another team | Steal 1 fruit from another team. |
+| fruitful | Fruitful Exchange | attack | other | Target: another team | Exchange 1 fruit with another team. |
+| storms | Storms | attack | all | Target: all other teams | All other teams give 15 seeds to the team that played this card. |
+| wither | Small Wither | attack | other | Target: another team | Choose a team. Reduce the seeds they earn today by 10%. |
+
+The physical print run is 60 cards (40 power, 20 attack). Counts per card: Living Waters 3, Photosynthesis 4, Good Soil 8, Better Soil 6, Best Soil 4, Shield of Faith 5, Rains of Blessings 6, Reap What You Sow 4, Bird Is Hungry 5, Thorn Trap 3, Fruitful Exchange 4, Storms 4, Small Wither 4. The backend does not track copies.
+
 New and changed:
 
 - `getConfig` adds `cardRoundsPerDay` (3) and `tokenHours` (120).
@@ -39,14 +59,14 @@ New and changed:
   - Validate: the card exists; target rules by `targetType` (`none` and `all`: no target, `pick` and `other`: one target that is not the player; a response needs no target); every effect tribe exists; seeds are integers (0 allowed).
   - It applies at once: write the play row and its effect rows under the lock, and add each effect's seeds to that tribe's `cards` total.
   - There are no blocks as such. A response is an ordinary play whose effects the game master sets (normally the reverse of the attack's effect on the responder, giving the seeds back to the attacker). Keep `suggestedSeeds` next to the final `seeds`.
-  - Rocky Ground: an effect with `flag: "halve_next_award"` creates an Active flag for the target (as before; the Scores screen lists it in `consumeFlags`). A response to Rocky Ground sends an effect with `flag: "cancel_halve_next_award"`, which must void that Active flag if it is not used yet (and if it was already used, accept the play with no flag change).
-- `undoLast` with `kind: "play"`: voids the latest non-voided play and its effects, logs a reversal. Refused with `FLAG_ALREADY_USED` if the play created a Rocky Ground flag that was already used. If the voided play was an attack that has responses, please tell me what you recommend (void the responses too, or refuse).
+  - Rocky Ground is no longer a card, so nothing creates a `halve_next_award` flag now. Keep the flag code and `activeFlags` / `consumeFlags` dormant and do not delete them; the organizer has not decided yet whether to remove them. Tell me what you recommend.
+  - Fruit cards: Photosynthesis (20 seeds become 1 fruit), Thorn Trap (steal 1 fruit) and Fruitful Exchange (exchange 1 fruit) change fruit counts. Today the only way to change fruits is awarding them on the Fruits screen. The app records these plays and moves seeds only. Tell me what you recommend for fruit changes (for example a `fruitDelta` per effect row), but do not build it until I confirm.
+- `undoLast` with `kind: "play"`: voids the latest non-voided play and its effects, logs a reversal. Refused with `FLAG_ALREADY_USED` only if a flag-creating play already had its flag used (none exist now). If the voided play was an attack that has responses, please tell me what you recommend (void the responses too, or refuse).
 - Keep `NOTHING_TO_UNDO`, `FLAG_ALREADY_USED`. `ROUND_CLOSED` is no longer used for plays.
 - Activity feed: one `card` entry per play ("Living Water played Bird Is Hungry on Firm Foundation" or "Mighty Wind responded with Shield of Faith"), with the effects.
 - Questions for you (reply with a recommendation, do not guess):
-  - Reap What You Sow sends an attack back. My assumption: it is entered as a response play that points at the attack, with the original effect reversed and applied to the original attacker. Is that workable in your model?
-  - Deep Roots (immune to Rocky Ground): my assumption is a response with `cancel_halve_next_award`. OK?
-  - Leave Fruitful Exchange exactly as it is in CardDefs. Do not remove or change it, and build no logic for it.
+  - Reap What You Sow: it is a response that also needs a target. The app sends it as a response play (`respondsToPlayId` = the attack answered, `targetTribeId` = the tribe that gets the same attack), with effects: the responder gets its seeds back and the target loses the same amount. Is that workable in your model?
+  - Shield of Faith: a response play with `respondsToPlayId`; the effects reverse the attack's effect on the responder.
 
 - **Percentage base (decided):** the app computes suggested seeds for Soil cards and Bird Is Hungry from the tribe's current subtotal excluding the fruit bonus (`games + daily + cards + adjustments`). The fruit bonus is only an overall multiplier on the final total. No backend change, but never feed the fruit-boosted total into the app's card suggestions: `getStandings` / `getCardDay` must return the pre-bonus subtotal per tribe.
 
@@ -67,4 +87,4 @@ The Board gets an opt-in Live mode for the card turns. While it is on, the Board
 2. Sheet changes (new tabs, new columns, formulas).
 3. Answers to the questions above.
 4. Anything that changes how the screens should work.
-5. A short test checklist I can run with two phones (sign in, adjust and undo, play cards in any order across rounds (change the round by hand, play two tribes in the same round), a response to an attack and a response to Rocky Ground, undo a play, Live feed latency).
+5. A short test checklist I can run with two phones (sign in, adjust and undo, play cards in any order across rounds (change the round by hand, play two tribes in the same round), a response to an attack (Shield of Faith) and a Reap What You Sow, undo a play, Live feed latency).

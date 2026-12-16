@@ -27,7 +27,7 @@ Priorities: it must work on a phone on poor Wi-Fi, be hard to get wrong while ru
 - The `.dc.html` files are **prototypes**: markup plus demo logic with placeholder numbers. Use them as the reference for layout, spacing, copy, states and behaviour. **Do not copy them as code.** Rebuild each screen as Angular components.
 - If the files are hard to read, the same designs are in a published canvas (a link may be shared separately). The files here are the source of truth.
 - Copy and wording in the prototypes are the intended UI text. Keep it, including sentence case and plain wording.
-- `data/cards.json` has the 16 cards (names, effect text, target type, wording status, icon path). The icon paths are placeholder line drawings; replace them if real artwork is supplied.
+- `data/cards.json` has the 13 cards (names, effect text, target type, wording status, icon path). The icon paths are placeholder line drawings; replace them if real artwork is supplied.
 - `assets/camp-logo.png` is the camp logo (green on cream).
 
 ## 3. Stack and rules
@@ -86,22 +86,28 @@ total      = subtotal + bonus + finale
 - Ties on total share a rank. A sorted leaderboard comes from the server.
 
 ### Cards (revised 2026-12-16: physical cards, turn-based)
-- 16 cards in `data/cards.json`: 10 power, 6 attack. Card details (kind, target type, timing, effect text, wording) come from `getConfig` (`cardDefs`); `cards.json` is the seed and fallback.
+- 13 cards in `data/cards.json`: 8 power, 5 attack. The final print run is 60 cards: Living Waters 3, Photosynthesis 4, Good Soil 8, Better Soil 6, Best Soil 4, Shield of Faith 5, Rains of Blessings 6, Reap What You Sow 4, Bird Is Hungry 5, Thorn Trap 3, Fruitful Exchange 4, Storms 4, Small Wither 4 (40 power, 20 attack). The app does not track how many of each exist. Card details (kind, target type, timing, effect text, wording) come from `getConfig` (`cardDefs`); `cards.json` is the seed and fallback. Card wording is final and comes from the print PDF (it says "team"; the app screens say "tribe").
 - **The cards are physical.** Tribes draw and hold them by hand (and can earn more from games, so a tribe may hold more than 3). **The app does not track hands.** There is no draw, no hand, no "change cards". The app only records plays.
 - **Play is at the end of each day, in 3 rounds. The turn order is NOT fixed.** The game master chooses the current round (Round 1, 2 or 3) and taps which tribe is playing. A tribe normally plays one card per round, but the app never forces an order. There is **no pass**: a tribe that does not play simply has no play that round. The game master enters each play and sends it straight away. It applies at once (no "submit round" step).
 - **Round is set by hand.** The current round is stored on the server (`setCardRound`) so every device agrees. It is never worked out from the number of plays.
-- **Responses:** the defensive cards (Shield of Faith, Living Water, Deep Roots, Reap What You Sow) have a sub-option like a target: after the card is chosen the panel asks "Which attack is it answering?" and lists the attacks that hit the selected tribe and are not answered yet (newest first, the latest is already selected; tap another to change). It is sent as a normal play with `respondsToPlayId`. The suggested seeds undo what that attack did to the responder (and give it back to the attacker). A response does not count as the tribe's play for the round. If no attack has hit the tribe, the panel says so and the play is recorded with no seed change.
-- **Entering a play:** the game master picks the round and the tribe, taps the card (list of 16, filter All/Power/Attack), picks a target if the card needs one, checks the suggested seed changes (every number is editable) and taps Send this play.  There is no limit and no warning: any tribe can play any time. Undo last play takes back the most recent play.
+- **Responses:** the two defensive cards (Shield of Faith, Reap What You Sow; ids `shield`, `reap`) have a sub-option like a target: after the card is chosen the panel asks "Which attack is it answering?" and lists the attacks that hit the selected tribe and are not answered yet (newest first, the latest is already selected; tap another to change). It is sent as a normal play with `respondsToPlayId`. The suggested seeds undo what that attack did to the responder (and give it back to the attacker). A response does not count as the tribe's play for the round. If no attack has hit the tribe, the panel says so and the play is recorded with no seed change.
+- **Entering a play:** the game master picks the round and the tribe, taps the card (list of 13, filter All/Power/Attack), picks a target if the card needs one, checks the suggested seed changes (every number is editable) and taps Send this play.  There is no limit and no warning: any tribe can play any time. Undo last play takes back the most recent play.
 - **Targets:** `none`, `pick` (choose a tribe), `other` (another tribe), `all` (all other tribes).
 - **Suggested seed changes** (placeholders, all editable). **The percentage base is DECIDED: the tribe's current seed count excluding fruit bonus (the "Before fruit bonus" subtotal: games + daily + cards + adjustments). Fruits act only as an overall multiplier on the final total, so cards never use the fruit-boosted number.**:
   - Bird Is Hungry: target loses 5% of its current subtotal, the player gains the same.
-  - Storms: 5 seeds from each other tribe.
-  - Small Harvest: player +10. Shared Blessings: player and chosen tribe +8 each.
-  - Good / Better / Best Soil: player gains 5% / 10% / 15% of their own current subtotal.
-  - Rocky Ground: no seeds now. It sets a flag so the target's next award is halved. A response to it carries `flag: "cancel_halve_next_award"`.
-  - Thorn Trap, Busy Minds, Small Wither and other cards: recorded only, no seed change.
-- **Wording flags:** Sunlight, Deep Roots and Reap What You Sow show "Wording to confirm". Thorn Trap, Small Wither and Busy Minds show "Rewrite needed". Do not invent wording. Ignore Fruitful Exchange: leave it alone (no text, not in the app).
-- Open: how Reap What You Sow and Deep Roots are entered as responses.
+  - Storms: 15 seeds from each other tribe, to the player.
+  - Rains of Blessings: player and chosen tribe +8 each.
+  - Good / Better / Best Soil: player gains 5% / 10% / 15% of their own current subtotal ("seeds earned that day" on the card; the decided base is the current subtotal).
+  - Living Waters: player gets back 50% of the seeds the tribe lost to attacks today (sum of its negative effects from today's attack plays).
+  - Photosynthesis: player loses 20 seeds. The 1 fruit is added on the Fruits screen (OPEN: fruit changes from cards are not linked yet).
+  - Small Wither: target loses 10% of its subtotal (placeholder; the card says "seeds they earn today", base not confirmed).
+  - Thorn Trap (steal 1 fruit) and Fruitful Exchange (exchange 1 fruit): recorded only, no seed change (OPEN: the fruit move is not linked yet).
+  - Shield of Faith: a response. Undoes what the chosen attack did to the player (seeds back to the player, off the attacker).
+  - Reap What You Sow: a response with a target: the player gets its seeds back and the chosen tribe loses the same amount.
+- **Wording:** all 13 cards are final (from the print PDF). Do not change it. There are no "Wording to confirm" or "Rewrite needed" flags any more.
+- **Removed cards:** Sunlight, Deep Roots, Small Harvest, Shared Blessings, Rocky Ground, Busy Minds and the old Living Water wording are gone. Photosynthesis uses the Sunlight sun icon. Rains of Blessings uses the old Shared Blessings icon. Fruitful Exchange has a new two-arrows icon.
+- **Rocky Ground is gone as a card.** The flag machinery (banner on Scores, halved presets, `consumeFlags`, `activeFlags`) now has nothing that creates a flag. OPEN: remove it, or leave it dormant. Until decided, leave it in the contract and build it last.
+- Open: fruit moves from cards (Photosynthesis, Thorn Trap, Fruitful Exchange); the Rocky Ground flag machinery (see above).
 
 ### Day 4 fruit categories
 Three categories are ranked: Spiritual Engagement, Cheers & Energy, Discipline. 1st gets a grape, 2nd an apple, 3rd a watermelon, last gets none. Tied placings in a category are OPEN.
@@ -357,13 +363,13 @@ Build to static files and host on any static host (for example GitHub Pages). Se
 - Real group names; which games are group-scored.
 - Rocky Ground rounding.
 - Real fruit bonus percentages; fruit caps per tribe or per day; which games besides Day 4 give fruit; ties in a Day 4 category; whether a game master can change the fruit for a place.
-- Wording for Thorn Trap, Small Wither, Busy Minds, Sunlight, Deep Roots, Reap What You Sow; real card artwork and timing values.
+- Real card artwork (the icons are placeholder line drawings) and timing values.
 - - Final colours; whether the logo gets a transparent background.
 - The Games tab (placeholder).
 - ~~Carry-over~~ no longer applies: cards are physical and the app does not track hands.
 - Card limits the server does not enforce yet (attack limits, timing windows): decide whether the app should warn.
 - ~~Turn order~~ decided: not fixed, rounds set by hand.
-- Responses are plays with `respondsToPlayId`. Still open: how Reap What You Sow (sends an attack back) and Deep Roots are entered, .
+- Responses are plays with `respondsToPlayId`.
 - ~~Projector token~~ decided: 5 days for everyone.
 - ~~Pass overlay~~ decided: no pass. The overlay stays about 10 seconds.
 - Limit on the size of a single points adjustment, and whether adjustments count before the fruit bonus (now: yes).
@@ -373,9 +379,15 @@ Build to static files and host on any static host (for example GitHub Pages). Se
 - \* `getLive` card events: the app also reads `play.round` (for "Round 2 of 3") and `play.respondsToPlayId` (for "responds"). Without them the overlay leaves out the round label and says "plays".
 - \* Activity entries: the app reads an optional `day`. Adjustment entries carry `tribeId`, `delta` and `comment`. An entry that was undone carries `voided: true`, so "Recent adjustments" leaves it out. Card plays have activity type `card`.
 - \* `undoLast { kind: "adjustment" }` takes `adjustmentId` to undo a specific one. "Last" means the latest row written, not the latest timestamp.
-- The server's `card` field is the card name. The four defensive cards are matched through the `cards.json` ids (`livingwater`, `shield`, `deeproots`, `reap`).
+- The server's `card` field is the card name. The two defensive cards are matched through the `cards.json` ids (`shield`, `reap`).
 - Sign out sits in a line at the bottom of every working screen ("Signed in as Grace. You will be signed out on Tue 1 Jan, 21:30.") and on Sign in when you are already signed in. The Board has no sign-out of its own.
 - The wide layout starts at 900px: Board menu (fainter tab, 640px bar), Live status wording, wake lock, and the two-column Cards page.
 - Tally Activity: undo (reversal) entries show only under All.
 - Cards: changing the round clears a half-entered play (as in the prototype). The overlay reuses the Cards card face, scaled up on the projector.
 - Adjustment reason: the field stops at 200 characters.
+- 13 cards (2026-12-17): the app matches a card by its `cards.json` name or id, and also by the name with a trailing tag removed ("Good Soil (+5%)" -> "Good Soil"), because the backend card list writes the tag after some names.
+- Living Waters' base counts the tribe's negative effects from today's attack plays that are not undone. Responses and power cards (such as Photosynthesis) are not counted.
+- Small Wither: only the target loses seeds; nobody gains them.
+- Reap What You Sow: the panel shows "Which attack is it answering?" first, then "Choose the tribe that receives the same attack."
+- Cards no longer show a wording tag (all wording is final). `wording` stays in the contract.
+- The mock's demo plays now use current cards (Good Soil, Rains of Blessings, Thorn Trap) with the same totals, and it seeds no Rocky Ground flag, so the Scores banner is not shown. The flag code stays dormant.
