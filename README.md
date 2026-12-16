@@ -3,9 +3,25 @@
 Scoreboard for the BC youth camp 2026, "Rooted and Refresh" (27 to 30 December). Four tribes compete for seeds in games, hold fruits (percentage bonuses) and play cards.
 
 - **Game masters** sign in on their phones to enter results, award fruit and run card rounds.
-- **Everyone else** sees the public, read-only **Board** (projector and phones). No sign-in.
+- **Everyone else** sees the read-only **Board** (projector and phones). Since v1.1 the Board also needs a sign-in: a game master signs in on the projector device.
 
-> **Status:** phase 1 of the build (app skeleton). The app runs on a **mock backend** with demo data inside the browser; nothing is shared between devices yet. The Google Sheet + Apps Script backend is built separately.
+> **Status (2026-12-17):** brief v1.2. The app runs on a **mock backend** with demo data inside the browser; nothing is shared between devices yet. The Google Sheet + Apps Script backend is built separately.
+
+### Build progress (build order in `Brief/BUILD.md` section 10)
+
+| Step | Screen | Status |
+|---|---|---|
+| 1 | Skeleton, routes, mock | Done |
+| 2 | Board | Partial: Refresh, Live mode and the card overlay work; the projector and phone layouts are still the phase 1 layout |
+| 3 | Tally | Partial: totals, breakdown and Activity filter work; group view, undo for each award and the full layout are not built |
+| 4 | Sign in | Partial: plain username and PIN form; the keypad, dots and finished wrong-PIN and locked states are not built |
+| 5 | Scores | Built (2026-12-17): finishing order, presets, edits, ties, group mode, Amazing Race stations, Award seeds, undo. Adjust points built in v1.1 |
+| 6 | Fruits | Built (2026-12-17): one award with preview, Day 4 categories (3 calls, retry only the rest), recent awards, undo |
+| 7 | Cards | Done (v1.1 and v1.2) |
+| 8 | Test with the real sheet | Not started: `useMock` is still `true` |
+| 9 | Dry run of a camp day | Not started |
+
+Games is a "Coming soon" placeholder by design.
 
 ## Repository
 

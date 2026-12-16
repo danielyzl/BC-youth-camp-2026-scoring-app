@@ -1,16 +1,89 @@
 <div class="page">
-  <a class="back" routerLink="/scores">Back to scores</a>
-  <h1 class="page-title">Award fruit</h1>
-  <app-load-state [state]="store.state()" [error]="store.error()" what="Loading the fruit bonuses" (retry)="store.reload()" />
+  <div class="head">
+    <a class="back" routerLink="/scores">Back to scores</a>
+    <h1 class="page-title">Award fruit</h1>
+    @if (store.day(); as d) {
+      <span class="page-sub">Day {{ d }}</span>
+    }
+  </div>
+  <app-load-state [state]="store.state()" [error]="store.error()" what="Loading the games" (retry)="store.reload()" />
+
   @if (store.config()) {
-    <div class="panel">
-      <ul>
-        @for (f of fruits(); track f.fruit) {
-          <li><span>{{ f.label }}</span><strong>+{{ f.pct }}%</strong></li>
+    <app-segmented label="Kind of award" [options]="kinds" [value]="kind()" (valueChange)="setKind($event)" />
+
+    <p class="msg-ok" role="status" aria-live="polite">{{ message() }}</p>
+    @if (error()) {
+      <p class="msg-error" role="alert">{{ error() }}</p>
+    }
+
+    @if (kind() === 'one') {
+      <div class="field">
+        <label class="label" for="fr-game">Game</label>
+        <select id="fr-game" class="select" [value]="gameId()" (change)="pickGame(selectValue($event))">
+          @for (g of games(); track g.gameId) {
+            <option [value]="g.gameId" [selected]="g.gameId === gameId()">Day {{ g.day }}: {{ g.name }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="field">
+        <span class="label">Which tribe gets it?</span>
+        <app-choice-tiles label="Which tribe gets it?" [options]="tribeTiles()" [selected]="tribeId()" (picked)="pickTribe($event)" />
+      </div>
+
+      <div class="field">
+        <span class="label">Which fruit?</span>
+        <app-choice-tiles label="Which fruit?" [options]="fruitTiles()" [selected]="fruit()" (picked)="pickFruit($event)" />
+      </div>
+
+      <div class="count">
+        <span class="label" id="fr-count">How many?</span>
+        <span class="stepper" role="group" aria-labelledby="fr-count">
+          <button type="button" aria-label="One fewer" [disabled]="count() <= countMin" (click)="step(-1)">−</button>
+          <span class="count-num" aria-live="polite">{{ count() }}</span>
+          <button type="button" aria-label="One more" [disabled]="count() >= countMax" (click)="step(1)">+</button>
+        </span>
+      </div>
+
+      <div class="panel preview">{{ preview() }}</div>
+
+      <button type="button" class="btn-primary" [disabled]="!!problem() || save.busy()" (click)="awardOne()">
+        {{ save.busy() ? 'Awarding…' : problem() ?? 'Award fruit' }}
+      </button>
+    } @else {
+      <div class="field">
+        <label class="label" for="fr-cat">Category</label>
+        <select id="fr-cat" class="select" [value]="category()" [disabled]="d4Busy()" (change)="pickCategory(selectValue($event))">
+          @for (c of categories; track c) {
+            <option [value]="c" [selected]="c === category()">{{ c }}</option>
+          }
+        </select>
+      </div>
+      <p class="hint">Tap the tribes from best to worst. 1st gets a grape, 2nd an apple, 3rd a watermelon. The last tribe gets no fruit.</p>
+      <div class="tiles">
+        @for (t of d4Tiles(); track t.tribeId) {
+          <app-tribe-tile [entityId]="t.tribeId" [name]="t.name" [sub]="t.sub" [place]="t.place" size="small"
+            [disabled]="d4Busy() || d4Saved().length > 0" (tapped)="tapDay4(t.tribeId)" />
         }
-      </ul>
-    </div>
-    <p class="note">Phase 1 skeleton: One award and Day 4 categories are built in phase 6.</p>
+      </div>
+      <button type="button" class="btn-primary" [disabled]="!!d4Problem() || d4Busy()" (click)="awardDay4()">
+        {{ d4Busy() ? 'Awarding…' : d4Problem() ?? 'Award fruits' }}
+      </button>
+      <button type="button" class="btn-link start-over" [disabled]="d4Busy() || order().length === 0" (click)="startOverDay4()">
+        Start over
+      </button>
+    }
+
+    <app-activity-list
+      heading="Recent fruit awards"
+      undoLabel="Undo last fruit award"
+      empty="No fruit awards yet."
+      [items]="loadState() === 'ready' ? recent() : null"
+      [busy]="undoAction.busy()"
+      [disabled]="save.busy() || d4Busy()"
+      (undo)="undo()"
+    >
+      <app-load-state [state]="loadState()" [error]="loadError()" what="Loading the fruit awards" (retry)="load()" />
+    </app-activity-list>
   }
 </div>
-

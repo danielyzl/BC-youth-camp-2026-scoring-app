@@ -1,7 +1,7 @@
 <div class="page">
   <app-load-state [state]="store.state()" [error]="store.error()" what="Loading the games" (retry)="store.reload()" />
 
-  @if (store.config(); as c) {
+  @if (store.config()) {
     <div class="head">
       <div class="picker">
         <label class="visually-hidden" for="game">Game</label>
@@ -20,7 +20,7 @@
       </div>
       @if (!isAdjust() && game(); as g) {
         <div class="meta">
-          <span class="page-sub">Day {{ g.day }}</span>
+          <span class="page-sub">{{ dayLine() }}</span>
           <app-status-pill [status]="g.scored" [detail]="stationDetail()" />
         </div>
       }
@@ -28,17 +28,140 @@
 
     @if (isAdjust()) {
       <app-adjust-points />
-    } @else {
-      <p class="hint">Tap the tribe that finished first.</p>
-      <div class="tiles">
-        @for (t of store.tribesForTiles(); track t.tribeId) {
-          <app-tribe-tile [entityId]="t.tribeId" [name]="t.name" [disabled]="true" />
+    } @else if (target(); as t) {
+      @if (isRace()) {
+        <section class="race" aria-labelledby="race-title">
+          <div class="race-head">
+            <h2 id="race-title">Station {{ stationIndex() + 1 }}</h2>
+            <span class="note">{{ stationsDone() }} of {{ stations().length }} scored</span>
+          </div>
+          <div class="stations" role="group" aria-label="Station">
+            @for (s of stations(); track s.gameId; let i = $index) {
+              <button type="button" [class.done]="s.scored === 'full'" [attr.aria-pressed]="s.gameId === stationId()"
+                [attr.aria-label]="stationAria(s, i)" [disabled]="save.busy()" (click)="pickStation(s.gameId)">
+                {{ i + 1 }}
+              </button>
+            }
+          </div>
+          <div class="panel sums">
+            <span class="sums-title">Amazing Race so far</span>
+            @if (tallyState() === 'ready') {
+              <div class="race-grid">
+                @for (q of raceSums(); track q.tribeId) {
+                  <span class="sum-line">
+                    <span class="swatch-sm" [style.background]="q.tribeId | tribeColor"></span>
+                    <span class="sum-name">{{ q.name }}</span>
+                    <strong>{{ q.sum }}</strong>
+                  </span>
+                }
+              </div>
+            } @else {
+              <app-load-state [state]="tallyState()" [error]="tallyError()" what="Loading the race totals" (retry)="loadTally()" />
+            }
+          </div>
+          <p class="note">Each station is scored on its own. The race total is the sum of its stations. Filled grey = already scored.</p>
+        </section>
+      }
+
+      @if (alreadyScored()) {
+        <div class="scored-note" role="note">
+          This {{ isRace() ? 'station' : 'game' }} is already scored. To score it again, undo the last award first.
+        </div>
+      }
+
+      <div class="tap">
+        <p class="hint">{{ hint() }}</p>
+        <div class="tiles">
+          @for (r of rows(); track r.id) {
+            <app-tribe-tile [entityId]="r.id" [name]="r.name" [sub]="r.sub"
+              [place]="r.position === null ? null : (r.place ?? r.position + 1)"
+              [size]="isGroup() ? 'small' : 'large'" [disabled]="alreadyScored() || save.busy()" (tapped)="tap(r.id)" />
+          }
+        </div>
+      </div>
+
+      <div class="rows">
+        <p class="note">Seeds come from the game's preset. Change a number to adjust. Equal numbers share a placing.</p>
+        @for (r of rows(); track r.id) {
+          <div class="row">
+            <span class="place">
+              <span class="place-num">{{ placeText(r.place) }}</span>
+              @if (r.tied) {
+                <span class="tied">tied</span>
+              }
+            </span>
+            <span class="swatch" [style.background]="r.tribeId | tribeColor"></span>
+            <span class="who">
+              <span class="name">{{ r.name }}</span>
+              <span class="sub">{{ rowSub(r) }}</span>
+            </span>
+            <input type="number" inputmode="numeric" min="0" step="1" placeholder="–" [class.edited]="r.edited"
+              [attr.aria-label]="'Seeds for ' + r.name + (r.sub ? ', ' + r.sub : '')" [value]="r.value"
+              [disabled]="r.position === null || alreadyScored() || save.busy()"
+              (input)="setSeeds(r.id, inputValue($event))" />
+          </div>
         }
       </div>
-      <p class="note">Phase 1 skeleton: tapping the order and awarding seeds are built in phase 5.</p>
 
-      <a class="btn-secondary" routerLink="/fruits">Award fruit for this game</a>
+      @if (isGroup()) {
+        <div class="panel sums">
+          <span class="sums-title">Tribe totals from this game</span>
+          @for (q of sums(); track q.tribeId) {
+            <span class="sum-line">
+              <span class="swatch-sm" [style.background]="q.tribeId | tribeColor"></span>
+              <span class="sum-name">
+                {{ q.name }}
+                @if (q.placed && q.placed < q.total) {
+                  <span class="muted">({{ q.placed }} of {{ q.total }} groups placed)</span>
+                }
+              </span>
+              <strong>{{ q.sum ?? '–' }}</strong>
+            </span>
+          }
+        </div>
+      }
+
+      <div class="actions">
+        <p class="msg-ok" role="status" aria-live="polite">{{ message() }}</p>
+        @if (error()) {
+          <p class="msg-error" role="alert">{{ error() }}</p>
+        }
+
+        <button type="button" class="btn-primary" [disabled]="!!problem() || save.busy()" (click)="award()">
+          {{ save.busy() ? 'Awarding…' : problem() ?? 'Award seeds' }}
+        </button>
+
+        <div class="foot">
+          <span class="last">
+            @switch (tallyState()) {
+              @case ('ready') {
+                @if (lastAward(); as a) {
+                  <span>Last award: {{ a.label }}</span>
+                  <span>{{ lastAwardMeta() }}</span>
+                } @else {
+                  <span>No awards yet.</span>
+                }
+              }
+              @case ('loading') {
+                <span>Loading the last award…</span>
+              }
+              @default {
+                <button type="button" class="btn-link retry" (click)="loadTally()">Last award did not load. Try again</button>
+              }
+            }
+          </span>
+          <span class="links">
+            <button type="button" class="btn-link" [disabled]="save.busy() || entry().order.length === 0" (click)="startOver()">
+              Start over
+            </button>
+            <button type="button" class="btn-link" [disabled]="!lastAward() || undoAction.busy() || save.busy()" (click)="undo()">
+              {{ undoAction.busy() ? 'Undoing…' : 'Undo last award' }}
+            </button>
+          </span>
+        </div>
+
+        <a class="btn-secondary" routerLink="/fruits" [queryParams]="{ gameId: t.gameId }">Award fruit for this game</a>
+      </div>
     }
   }
 </div>
-

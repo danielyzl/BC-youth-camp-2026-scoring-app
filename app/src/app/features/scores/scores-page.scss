@@ -40,3 +40,186 @@ select {
   gap: 12px;
 }
 
+.tap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.scored-note {
+  padding: 10px 14px;
+  border-radius: var(--radius-control);
+  border: 1.5px dashed var(--dashed);
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--hint);
+}
+
+// Amazing Race station strip and sums.
+.race {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.race-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.race-head h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+}
+.stations {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+.stations button {
+  height: 48px;
+  border-radius: 12px;
+  font-size: 17px;
+  font-weight: 800;
+  border: 1.5px solid var(--dashed);
+  background: var(--surface);
+  color: var(--ink);
+}
+.stations button.done {
+  border-color: var(--divider);
+  background: var(--track);
+  color: var(--muted);
+}
+.stations button[aria-pressed='true'] {
+  border: 3px solid var(--ink);
+  background: var(--ink);
+  color: var(--on-dark);
+}
+.race-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 12px;
+}
+
+// Seed rows: same fixed order as the tiles.
+.rows {
+  display: flex;
+  flex-direction: column;
+}
+.rows > .note {
+  margin: 0 0 8px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  border-top: 1px solid var(--divider);
+}
+.place {
+  width: 48px;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+.place-num {
+  font-size: 22px;
+  line-height: 1.05;
+  font-weight: 800;
+}
+.tied {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.who {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.name {
+  font-size: 17px;
+  line-height: 1.15;
+  font-weight: 700;
+}
+.sub {
+  font-size: 13px;
+  line-height: 1.25;
+  color: var(--muted);
+}
+.row input {
+  width: 88px;
+  height: var(--tap);
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1.5px solid var(--dashed);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 700;
+}
+.row input.edited {
+  border: 3px solid var(--ink);
+}
+.row input:disabled {
+  border-style: dashed;
+  background: transparent;
+}
+
+// Tribe totals (group mode) and race sums.
+.sums {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.sums-title {
+  font-size: 15px;
+  font-weight: 700;
+}
+.sum-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 30px;
+  font-size: 15px;
+}
+.sum-name {
+  flex: 1;
+  min-width: 0;
+}
+.muted {
+  color: var(--muted);
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: var(--tap);
+  color: var(--muted);
+}
+.last {
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+  line-height: 1.3;
+  min-width: 0;
+}
+.retry {
+  padding: 0;
+  font-size: 13px;
+  white-space: normal;
+  text-align: left;
+}
+.links {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}

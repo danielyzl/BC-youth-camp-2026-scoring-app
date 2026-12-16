@@ -521,6 +521,8 @@ export class MockApiAdapter implements ApiAdapter {
       const target = wanted ? live.find((a) => a.awardId === wanted) : live.at(-1);
       if (!target) conflict('NOTHING_TO_UNDO', 'There is nothing to undo.');
       target.voided = true;
+      const entry = s.activity.find((e) => e.type === 'award' && e.refId === target.awardId);
+      if (entry) entry.voided = true;
       const name = s.games.find((g) => g.gameId === target.gameId)?.name ?? target.gameId;
       reversal(`Award undone: ${name}`, target.awardId);
       this.save();
@@ -532,6 +534,8 @@ export class MockApiAdapter implements ApiAdapter {
       if (!target) conflict('NOTHING_TO_UNDO', 'There is nothing to undo.');
       const awardId = this.id('FR');
       s.fruits.push({ ...target, awardId, count: -target.count, by: user, at, reversalOf: target.awardId });
+      const entry = s.activity.find((e) => e.type === 'fruit' && e.refId === target.awardId);
+      if (entry) entry.voided = true;
       const tribe = s.tribes.find((t) => t.tribeId === target.tribeId)?.name ?? target.tribeId;
       reversal(`Fruit award undone: ${cap(target.fruit)} for ${tribe}`, awardId);
       this.save();
