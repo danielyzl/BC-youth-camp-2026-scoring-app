@@ -115,10 +115,14 @@ export class SignInPage {
       } else if (err instanceof ApiError && err.code === 'UNKNOWN_USER') {
         this.error.set('That username is not on the list. Check the spelling.');
       } else if (err instanceof ApiError && err.code === 'FORBIDDEN') {
-        // The account is switched off, or has no PIN yet: error.reason (change request 5), else the message.
-        this.error.set(err.body.reason === 'NO_PIN' || (!err.body.reason && /no pin/i.test(err.message))
-          ? 'This account has no PIN yet. Ask an organizer to set one.'
-          : 'This account is switched off. Ask an organizer.');
+        // error.reason says which (never the message text).
+        this.error.set(
+          err.reason === 'NO_PIN'
+            ? 'This account has no PIN yet. Ask an organizer to set one.'
+            : err.reason === 'ACCESS_REMOVED'
+              ? 'Access for this account was removed. Ask an organizer.'
+              : 'This account is switched off. Ask an organizer.',
+        );
       } else {
         this.error.set(describeError(err, 'Sign in'));
       }

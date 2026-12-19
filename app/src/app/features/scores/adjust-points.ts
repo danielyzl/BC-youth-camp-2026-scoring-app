@@ -114,7 +114,7 @@ export class AdjustPoints {
   async load(): Promise<void> {
     this.loadError.set(null);
     try {
-      const [, feed] = await Promise.all([this.standings.refresh(), this.api.getFeed({ limit: FEED_LIMIT, types: ['adjustment', 'undo'] })]);
+      const [, feed] = await Promise.all([this.standings.refresh(), this.api.getFeed({ limit: FEED_LIMIT, types: ['adjustment'] })]);
       this.activity.set(toActivity(feed.events));
     } catch (err) {
       this.loadError.set(err);

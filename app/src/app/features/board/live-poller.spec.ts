@@ -19,7 +19,7 @@ describe('LivePoller', () => {
     at: new Date(Date.now() - ageMs).toISOString(),
     by: 'grace',
     label: `play ${eventId}`,
-    play: { playId: `PL${eventId}`, tribeId: 'T1', card: 'Storms', cardId: 'storms', targetTribeId: null, respondsToPlayId: null, effects: [] },
+    play: { playId: `PL${eventId}`, tribeId: 'T1', card: 'Storms', cardId: 'storms', round: 1, targetTribeId: null, respondsToPlayId: null, enteredBy: 'grace', enteredAt: '', status: 'Applied', effects: [] },
   });
 
   beforeEach(() => {

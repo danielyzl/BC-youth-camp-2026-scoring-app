@@ -76,8 +76,8 @@ describe('ApiService', () => {
 
   it('keeps the session on a FORBIDDEN sign-in (account off or no PIN yet)', async () => {
     replies = ['{"ok":false,"error":{"code":"FORBIDDEN","message":"This account has no PIN yet"}}'];
-    await expect(TestBed.inject(ApiService).signIn(' Grace ', '0123', 'r')).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    expect(sent[0]).toMatchObject({ action: 'signIn', username: 'Grace', pin: '0123' });
+    await expect(TestBed.inject(ApiService).signIn(' Gr ace ', '0123', 'r')).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(sent[0]).toMatchObject({ action: 'signIn', username: 'grace', pin: '0123' });
     expect(sent[0]['token']).toBeUndefined();
     expect(TestBed.inject(AuthService).expiredNotice()).toBeNull();
   });

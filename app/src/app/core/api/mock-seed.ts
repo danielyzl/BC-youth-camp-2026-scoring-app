@@ -73,6 +73,8 @@ export interface MockEvent {
   type: EventType;
   label: string;
   refId: string;
+  /** Camp day: the game's day for award and fruit, the play's day for cards, else the current day. */
+  day: number;
   detail: unknown;
 }
 

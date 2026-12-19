@@ -72,8 +72,11 @@ export type ConflictReason =
   | 'NOTHING_TO_UNDO'
   | 'HAS_RESPONSES';
 
-/** FORBIDDEN on signIn (change request 5): the account is switched off, or has no PIN yet. */
-export type ForbiddenReason = 'INACTIVE' | 'NO_PIN';
+/**
+ * FORBIDDEN carries one of these: SWITCHED_OFF (Users active is FALSE) or NO_PIN on signIn, ACCESS_REMOVED
+ * on later calls after a revoke (and on signIn too).
+ */
+export type ForbiddenReason = 'SWITCHED_OFF' | 'NO_PIN' | 'ACCESS_REMOVED';
 
 export interface ApiErrorBody {
   code: ErrorCode;
@@ -131,6 +134,7 @@ export interface GameRow {
   category: GameCategory;
   /** The container's gameId for an Amazing Race station; '' for every other row. */
   parentId: string;
+  /** item: a game or one station (scorable); container: a parent such as the Amazing Race (never scored itself). */
   rowType: 'item' | 'container';
   mode: ScoringMode;
   name: string;
@@ -244,7 +248,7 @@ export interface TallyGame {
   rowType: 'item' | 'container';
   mode: ScoringMode;
   name: string;
-  /** For a container, ApiService works this out from the stations (the backend always sends 'none'). */
+  /** A container's comes from its stations (full, partial or none). */
   scored: ScoredStatus;
   /** Seeds per tribe (a group-scored game adds its two groups; a container adds its stations). */
   points: Record<TribeId, number>;
@@ -268,10 +272,10 @@ export interface FeedEvent {
   at: string;
   by: string;
   label: string;
-  /** Camp day of the entry (change request 1; optional until the backend sends it). */
-  day?: number;
-  /** The entry was undone, overwritten or voided by hand (change request 1; optional until sent). */
-  voided?: boolean;
+  /** Camp day: the game's day for award and fruit, the play's day for cards, else the current day. Null for old events. */
+  day: number | null;
+  /** The award, fruit award, adjustment or play no longer counts (undone, overwritten, or voided by hand). False for other types. */
+  voided: boolean;
   /** What the event did; the shape depends on the type. Null if none. */
   detail: unknown;
 }
@@ -462,18 +466,8 @@ export interface PlayCardRequest {
 
 // ---- Live feed for the Board ----
 
-/** A card event's play. Code.gs sends the whole play row; the contract promises these fields. */
-export interface LivePlay {
-  playId: string;
-  tribeId: TribeId;
-  card: string;
-  cardId: string;
-  targetTribeId: TribeId | null;
-  respondsToPlayId: string | null;
-  effects: CardEffect[];
-  /** Sent by Code.gs today, not listed in the contract (change request: confirm). */
-  round?: number;
-}
+/** A card event's play: the same object playCard returns. */
+export type LivePlay = CardPlay;
 
 export interface LiveEvent {
   eventId: number;

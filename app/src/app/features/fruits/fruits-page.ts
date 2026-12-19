@@ -182,7 +182,7 @@ export class FruitsPage {
   async load(): Promise<void> {
     this.loadError.set(null);
     try {
-      const [, feed] = await Promise.all([this.standings.refresh(), this.api.getFeed({ limit: FEED_LIMIT, types: ['fruit', 'undo'] })]);
+      const [, feed] = await Promise.all([this.standings.refresh(), this.api.getFeed({ limit: FEED_LIMIT, types: ['fruit'] })]);
       this.activity.set(toActivity(feed.events));
     } catch (err) {
       this.loadError.set(err);
