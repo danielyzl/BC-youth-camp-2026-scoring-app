@@ -29,9 +29,10 @@ import {
   WRITE_ACTIONS,
 } from '../types';
 import { ApiAdapter } from './api-adapter';
+import { normalizeUsername } from './api.service';
 import { MockEvent, MockLedgerRow, MockPlayRow, MockState, SEED_SCRIPT, createEmptyState } from './mock-seed';
 
-const STORAGE_KEY = 'ssk.mock-state.v14';
+const STORAGE_KEY = 'ssk.mock-state.v15';
 const MAX_LIVE_EVENTS = 10;
 
 /** Thrown inside a handler; turned into { ok: false, error }. */
@@ -108,7 +109,8 @@ export class MockApiAdapter implements ApiAdapter {
     if (failure === 'html') return '<!DOCTYPE html><html><body>Service unavailable (mock)</body></html>';
     if (failure) {
       const message = { BUSY: 'The server is busy, try again', FORBIDDEN: 'Access was removed. Ask an organizer', SESSION_EXPIRED: 'Sign in again', SERVER: 'Unexpected server error' }[failure];
-      return JSON.stringify({ ok: false, error: { code: failure, message } });
+      const extra = failure === 'FORBIDDEN' ? { reason: 'ACCESS_REMOVED' } : {};
+      return JSON.stringify({ ok: false, error: { code: failure, message, ...extra } });
     }
     return this.handle(body);
   }
@@ -207,15 +209,16 @@ export class MockApiAdapter implements ApiAdapter {
   // ---- Sign in ----
 
   private signIn(b: Record<string, unknown>) {
-    const username = String(b['username'] ?? '').trim().toLowerCase();
+    // Change request 7: whitespace and case are ignored on both sides.
+    const username = normalizeUsername(String(b['username'] ?? ''));
     if (!username || username.length > 40) bad('username must be 1-40 characters');
     const pin = typeof b['pin'] === 'string' ? b['pin'] : '';
     if (pin.length < 4 || pin.length > 12) bad('pin must be 4-12 characters');
-    const user = this.state.users.find((u) => u.username === username);
+    const user = this.state.users.find((u) => normalizeUsername(u.username) === username);
     if (!user) fail('UNKNOWN_USER', 'Unknown user');
-    if (!user.active) fail('FORBIDDEN', 'This account is switched off');
+    if (!user.active) fail('FORBIDDEN', 'This account is switched off', { reason: 'SWITCHED_OFF' });
     if (user.locked) fail('LOCKED', 'This account is locked. Ask an organizer to unlock it');
-    if (!user.hasPin) fail('FORBIDDEN', 'This account has no PIN yet. Ask an organizer');
+    if (!user.hasPin) fail('FORBIDDEN', 'This account has no PIN yet. Ask an organizer', { reason: 'NO_PIN' });
     if (pin.startsWith('9')) {
       user.failedAttempts++;
       if (user.failedAttempts >= this.state.maxPinTries) {
@@ -239,7 +242,7 @@ export class MockApiAdapter implements ApiAdapter {
     const parts = typeof token === 'string' ? token.split('.') : [];
     const user = this.state.users.find((u) => u.username === parts[1]);
     if (parts.length !== 3 || parts[0] !== 'mock' || !user) fail('SESSION_EXPIRED', 'Sign in again');
-    if (!user.active) fail('FORBIDDEN', 'Access was removed. Ask an organizer');
+    if (!user.active) fail('FORBIDDEN', 'Access was removed. Ask an organizer', { reason: 'ACCESS_REMOVED' });
     if (!(Number(parts[2]) > Date.now())) fail('SESSION_EXPIRED', 'Sign in again');
     return user.username;
   }
@@ -259,8 +262,8 @@ export class MockApiAdapter implements ApiAdapter {
     return prefix + (this.latestEventId() + 1);
   }
 
-  private addEvent(type: EventType, label: string, by: string, refId: string, detail: unknown): void {
-    this.state.events.push({ eventId: this.latestEventId() + 1, at: this.now(), by, type, label, refId, detail });
+  private addEvent(type: EventType, label: string, by: string, refId: string, detail: unknown, day = this.state.day): void {
+    this.state.events.push({ eventId: this.latestEventId() + 1, at: this.now(), by, type, label, refId, day, detail });
   }
 
   private ledgerAdd(rows: Partial<MockLedgerRow>[], by: string, batchId: string): void {
@@ -356,8 +359,13 @@ export class MockApiAdapter implements ApiAdapter {
   private scored(gameId: string): ScoredStatus {
     const row = this.gameRow(gameId);
     if (!row) return 'none';
-    // Like the Sheet: a container's own cells are blank, so it is always 'none' (ApiService fixes this up).
-    if (row.rowType === 'container') return 'none';
+    // A container's comes from its stations: full when all are scored, partial when some are.
+    if (row.rowType === 'container') {
+      const stations = this.state.games.filter((g) => g.parentId === gameId).map((g) => this.scored(g.gameId));
+      if (!stations.length) return 'none';
+      if (stations.every((x) => x === 'full')) return 'full';
+      return stations.some((x) => x !== 'none') ? 'partial' : 'none';
+    }
     const live = this.active().filter((r) => r.gameId === gameId && r.category !== 'fruit');
     const needed = row.mode === 'group' ? this.state.groups.map((g) => g.groupId) : this.state.tribes.map((t) => t.tribeId);
     const have = needed.filter((id) => live.some((r) => (row.mode === 'group' ? r.groupId : r.tribeId) === id)).length;
@@ -543,19 +551,34 @@ export class MockApiAdapter implements ApiAdapter {
   private feed(b: Record<string, unknown>): FeedData {
     const limit = b['limit'] === undefined ? 30 : this.int(b['limit'], 'limit', { min: 1, max: 100 });
     let rows = this.state.events;
-    // Change request 2 (not in the live backend yet): keep only these types, before the limit.
-    if (Array.isArray(b['types']) && b['types'].length) {
-      const types = b['types'] as string[];
-      rows = rows.filter((e) => types.includes(e.type));
-    }
     if (b['beforeEventId'] !== undefined && b['beforeEventId'] !== null) {
       const before = this.int(b['beforeEventId'], 'beforeEventId', { min: 1 });
       rows = rows.filter((e) => e.eventId < before);
     }
+    // types is applied before the limit.
+    if (b['types'] !== undefined && b['types'] !== null) {
+      if (!Array.isArray(b['types'])) bad('types must be an array of event types');
+      const types = (b['types'] as unknown[]).map(String);
+      rows = rows.filter((e) => types.includes(e.type));
+    }
     return {
       eventId: this.latestEventId(),
-      events: rows.slice(-limit).reverse().map((e) => ({ eventId: e.eventId, type: e.type, at: e.at, by: e.by, label: e.label, detail: e.detail ?? null })),
+      events: rows.slice(-limit).reverse().map((e) => ({
+        eventId: e.eventId, type: e.type, at: e.at, by: e.by, label: e.label,
+        day: typeof e.day === 'number' ? e.day : null,
+        voided: this.isVoided(e),
+        detail: e.detail ?? null,
+      })),
     };
+  }
+
+  /** An award, fruit award or adjustment with no Active Ledger row left, or a Voided play. False for other types. */
+  private isVoided(e: MockEvent): boolean {
+    if (e.type === 'award' || e.type === 'fruit' || e.type === 'adjustment') {
+      return !this.state.ledger.some((r) => r.batchId === e.refId && r.status !== 'Voided');
+    }
+    if (e.type === 'card') return this.state.plays.find((p) => p.playId === e.refId)?.status === 'Voided';
+    return false;
   }
 
   // ---- Writes ----
@@ -622,7 +645,7 @@ export class MockApiAdapter implements ApiAdapter {
     });
     const awardId = this.batchId('AW');
     this.ledgerAdd(rows, user, awardId);
-    this.addEvent('award', `Scored ${game.name}`, user, awardId, { awardId, gameId, results });
+    this.addEvent('award', `Scored ${game.name}`, user, awardId, { awardId, gameId, results }, game.day);
     return { awardId, gameId, mode, results, gamePoints: this.points(gameId), scored: this.scored(gameId) };
   }
 
@@ -654,7 +677,7 @@ export class MockApiAdapter implements ApiAdapter {
       awardId,
     );
     const label = 'Fruits: ' + list.map((a) => `${this.tribeName(a.tribeId)} ${a.count > 0 ? '+' : ''}${a.count} ${a.fruit}`).join(', ');
-    this.addEvent('fruit', label, user, awardId, { awardId, gameId, awards: list });
+    this.addEvent('fruit', label, user, awardId, { awardId, gameId, awards: list }, day);
     const tribes = Object.fromEntries(
       this.standingsRows().map((r) => [r.tribeId, {
         grapes: r.grapes, apples: r.apples, watermelons: r.watermelons, multiplier: r.multiplier, fruitBonus: r.fruitBonus, total: r.total,
@@ -755,7 +778,7 @@ export class MockApiAdapter implements ApiAdapter {
     const label = resp
       ? `${this.tribeName(tribeId)} responded with ${def.card}`
       : `${this.tribeName(tribeId)} played ${def.card}${target ? ` on ${this.tribeName(target)}` : ''}`;
-    this.addEvent('card', label, user, row.playId, play);
+    this.addEvent('card', label, user, row.playId, play, day);
     return play;
   }
 
@@ -825,7 +848,8 @@ export class MockApiAdapter implements ApiAdapter {
       }
     }
     live.forEach((r) => (r.status = 'Voided'));
-    this.addEvent('undo', `Undid fruit award ${target}`, user, target, { kind: 'fruit', awardId: target });
+    const what = live.map((r) => `${this.tribeName(r.tribeId)} ${r.fruitCount > 0 ? '+' : ''}${r.fruitCount} ${r.fruit.toLowerCase()}`).join(', ');
+    this.addEvent('undo', `Undid fruit award: ${what}`, user, target, { kind: 'fruit', awardId: target });
     return { kind: 'fruit', awardId: target, voided: true };
   }
 

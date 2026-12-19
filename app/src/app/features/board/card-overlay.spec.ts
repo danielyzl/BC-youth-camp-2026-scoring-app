@@ -50,6 +50,9 @@ describe('CardOverlay', () => {
       cardId: 'bird',
       targetTribeId: 'T3',
       respondsToPlayId: null,
+      enteredBy: 'grace',
+      enteredAt: new Date().toISOString(),
+      status: 'Applied',
       effects: [
         { tribeId: 'T1', seeds: 20, suggestedSeeds: 20 },
         { tribeId: 'T3', seeds: -20, suggestedSeeds: -20 },

@@ -1,7 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { AuthService } from '../auth.service';
-import { withContainerStatus } from '../games';
 import {
   ACTIONS,
   AdjustPointsData,
@@ -27,6 +26,14 @@ import {
 import { API_ADAPTER } from './api-adapter';
 import { ApiError } from './api-error';
 import { newRequestId } from './request-id';
+
+/**
+ * A username as it is sent: no whitespace anywhere, lower case. The server compares the same key on both
+ * sides, so "Grace Tan " and "gracetan" are the same account.
+ */
+export function normalizeUsername(username: string): string {
+  return username.replace(/\s+/g, '').toLowerCase();
+}
 
 /** How many times one call is tried in all after a network failure or a non-JSON reply. */
 export const MAX_TRIES = 3;
@@ -61,9 +68,9 @@ export class ApiService {
 
   // ---------- Sign in ----------
 
-  /** username is sent as typed (trimmed; the server ignores case); pin is a 4-12 character string. */
+  /** username is sent without whitespace and in lower case (normalizeUsername); pin is a string (keeps leading zeros). */
   signIn(username: string, pin: string, requestId: string): Promise<SignInData> {
-    return this.call<SignInData>(ACTIONS.signIn, { username: username.trim(), pin }, { auth: false, requestId });
+    return this.call<SignInData>(ACTIONS.signIn, { username: normalizeUsername(username), pin }, { auth: false, requestId });
   }
 
   signOut(): Promise<{ signedOut: boolean; username: string }> {
@@ -72,25 +79,21 @@ export class ApiService {
 
   // ---------- Signed-in reads (everything needs the token, the Board too) ----------
 
-  /** The Amazing Race row's `scored` is worked out from its stations (see withContainerStatus). */
-  async getConfig(): Promise<Config> {
-    const cfg = await this.call<Config>(ACTIONS.getConfig, {});
-    return { ...cfg, games: withContainerStatus(cfg.games) };
+  getConfig(): Promise<Config> {
+    return this.call<Config>(ACTIONS.getConfig, {});
   }
 
   getStandings(): Promise<Standings> {
     return this.call<Standings>(ACTIONS.getStandings, {});
   }
 
-  async getTally(day?: number): Promise<Tally> {
-    const tally = await this.call<Tally>(ACTIONS.getTally, day ? { day } : {});
-    return { ...tally, games: withContainerStatus(tally.games) };
+  getTally(day?: number): Promise<Tally> {
+    return this.call<Tally>(ACTIONS.getTally, day ? { day } : {});
   }
 
   /**
    * The activity feed, newest first (limit 1-100, default 30 on the server).
-   * `types` keeps only those event types, before the limit (change request 2). A backend without it sends
-   * every type, so callers still filter by type themselves.
+   * `types` keeps only those event types, applied before the limit.
    */
   getFeed(opts: { limit?: number; beforeEventId?: number; types?: EventType[] } = {}): Promise<FeedData> {
     const fields: Record<string, unknown> = {};

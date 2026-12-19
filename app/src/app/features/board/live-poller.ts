@@ -24,8 +24,10 @@ export type LiveStatus = 'off' | 'live' | 'reconnecting';
  * The Board's opt-in Live mode (brief 6.7 and section 8 "v1.1 changes", part 4).
  * - start(): one getLive with no sinceEventId gives the latest event id, so nothing old is replayed.
  * - Then getLive { sinceEventId } every 6 s. New events go out on events$ (only ones under 60 s old),
- *   and changed$ fires once per batch so the Board calls getStandings once (also when the server says
- *   `truncated`, i.e. more than 10 were missed), and at least every 60 s (hand edits make no events).
+ *   and changed$ fires once per batch so the Board calls getStandings once, and at least every 60 s
+ *   (hand edits make no events).
+ * - `truncated` (more than 10 missed, or the Sheet was reset and sinceEventId is ahead of the server):
+ *   changed$ fires, and polling continues from the reply's eventId, even if it went down.
  * - Failures back off 6, 12, then 30 s with status "reconnecting".
  * - Pauses while the tab is hidden; makes one call when it comes back.
  * - Switches off after 15 minutes, and on SESSION_EXPIRED / FORBIDDEN (ApiService has gone to Sign in).
@@ -115,7 +117,9 @@ export class LivePoller implements OnDestroy {
         this.lastChanged = now;
         this.changed$.next();
       }
-      this.since = Math.max(this.since ?? data.eventId, data.eventId);
+      // Normally the id only grows. On truncated, continue from the server's id even if it is lower:
+      // the Sheet was reset (Camp menu, Reset camp data) and the old ids no longer exist.
+      this.since = data.truncated ? data.eventId : Math.max(this.since ?? data.eventId, data.eventId);
     } catch (err) {
       if (run !== this.run) return;
       if (err instanceof ApiError && (err.code === 'SESSION_EXPIRED' || err.code === 'FORBIDDEN')) {

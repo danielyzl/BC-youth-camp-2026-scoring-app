@@ -76,6 +76,16 @@ export class ScoresPage {
       .filter((g) => g.category === 'game' && !g.parentId)
       .sort((a, b) => a.day - b.day || a.sort - b.sort),
   );
+  /** The same games grouped by day, for the picker's "Day 1", "Day 2"... sections. */
+  protected readonly gamesByDay = computed(() => {
+    const out: { day: number; games: GameRow[] }[] = [];
+    for (const g of this.games()) {
+      const last = out.at(-1);
+      if (last?.day === g.day) last.games.push(g);
+      else out.push({ day: g.day, games: [g] });
+    }
+    return out;
+  });
   /** The picked game, or ADJUST. Remembered for this tab, so a forced re-sign-in comes back to the same form. */
   protected readonly gameId = linkedSignal(() => {
     const day = this.store.day();
@@ -238,7 +248,7 @@ export class ScoresPage {
   async loadTally(): Promise<void> {
     this.tallyError.set(null);
     try {
-      const [tally, feed] = await Promise.all([this.api.getTally(), this.api.getFeed({ limit: FEED_LIMIT, types: ['award', 'undo'] })]);
+      const [tally, feed] = await Promise.all([this.api.getTally(), this.api.getFeed({ limit: FEED_LIMIT, types: ['award'] })]);
       this.tally.set(tally);
       this.activity.set(toActivity(feed.events));
     } catch (err) {

@@ -6,11 +6,13 @@
       <div class="picker">
         <label class="visually-hidden" for="game">Game</label>
         <select id="game" [value]="gameId()" (change)="pick(selectValue($event))">
-          <optgroup label="Games">
-            @for (g of games(); track g.gameId) {
-              <option [value]="g.gameId" [selected]="g.gameId === gameId()">{{ g.name }}</option>
-            }
-          </optgroup>
+          @for (d of gamesByDay(); track d.day) {
+            <optgroup [label]="'Day ' + d.day">
+              @for (g of d.games; track g.gameId) {
+                <option [value]="g.gameId" [selected]="g.gameId === gameId()">{{ g.name }}</option>
+              }
+            </optgroup>
+          }
           <optgroup label="Other">
             <option [value]="adjust" [selected]="isAdjust()">Adjust points</option>
           </optgroup>
