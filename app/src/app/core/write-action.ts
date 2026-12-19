@@ -9,6 +9,8 @@ export interface WriteActionOptions {
   error?: WritableSignal<string>;
   /** A requestId kept in a draft, so a retry after a forced re-sign-in is the same request. */
   requestId?: string | null;
+  /** A screen's own words for some errors (e.g. a conflict that names a tribe); null falls back to describeError. */
+  describe?: (err: unknown) => string | null;
 }
 
 /**
@@ -22,10 +24,14 @@ export class WriteAction {
   readonly busy = signal(false);
   readonly error: WritableSignal<string>;
   readonly requestId: WritableSignal<string | null>;
+  /** The last failure (null after a success), for screens that react to a conflict. */
+  readonly lastError = signal<unknown>(null);
   private readonly what: string;
+  private readonly describe?: (err: unknown) => string | null;
 
   constructor(options: WriteActionOptions) {
     this.what = options.what;
+    this.describe = options.describe;
     this.error = options.error ?? signal('');
     this.requestId = signal(options.requestId ?? null);
   }
@@ -42,12 +48,17 @@ export class WriteAction {
     this.requestId.set(id);
     this.busy.set(true);
     this.error.set('');
+    this.lastError.set(null);
     try {
       await send(id);
       this.requestId.set(null);
       return true;
     } catch (err) {
-      if (!(err instanceof ApiError && err.code === 'SESSION_EXPIRED')) this.error.set(describeError(err, this.what));
+      this.lastError.set(err);
+      // SESSION_EXPIRED and FORBIDDEN: ApiService has gone to Sign in, which says why.
+      if (!(err instanceof ApiError && (err.code === 'SESSION_EXPIRED' || err.code === 'FORBIDDEN'))) {
+        this.error.set(this.describe?.(err) ?? describeError(err, this.what));
+      }
       return false;
     } finally {
       this.busy.set(false);

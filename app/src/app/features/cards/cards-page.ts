@@ -129,7 +129,7 @@ export class CardsPage {
     return u?.displayName || u?.username || 'you';
   });
 
-  private readonly defs = computed(() => this.store.config()?.cardDefs ?? []);
+  private readonly defs = this.store.cardDefs;
   protected readonly def = computed<CardDef | undefined>(() => this.defs().find((d) => d.card === this.card()));
   protected readonly responding = computed(() => !!this.card() && isDefensive(this.card() as string));
   protected readonly needsTarget = computed(() => {
@@ -147,7 +147,7 @@ export class CardsPage {
   private readonly totals = this.standingsStore.subtotals;
   /** v1.2: what each tribe earned today (Soil, Small Wither). */
   private readonly todaySeeds = computed<Record<string, number>>(() =>
-    Object.fromEntries((this.standingsStore.standings()?.tribes ?? []).map((t) => [t.tribeId, t.todaySeeds ?? 0])),
+    Object.fromEntries((this.standingsStore.standings()?.tribes ?? []).map((t) => [t.tribeId, t.todaySeeds])),
   );
   /** Fruit each tribe holds (getStandings counts card fruit changes too). */
   private readonly fruitByTribe = computed<Record<string, FruitCounts>>(() =>
@@ -453,7 +453,7 @@ export class CardsPage {
   async undo(): Promise<void> {
     if (this.busy()) return;
     this.sentNote.set('');
-    if (!(await this.undoAction.run((id) => this.api.undoLast('play', id)))) return;
+    if (!(await this.undoAction.run((id) => this.api.undoLast({ kind: 'play' }, id)))) return;
     this.sentNote.set('Undone: the last play.');
     await this.refreshQuietly();
   }
@@ -503,7 +503,7 @@ export class CardsPage {
 
   /** "Apple (+3%)", "Living Water holds 2". */
   private fruitTiles(fruits: readonly Fruit[], holder: string | null): ChoiceOption[] {
-    const rates = this.store.config()?.fruitRates;
+    const rates = this.store.fruitRates();
     const held = holder ? this.fruitByTribe()[holder] : undefined;
     return fruits.map((f) => ({
       id: f,

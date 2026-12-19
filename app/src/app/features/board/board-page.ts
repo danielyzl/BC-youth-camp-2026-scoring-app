@@ -11,6 +11,9 @@ import { clockTime, fruitLine } from '../../shared/format';
 import { CardOverlay } from './card-overlay';
 import { LivePoller } from './live-poller';
 
+/** With Live off, the Board still refreshes the standings this often (also picks up hand edits in the Sheet). */
+export const SLOW_REFRESH_MS = 10 * 60_000;
+
 /** Minimal Screen Wake Lock types (not in every TS lib yet). */
 interface WakeLockSentinelLike {
   release(): Promise<void>;
@@ -23,7 +26,7 @@ interface WakeLockLike {
  * The Board (signed in since v1.1). PHASE 1 layout (phase 2 builds the projector and phone layouts),
  * plus the v1.1 pieces: Refresh and the opt-in Live mode with the card played overlay.
  * The pull-tab menu is NavTabs in pullTab mode, in the shell (route data.nav).
- * With Live off there are no timers: only Refresh updates the numbers.
+ * With Live off, the standings refresh every 10 minutes (skipped while the tab is hidden), and Refresh any time.
  */
 @Component({
   selector: 'app-board-page',
@@ -53,10 +56,10 @@ export class BoardPage {
   protected readonly names = computed(() =>
     Object.fromEntries((this.data()?.tribes ?? []).map((t) => [t.tribeId, t.name])),
   );
-  protected readonly defs = computed(() => this.store.config()?.cardDefs ?? []);
+  protected readonly defs = this.store.cardDefs;
   protected readonly rounds = computed(() => this.store.config()?.cardRoundsPerDay ?? 3);
   private readonly updated = computed(() => {
-    const at = this.data()?.updatedAt;
+    const at = this.data()?.serverTime;
     return at ? clockTime(at) : '';
   });
   protected readonly statusText = computed(() => {
@@ -77,6 +80,14 @@ export class BoardPage {
     // Card names, kinds and rounds for the overlay (falls back to cards.json if this fails).
     void this.store.ensure();
     const sub = this.live.changed$.subscribe(() => void this.refresh());
+    // Slow timer: only while Live is off (Live mode does its own refreshing).
+    effect((onCleanup) => {
+      if (this.live.on()) return;
+      const timer = setInterval(() => {
+        if (!document.hidden) void this.refresh();
+      }, SLOW_REFRESH_MS);
+      onCleanup(() => clearInterval(timer));
+    });
     inject(DestroyRef).onDestroy(() => {
       sub.unsubscribe();
       void this.releaseWakeLock();

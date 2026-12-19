@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { ApiService } from '../../core/api/api.service';
 import { ConfigStore } from '../../core/config.store';
 import { DraftStore } from '../../core/draft-store';
+import { FEED_LIMIT, toActivity } from '../../core/feed';
 import { StandingsStore } from '../../core/standings.store';
 import { ActivityEntry } from '../../core/types';
 import { WriteAction } from '../../core/write-action';
@@ -93,7 +94,7 @@ export class AdjustPoints {
   });
   protected readonly recent = computed<ActivityItem[]>(() =>
     (this.activity() ?? [])
-      .filter((a) => a.type === 'adjustment' && !a.voided)
+      .filter((a) => a.type === 'adjustment' && a.refId && !a.voided)
       .slice(0, RECENT_COUNT)
       .map((a) => ({
         id: a.refId,
@@ -113,8 +114,8 @@ export class AdjustPoints {
   async load(): Promise<void> {
     this.loadError.set(null);
     try {
-      const [, tally] = await Promise.all([this.standings.refresh(), this.api.getTally()]);
-      this.activity.set(tally.activity);
+      const [, feed] = await Promise.all([this.standings.refresh(), this.api.getFeed({ limit: FEED_LIMIT, types: ['adjustment', 'undo'] })]);
+      this.activity.set(toActivity(feed.events));
     } catch (err) {
       this.loadError.set(err);
     }
@@ -152,10 +153,13 @@ export class AdjustPoints {
     await this.load();
   }
 
+  /** Undo the newest adjustment in the list (named, so it is the one the screen shows). */
   async undo(): Promise<void> {
     this.message.set('');
-    if (!(await this.undoAction.run((id) => this.api.undoLast('adjustment', id)))) return;
-    this.message.set('Undone: the last adjustment.');
+    const last = this.recent()[0];
+    const adjustmentId = last?.id;
+    if (!(await this.undoAction.run((id) => this.api.undoLast({ kind: 'adjustment', adjustmentId }, id)))) return;
+    this.message.set(last ? `Undone: ${last.title}.` : 'Undone: the last adjustment.');
     await this.load();
   }
 

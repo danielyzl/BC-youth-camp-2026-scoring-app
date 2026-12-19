@@ -11,10 +11,14 @@ export interface Session {
   displayName: string;
 }
 
-/** Where to go back to after a forced sign in, and who was signed in. */
+/** Why the user was sent to Sign in: the session ran out, or the server removed access (FORBIDDEN). */
+export type ExpiredReason = 'expired' | 'forbidden';
+
+/** Where to go back to after a forced sign in, who was signed in, and why. */
 export interface ExpiredNotice {
   username: string;
   returnUrl: string;
+  reason: ExpiredReason;
 }
 
 /**
@@ -56,8 +60,8 @@ export class AuthService {
     const s: Session = {
       token: data.token,
       expiresAt: data.expiresAt,
-      username: data.username,
-      displayName: data.displayName,
+      username: data.user.username,
+      displayName: data.user.displayName,
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
     this.session.set(s);
@@ -71,14 +75,15 @@ export class AuthService {
   }
 
   /**
-   * The server said SESSION_EXPIRED (or the token ran out locally before a write).
+   * The server said SESSION_EXPIRED (or the token ran out locally before a write), or FORBIDDEN
+   * (Users active = FALSE or the session was revoked: reason 'forbidden').
    * Go to Sign in with the notice and the username filled in; the screen's draft stays in DraftStore.
    */
-  expire(): void {
+  expire(reason: ExpiredReason = 'expired'): void {
     const username = this.session()?.username ?? this.expiredNotice()?.username ?? '';
     const returnUrl = this.router.url.startsWith('/sign-in') ? '/scores' : this.router.url;
     this.clear();
-    this.expiredNotice.set({ username, returnUrl });
+    this.expiredNotice.set({ username, returnUrl, reason });
     void this.router.navigate(['/sign-in'], { queryParams: { expired: 1, returnUrl } });
   }
 

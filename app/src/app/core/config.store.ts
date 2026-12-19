@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { ApiService } from './api/api.service';
-import { Config } from './types';
+import { CardDef, Config, FruitRates } from './types';
 import { sortForTiles } from './tribe-style';
 
 export type LoadState = 'idle' | 'loading' | 'ready' | 'error';
@@ -17,12 +17,22 @@ export class ConfigStore {
   readonly state = signal<LoadState>('idle');
   readonly error = signal<unknown>(null);
 
-  readonly day = computed(() => this.config()?.day ?? null);
+  readonly day = computed(() => this.config()?.currentDay ?? null);
   readonly tribes = computed(() => this.config()?.tribes ?? []);
   /** Tribes in tile order (colour aesthetics), for tile grids. */
   readonly tribesForTiles = computed(() => sortForTiles(this.tribes(), (t) => t.tribeId));
   readonly groups = computed(() => this.config()?.groups ?? []);
   readonly games = computed(() => this.config()?.games ?? []);
+  /** The 13 cards (getConfig.cards). */
+  readonly cardDefs = computed<CardDef[]>(() => this.config()?.cards ?? []);
+  /** Fruit bonus per fruit as fractions (0.05 = 5%), from getConfig.fruits; null until loaded. */
+  readonly fruitRates = computed<FruitRates | null>(() => {
+    const list = this.config()?.fruits;
+    if (!list) return null;
+    const rates: FruitRates = { grape: 0, apple: 0, watermelon: 0 };
+    for (const f of list) rates[f.fruit] = f.bonusPerFruit;
+    return rates;
+  });
 
   tribeName(tribeId: string): string {
     return this.tribes().find((t) => t.tribeId === tribeId)?.name ?? tribeId;

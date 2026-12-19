@@ -9,9 +9,14 @@ export const LIVE_INTERVAL_MS = 6_000;
 /** Pauses after 1, 2, 3+ failed checks in a row. */
 export const LIVE_BACKOFF_MS: readonly number[] = [6_000, 12_000, 30_000];
 /** Live mode switches itself off after this long. */
-export const LIVE_MAX_MS = 45 * 60_000;
+export const LIVE_MAX_MS = 15 * 60_000;
 /** Events older than this are not shown in the overlay. */
 export const LIVE_MAX_AGE_MS = 60_000;
+/**
+ * With no new events, refresh the standings this often anyway: edits an organizer makes by hand in the
+ * Sheet create no events (contract v1.4, section 4).
+ */
+export const LIVE_STANDINGS_MS = 60_000;
 
 export type LiveStatus = 'off' | 'live' | 'reconnecting';
 
@@ -19,10 +24,11 @@ export type LiveStatus = 'off' | 'live' | 'reconnecting';
  * The Board's opt-in Live mode (brief 6.7 and section 8 "v1.1 changes", part 4).
  * - start(): one getLive with no sinceEventId gives the latest event id, so nothing old is replayed.
  * - Then getLive { sinceEventId } every 6 s. New events go out on events$ (only ones under 60 s old),
- *   and changed$ fires once per batch so the Board calls getStandings once.
+ *   and changed$ fires once per batch so the Board calls getStandings once (also when the server says
+ *   `truncated`, i.e. more than 10 were missed), and at least every 60 s (hand edits make no events).
  * - Failures back off 6, 12, then 30 s with status "reconnecting".
  * - Pauses while the tab is hidden; makes one call when it comes back.
- * - Switches off after 45 minutes, and on SESSION_EXPIRED / FORBIDDEN (ApiService has gone to Sign in).
+ * - Switches off after 15 minutes, and on SESSION_EXPIRED / FORBIDDEN (ApiService has gone to Sign in).
  * Provided per Board page; no timers run while Live is off.
  */
 @Injectable()
@@ -39,6 +45,8 @@ export class LivePoller implements OnDestroy {
 
   private since: number | undefined;
   private failures = 0;
+  /** When changed$ last fired (or Live started: the Board has just loaded the standings). */
+  private lastChanged = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private offTimer: ReturnType<typeof setTimeout> | null = null;
   private inFlight = false;
@@ -57,6 +65,7 @@ export class LivePoller implements OnDestroy {
     this.run++;
     this.since = undefined;
     this.failures = 0;
+    this.lastChanged = Date.now();
     this.status.set('live');
     this.offTimer = setTimeout(() => this.stop(), LIVE_MAX_MS);
     this.doc.addEventListener('visibilitychange', this.onVisibility);
@@ -94,13 +103,17 @@ export class LivePoller implements OnDestroy {
       if (run !== this.run) return;
       this.failures = 0;
       this.status.set('live');
-      if (this.since !== undefined && data.events.length) {
+      const now = Date.now();
+      if (this.since !== undefined && (data.events.length || data.truncated)) {
         const since = this.since;
-        const now = Date.now();
+        this.lastChanged = now;
         this.changed$.next();
         for (const e of [...data.events].sort((a, b) => a.eventId - b.eventId)) {
           if (e.eventId > since && now - Date.parse(e.at) <= LIVE_MAX_AGE_MS) this.events$.next(e);
         }
+      } else if (now - this.lastChanged >= LIVE_STANDINGS_MS) {
+        this.lastChanged = now;
+        this.changed$.next();
       }
       this.since = Math.max(this.since ?? data.eventId, data.eventId);
     } catch (err) {

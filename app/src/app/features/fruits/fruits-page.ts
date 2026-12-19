@@ -1,10 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { ApiError, describeError } from '../../core/api/api-error';
 import { ApiService } from '../../core/api/api.service';
-import { newRequestId } from '../../core/api/request-id';
 import { ConfigStore } from '../../core/config.store';
 import { DraftStore } from '../../core/draft-store';
+import { FEED_LIMIT, toActivity } from '../../core/feed';
 import { StandingsStore } from '../../core/standings.store';
 import { ActivityEntry, Fruit } from '../../core/types';
 import { WriteAction } from '../../core/write-action';
@@ -44,14 +43,13 @@ interface StoredDraft {
   category: string;
   /** Day 4: tribes from best to worst. */
   order: string[];
-  /** Day 4: tribes whose fruit is already saved, and the id of each call, so a retry sends only the rest. */
-  saved: string[];
-  day4Ids: Record<string, string>;
+  /** Day 4: the id of the one awardFruits call (all three fruits), kept for retries. */
+  d4RequestId: string | null;
 }
 
 /**
- * Fruits: One award (game, tribe, fruit, count) or Day 4 categories (tap the tribes best to worst; three
- * awardFruits calls). Recent fruit awards with Undo last fruit award. Reached from Scores.
+ * Fruits: One award (game, tribe, fruit, count) or Day 4 categories (tap the tribes best to worst; one
+ * awardFruits call with three awards, so it is saved whole or not at all). Recent fruit awards with Undo last fruit award. Reached from Scores.
  * Reference: Fruits.dc.html (brief 6.4).
  */
 @Component({
@@ -105,14 +103,14 @@ export class FruitsPage {
     this.store.tribesForTiles().map((t) => ({ id: t.tribeId, tribeId: t.tribeId, name: t.name })),
   );
   protected readonly fruitTiles = computed<ChoiceOption[]>(() => {
-    const rates = this.store.config()?.fruitRates;
+    const rates = this.store.fruitRates();
     return FRUIT_ORDER.map((f) => ({ id: f, name: FRUIT_LABELS[f], sub: rates ? `${ratePct(rates[f])} bonus` : '' }));
   });
   protected readonly problem = computed(() => oneAwardProblem(this.gameId(), this.tribeId(), this.fruit()));
   protected readonly preview = computed(() => {
     const id = this.tribeId();
     const fruit = this.fruit();
-    const rates = this.store.config()?.fruitRates;
+    const rates = this.store.fruitRates();
     const t = this.standings.standings()?.tribes.find((x) => x.tribeId === id);
     if (!id || !rates || !t) return 'Choose a tribe and a fruit to see the effect on its total.';
     if (!fruit) return `${t.name}: ${t.subtotal} seeds before the fruit bonus, fruit bonus +${t.fruitBonus}.`;
@@ -123,9 +121,6 @@ export class FruitsPage {
   // ---- Day 4 ----
   protected readonly category = signal(this.saved?.category ?? DAY4_CATEGORIES[0]);
   protected readonly order = signal<string[]>(this.saved?.order ?? []);
-  protected readonly d4Saved = signal<string[]>(this.saved?.saved ?? []);
-  private readonly d4Ids = signal<Record<string, string>>(this.saved?.day4Ids ?? {});
-  protected readonly d4Busy = signal(false);
   protected readonly d4Tiles = computed(() =>
     this.store.tribesForTiles().map((t) => {
       const k = this.order().indexOf(t.tribeId);
@@ -145,6 +140,12 @@ export class FruitsPage {
   protected readonly message = signal('');
   protected readonly save = new WriteAction({ what: 'Awarding the fruit', error: this.error, requestId: this.saved?.requestId });
   protected readonly undoAction = new WriteAction({ what: 'Undo', error: this.error });
+  protected readonly d4Action = new WriteAction({
+    what: 'Awarding the Day 4 fruits',
+    error: this.error,
+    requestId: this.saved?.d4RequestId,
+  });
+  protected readonly d4Busy = this.d4Action.busy;
 
   private readonly activity = signal<ActivityEntry[] | null>(null);
   protected readonly loadError = signal<unknown>(null);
@@ -153,7 +154,7 @@ export class FruitsPage {
   );
   protected readonly recent = computed<ActivityItem[]>(() =>
     (this.activity() ?? [])
-      .filter((a) => a.type === 'fruit' && !a.voided)
+      .filter((a) => a.type === 'fruit' && a.refId && !a.voided)
       .slice(0, RECENT_COUNT)
       .map((a) => ({ id: a.refId, tribeId: a.tribeId ?? this.tribeInLabel(a.label), title: a.label, meta: activityWhen(a) })),
   );
@@ -170,10 +171,9 @@ export class FruitsPage {
         requestId: this.save.requestId(),
         category: this.category(),
         order: this.order(),
-        saved: this.d4Saved(),
-        day4Ids: this.d4Ids(),
+        d4RequestId: this.d4Action.requestId(),
       }),
-      (d) => !d.tribeId && !d.fruit && d.count === 1 && !d.requestId && d.order.length === 0,
+      (d) => !d.tribeId && !d.fruit && d.count === 1 && !d.requestId && d.order.length === 0 && !d.d4RequestId,
     );
     void this.store.ensure();
     void this.load();
@@ -182,8 +182,8 @@ export class FruitsPage {
   async load(): Promise<void> {
     this.loadError.set(null);
     try {
-      const [, tally] = await Promise.all([this.standings.refresh(), this.api.getTally()]);
-      this.activity.set(tally.activity);
+      const [, feed] = await Promise.all([this.standings.refresh(), this.api.getFeed({ limit: FEED_LIMIT, types: ['fruit', 'undo'] })]);
+      this.activity.set(toActivity(feed.events));
     } catch (err) {
       this.loadError.set(err);
     }
@@ -225,7 +225,7 @@ export class FruitsPage {
     const tribeId = this.tribeId() as string;
     const fruit = this.fruit() as Fruit;
     const count = this.count();
-    const ok = await this.save.run((id) => this.api.awardFruits({ gameId, tribeId, fruit, count }, id));
+    const ok = await this.save.run((id) => this.api.awardFruits({ gameId, awards: [{ tribeId, fruit, count }] }, id));
     if (!ok) return;
     this.message.set(`Saved: ${fruitCount(count, fruit)} for ${this.store.tribeName(tribeId)}.`);
     this.tribeId.set(null);
@@ -242,10 +242,9 @@ export class FruitsPage {
   }
 
   protected tapDay4(tribeId: string): void {
-    if (this.d4Saved().length) return; // some fruit of this ranking is saved: finish or start over
     const o = this.order();
     this.order.set(o.includes(tribeId) ? o.filter((x) => x !== tribeId) : [...o, tribeId]);
-    this.d4Ids.set({});
+    this.d4Action.reset();
     this.clearNotes();
   }
 
@@ -253,39 +252,20 @@ export class FruitsPage {
     this.resetDay4();
   }
 
-  /** Three awardFruits calls in order, each with its own requestId. If one fails, the saved ones stay saved. */
+  /** One awardFruits call: 1st a grape, 2nd an apple, 3rd a watermelon, the category in the note. */
   async awardDay4(): Promise<void> {
     if (this.d4Problem() || this.d4Busy()) return;
     const gameId = this.day4GameId();
     const note = this.category();
-    this.d4Busy.set(true);
+    const awards = this.order()
+      .slice(0, DAY4_PRIZES.length)
+      .map((tribeId, k) => ({ tribeId, fruit: DAY4_PRIZES[k], count: 1 }));
     this.clearNotes();
-    try {
-      for (const [k, tribeId] of this.order().slice(0, DAY4_PRIZES.length).entries()) {
-        if (this.d4Saved().includes(tribeId)) continue;
-        const fruit = DAY4_PRIZES[k];
-        const requestId = this.d4Ids()[tribeId] ?? newRequestId();
-        this.d4Ids.set({ ...this.d4Ids(), [tribeId]: requestId });
-        try {
-          await this.api.awardFruits({ gameId, tribeId, fruit, count: 1, note }, requestId);
-          this.d4Saved.set([...this.d4Saved(), tribeId]);
-        } catch (err) {
-          if (err instanceof ApiError && err.code === 'SESSION_EXPIRED') return;
-          const done = this.d4Saved().map((id) => this.store.tribeName(id));
-          const lead = done.length ? `Saved for ${done.join(' and ')}. ` : '';
-          this.error.set(
-            `${lead}${describeError(err, `Awarding the ${fruit} to ${this.store.tribeName(tribeId)}`)} ` +
-              'Tap Award fruits to send the rest.',
-          );
-          return;
-        }
-      }
-      this.message.set(`Saved: ${note} fruits awarded.`);
-      this.resetDay4(false);
-    } finally {
-      this.d4Busy.set(false);
-      await this.load();
-    }
+    const ok = await this.d4Action.run((id) => this.api.awardFruits({ gameId: gameId || undefined, awards, note }, id));
+    if (!ok) return;
+    this.message.set(`Saved: ${note} fruits awarded.`);
+    this.resetDay4(false);
+    await this.load();
   }
 
   protected placeLabel(n: number): string {
@@ -294,17 +274,19 @@ export class FruitsPage {
 
   // ---- Undo ----
 
+  /** Undo the newest fruit award in the list (named, so it is the one the screen shows). */
   async undo(): Promise<void> {
     this.message.set('');
-    if (!(await this.undoAction.run((id) => this.api.undoLast('fruit', id)))) return;
-    this.message.set('Undone: the last fruit award.');
+    const last = this.recent()[0];
+    const awardId = last?.id;
+    if (!(await this.undoAction.run((id) => this.api.undoLast({ kind: 'fruit', awardId }, id)))) return;
+    this.message.set(last ? `Undone: ${last.title}.` : 'Undone: the last fruit award.');
     await this.load();
   }
 
   private resetDay4(clear = true): void {
     this.order.set([]);
-    this.d4Saved.set([]);
-    this.d4Ids.set({});
+    this.d4Action.reset();
     if (clear) this.clearNotes();
   }
 

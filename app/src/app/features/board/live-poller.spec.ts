@@ -19,7 +19,7 @@ describe('LivePoller', () => {
     at: new Date(Date.now() - ageMs).toISOString(),
     by: 'grace',
     label: `play ${eventId}`,
-    play: { playId: `PL${eventId}`, tribeId: 'T1', card: 'Storms', targetTribeId: null, effects: [] },
+    play: { playId: `PL${eventId}`, tribeId: 'T1', card: 'Storms', cardId: 'storms', targetTribeId: null, respondsToPlayId: null, effects: [] },
   });
 
   beforeEach(() => {
@@ -31,7 +31,7 @@ describe('LivePoller', () => {
     const api = {
       getLive: async (since?: number) => {
         calls.push(since);
-        const r = replies.shift() ?? { eventId: 10, events: [] };
+        const r = replies.shift() ?? { eventId: 10, events: [], truncated: false };
         if (r instanceof Error) throw r;
         return r;
       },
@@ -56,7 +56,7 @@ describe('LivePoller', () => {
   });
 
   it('starts with no sinceEventId, then checks every 6 seconds from the latest id', async () => {
-    replies = [{ eventId: 10, events: [] }, { eventId: 10, events: [] }];
+    replies = [{ eventId: 10, events: [], truncated: false }, { eventId: 10, events: [], truncated: false }];
     poller.start();
     await vi.advanceTimersByTimeAsync(0);
     expect(calls).toEqual([undefined]);
@@ -67,7 +67,7 @@ describe('LivePoller', () => {
   });
 
   it('never replays what happened before Live was switched on', async () => {
-    replies = [{ eventId: 12, events: [ev(11), ev(12)] }];
+    replies = [{ eventId: 12, events: [ev(11), ev(12)], truncated: false }];
     poller.start();
     await vi.advanceTimersByTimeAsync(0);
     expect(events).toEqual([]);
@@ -75,7 +75,7 @@ describe('LivePoller', () => {
   });
 
   it('sends new events, once each, and asks for one standings refresh', async () => {
-    replies = [{ eventId: 10, events: [] }, { eventId: 12, events: [ev(12), ev(11)] }, { eventId: 12, events: [] }];
+    replies = [{ eventId: 10, events: [], truncated: false }, { eventId: 12, events: [ev(12), ev(11)], truncated: false }, { eventId: 12, events: [], truncated: false }];
     poller.start();
     await vi.advanceTimersByTimeAsync(6_000);
     expect(events.map((e) => e.eventId)).toEqual([11, 12]);
@@ -86,7 +86,7 @@ describe('LivePoller', () => {
   });
 
   it('ignores events older than 60 seconds but still refreshes', async () => {
-    replies = [{ eventId: 10, events: [] }, { eventId: 11, events: [ev(11, 61_000)] }];
+    replies = [{ eventId: 10, events: [], truncated: false }, { eventId: 11, events: [ev(11, 61_000)], truncated: false }];
     poller.start();
     await vi.advanceTimersByTimeAsync(6_000);
     expect(events).toEqual([]);
@@ -95,7 +95,7 @@ describe('LivePoller', () => {
 
   it('backs off 6, 12, then 30 seconds and says Reconnecting', async () => {
     const down = new ApiError({ code: 'NETWORK', message: 'down' });
-    replies = [{ eventId: 10, events: [] }, down, down, down, down];
+    replies = [{ eventId: 10, events: [], truncated: false }, down, down, down, down];
     poller.start();
     await vi.advanceTimersByTimeAsync(6_000); // check 2 fails
     expect(poller.status()).toBe('reconnecting');
@@ -113,7 +113,7 @@ describe('LivePoller', () => {
     expect(poller.status()).toBe('live');
   });
 
-  it('switches itself off after 45 minutes', async () => {
+  it('switches itself off after 15 minutes', async () => {
     poller.start();
     await vi.advanceTimersByTimeAsync(LIVE_MAX_MS - 1);
     expect(poller.on()).toBe(true);
@@ -149,12 +149,12 @@ describe('LivePoller', () => {
   });
 
   it('does not replay when switched off and on again', async () => {
-    replies = [{ eventId: 10, events: [] }, { eventId: 11, events: [ev(11)] }];
+    replies = [{ eventId: 10, events: [], truncated: false }, { eventId: 11, events: [ev(11)], truncated: false }];
     poller.start();
     await vi.advanceTimersByTimeAsync(6_000);
     expect(events.length).toBe(1);
     poller.stop();
-    replies = [{ eventId: 13, events: [ev(12), ev(13)] }];
+    replies = [{ eventId: 13, events: [ev(12), ev(13)], truncated: false }];
     poller.start();
     await vi.advanceTimersByTimeAsync(0);
     expect(calls.at(-1)).toBeUndefined();

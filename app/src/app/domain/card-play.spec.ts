@@ -38,6 +38,7 @@ function play(p: Partial<CardPlay> & Pick<CardPlay, 'tribeId' | 'card' | 'round'
   n++;
   return {
     playId: `PL${n}`,
+    cardId: '',
     targetTribeId: null,
     respondsToPlayId: null,
     enteredBy: 'grace',

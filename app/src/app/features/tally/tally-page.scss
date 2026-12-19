@@ -110,3 +110,61 @@ small {
   font-weight: 700;
 }
 
+.table-wrap {
+  overflow-x: auto;
+  margin-top: 12px;
+}
+.by-game {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+.by-game th,
+.by-game td {
+  padding: 10px 6px;
+  border-top: 1px solid var(--divider);
+  text-align: left;
+  vertical-align: top;
+}
+.by-game thead th {
+  border-top: none;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.g-name {
+  font-weight: 700;
+  min-width: 120px;
+}
+.g-name small {
+  display: block;
+}
+.g-num {
+  text-align: right !important;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.col-bar {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  margin-bottom: 4px;
+}
+.col-name {
+  display: block;
+  white-space: normal;
+  line-height: 1.2;
+}
+.by-game tr.station .g-name {
+  padding-left: 20px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.by-game tr.station td {
+  color: var(--muted);
+}
+.by-game tfoot th,
+.by-game tfoot td {
+  border-top: 2px solid var(--ink);
+  font-weight: 800;
+}

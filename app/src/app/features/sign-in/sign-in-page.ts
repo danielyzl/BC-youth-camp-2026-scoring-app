@@ -11,6 +11,11 @@ import { signOutWhen } from '../../shared/format';
 import { VerseBlock } from '../../shared/verse-block';
 
 /**
+ * Camp PINs are 4 digits. Kept as a string, so a leading zero stays (the server accepts 4-12 characters).
+ */
+export const PIN_LENGTH = 4;
+
+/**
  * PHASE 1 SKELETON: a plain username + PIN form so the guarded screens can be reached.
  * Phase 4 replaces the PIN field with the keypad and dots, and finishes the wrong PIN, locked and
  * session-expired states.
@@ -42,6 +47,8 @@ export class SignInPage {
   /** Undefined when the query string has none (the router binds a missing param as undefined). */
   readonly returnUrl = input<string | undefined>(undefined);
   readonly expired = input(false, { transform: (v: unknown) => v === '1' || v === 1 || v === true });
+  /** Sent here because the server removed access (FORBIDDEN), not because the session ran out. */
+  protected readonly forbidden = computed(() => this.auth.expiredNotice()?.reason === 'forbidden');
 
   /** returnUrl from the query string, kept inside the app (a path starting with one "/"). */
   protected readonly safeReturn = computed(() => {
@@ -57,10 +64,10 @@ export class SignInPage {
   /** One id per sign-in attempt; reused if that attempt is retried. */
   private requestId = newRequestId();
 
-  protected readonly ready = computed(() => this.pin().length === 4 && !this.locked());
+  protected readonly ready = computed(() => this.pin().length === PIN_LENGTH && !this.locked());
   protected readonly missing = computed(() => {
     if (this.locked()) return 'Account locked';
-    const left = 4 - this.pin().length;
+    const left = PIN_LENGTH - this.pin().length;
     if (left > 0) return `${left} more digit${left === 1 ? '' : 's'}`;
     return 'Sign in';
   });
@@ -69,8 +76,9 @@ export class SignInPage {
     return (e.target as HTMLInputElement).value;
   }
 
+  /** Digits only, 4 at most. The PIN is a string: leading zeros are kept, it is never turned into a number. */
   protected setPin(value: string): void {
-    this.pin.set(value.replace(/\D/g, '').slice(0, 4));
+    this.pin.set(value.replace(/\D/g, '').slice(0, PIN_LENGTH));
     if (!this.locked()) this.error.set('');
     this.requestId = newRequestId();
   }
@@ -106,6 +114,11 @@ export class SignInPage {
         this.error.set('This account is locked. Ask an organizer to unlock it.');
       } else if (err instanceof ApiError && err.code === 'UNKNOWN_USER') {
         this.error.set('That username is not on the list. Check the spelling.');
+      } else if (err instanceof ApiError && err.code === 'FORBIDDEN') {
+        // The account is switched off, or has no PIN yet: error.reason (change request 5), else the message.
+        this.error.set(err.body.reason === 'NO_PIN' || (!err.body.reason && /no pin/i.test(err.message))
+          ? 'This account has no PIN yet. Ask an organizer to set one.'
+          : 'This account is switched off. Ask an organizer.');
       } else {
         this.error.set(describeError(err, 'Sign in'));
       }

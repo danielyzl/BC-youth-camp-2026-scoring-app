@@ -55,8 +55,7 @@ describe('routes on the mock adapter', () => {
     TestBed.inject(AuthService).setSession({
       token: `mock.grace.${Date.now() + 3600_000}`,
       expiresAt: new Date(Date.now() + 3600_000).toISOString(),
-      username: 'grace',
-      displayName: 'Grace',
+      user: { username: 'grace', displayName: 'Grace' },
     });
     expect(await textOf('/scores', 'Spiritual Fervour')).toContain('Adjust points');
     expect(await textOf('/fruits', 'Grape')).toContain('+5%');
