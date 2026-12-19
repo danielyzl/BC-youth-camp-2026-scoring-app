@@ -5,7 +5,8 @@
 // Never put usernames, PINs or tokens in this file.
 export const environment = {
   useMock: true,
-  apiUrl: '',
+  apiUrl:
+    'https://script.google.com/macros/s/AKfycbxrttoLx9TpsWYJXkSQE9Durf4hthPbp2x1ZGgtKbZvqiWh5vOu54O40EItcAeKbMum/exec',
   /** Fake delay for the mock adapter, in ms (the real backend takes 1 to 3 s). */
   mockLatencyMs: 600,
 };

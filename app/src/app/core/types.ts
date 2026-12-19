@@ -1,7 +1,7 @@
-// Types for the backend contract v1 plus the v1.1 changes (brief section 8).
-// Names match the Apps Script replies exactly. The v1.1 parts are PROPOSED until the backend
-// session confirms them: every action name lives in ACTIONS below and every field in these types,
-// so a rename is a change here and in the mock adapter only.
+// Types for backend contract v1.4 (Backend/CONTRACT.md, the source of truth; checked against Backend/Code.gs).
+// Names and shapes match the Apps Script replies exactly. Every action name lives in ACTIONS below and every
+// field in these types, so a contract change is a change here and in the mock adapter only.
+// Ids (awardId "AW57", fruit awardId "FR58", adjustmentId "ADJ59", playId "P12") are opaque strings.
 
 export type TribeId = string; // 'T1'..'T4' (from the server, never hard-coded names)
 export type GroupId = string; // 'T1A'..'T4B'
@@ -13,12 +13,12 @@ export type GameCategory = 'game' | 'daily' | 'finale';
 export type Fruit = 'grape' | 'apple' | 'watermelon';
 export type CardKind = 'power' | 'attack';
 export type TargetType = 'none' | 'pick' | 'other' | 'all';
-/** Still in the contract; since 2026-12-17 every card is "ok" (final wording) and the app shows no tag. */
+/** Still in the contract; every card is "ok" (final wording) and the app shows no tag. */
 export type CardWording = 'ok' | 'to_confirm' | 'rewrite';
-export type CardTiming = 'start of day' | 'before a segment' | 'reactive' | 'end of day' | '';
+export type CardTiming = 'end_of_day' | 'reactive' | 'attack';
 export type UndoKind = 'award' | 'fruit' | 'adjustment' | 'play';
-/** 'card' is a card play (v1.1). Old round entries ('round') are retired with the hands. */
-export type ActivityType = 'award' | 'fruit' | 'adjustment' | 'card' | 'reversal';
+/** Live feed and activity feed event types (contract section 4). */
+export type EventType = 'award' | 'fruit' | 'adjustment' | 'card' | 'round' | 'undo' | 'day';
 
 /** Every backend action the app calls. The one place to rename one. */
 export const ACTIONS = {
@@ -27,6 +27,7 @@ export const ACTIONS = {
   getConfig: 'getConfig',
   getStandings: 'getStandings',
   getTally: 'getTally',
+  getFeed: 'getFeed',
   setDay: 'setDay',
   awardSeeds: 'awardSeeds',
   awardFruits: 'awardFruits',
@@ -39,12 +40,16 @@ export const ACTIONS = {
 } as const;
 export type Action = (typeof ACTIONS)[keyof typeof ACTIONS];
 
-/** Writes: these take a requestId and a retry with the same id is replayed, never applied twice. */
+/** Writes: these need a requestId (4-80 chars); a retry with the same id is replayed, never applied twice. */
 export const WRITE_ACTIONS: ReadonlySet<string> = new Set<Action>([
   'setDay', 'awardSeeds', 'awardFruits', 'undoLast', 'adjustPoints', 'setCardRound', 'playCard',
 ]);
 
-/** Every error code the server can send, plus NETWORK for a failed request on the client. */
+/**
+ * Every error code the server sends, plus two made on the client:
+ * NETWORK (the request did not reach the server) and RECONNECTING (a reply that is not JSON, e.g. an
+ * Apps Script error page; the contract calls this SERVER / "Reconnecting").
+ */
 export type ErrorCode =
   | 'WRONG_PIN'
   | 'LOCKED'
@@ -56,16 +61,39 @@ export type ErrorCode =
   | 'NOT_READY'
   | 'BUSY'
   | 'SERVER'
-  | 'NETWORK';
+  | 'NETWORK'
+  | 'RECONNECTING';
 
-/** v1.2: NO_FRUIT and NOT_ENOUGH_SEEDS on playCard (fruit cards). */
-export type ConflictReason = 'ALREADY_SCORED' | 'NOTHING_TO_UNDO' | 'NO_FRUIT' | 'NOT_ENOUGH_SEEDS';
+export type ConflictReason =
+  | 'ALREADY_SCORED'
+  | 'LATER_AWARD_EXISTS'
+  | 'NO_FRUIT'
+  | 'NOT_ENOUGH_SEEDS'
+  | 'NOTHING_TO_UNDO'
+  | 'HAS_RESPONSES';
+
+/** FORBIDDEN on signIn (change request 5): the account is switched off, or has no PIN yet. */
+export type ForbiddenReason = 'INACTIVE' | 'NO_PIN';
 
 export interface ApiErrorBody {
   code: ErrorCode;
   message: string;
-  reason?: ConflictReason;
+  reason?: ConflictReason | ForbiddenReason;
+  /** WRONG_PIN. */
   triesLeft?: number;
+  /** ALREADY_SCORED: the game, the entity that has points, and its current seeds. */
+  gameId?: string;
+  entityId?: EntityId;
+  current?: number | null;
+  /** LATER_AWARD_EXISTS: the award to undo first. */
+  awardId?: string;
+  /** NO_FRUIT, NOT_ENOUGH_SEEDS. */
+  tribeId?: TribeId;
+  fruit?: Fruit;
+  needed?: number;
+  subtotal?: number;
+  /** HAS_RESPONSES. */
+  responseIds?: string[];
   [extra: string]: unknown;
 }
 
@@ -73,11 +101,15 @@ export type ApiReply<T> = { ok: true; data: T; replayed?: boolean } | { ok: fals
 
 // ---- Sign in ----
 
+export interface SignedInUser {
+  username: string;
+  displayName: string;
+}
+
 export interface SignInData {
   token: string;
   expiresAt: string;
-  username: string;
-  displayName: string;
+  user: SignedInUser;
 }
 
 // ---- Config ----
@@ -97,8 +129,9 @@ export interface GameRow {
   gameId: string;
   day: number;
   category: GameCategory;
-  parentId: string | null;
-  rowType: 'game' | 'container';
+  /** The container's gameId for an Amazing Race station; '' for every other row. */
+  parentId: string;
+  rowType: 'item' | 'container';
   mode: ScoringMode;
   name: string;
   sort: number;
@@ -109,33 +142,45 @@ export interface Preset {
   gameId: string;
   mode: ScoringMode;
   place: number;
-  seeds: number;
+  /** Blank in the Sheet for now: null. */
+  seeds: number | null;
 }
 
+/** getConfig.fruits: one entry per fruit; bonusPerFruit is a fraction (0.05 = 5%). */
+export interface FruitBonus {
+  fruit: Fruit;
+  bonusPerFruit: number;
+}
+
+/** Fruit bonus per fruit as a record (made by ConfigStore from getConfig.fruits). */
 export type FruitRates = Record<Fruit, number>;
 
 export interface CardDef {
+  cardId: string;
   card: string;
   kind: CardKind;
   targetType: TargetType;
   timing: CardTiming;
   effectText: string;
-  notes: string;
+  note: string;
   wording: CardWording;
 }
 
 export interface Config {
-  day: number;
+  eventName: string;
+  currentDay: number;
+  days: number[];
+  /** How long a sign-in lasts, in hours (120). The real expiry is SignInData.expiresAt. */
+  tokenHours: number;
+  cardRoundsPerDay: number;
   tribes: TribeConfig[];
   groups: GroupConfig[];
   games: GameRow[];
   presets: Preset[];
-  fruitRates: FruitRates;
-  cardDefs: CardDef[];
-  /** v1.1: card rounds per day (3). */
-  cardRoundsPerDay: number;
-  /** v1.1: how long a sign-in lasts, in hours (120). The real expiry is SignInData.expiresAt. */
-  tokenHours: number;
+  fruits: FruitBonus[];
+  cards: CardDef[];
+  user: SignedInUser;
+  serverTime: string;
 }
 
 // ---- Standings and tally ----
@@ -146,12 +191,12 @@ export interface TribeStanding {
   games: number;
   daily: number;
   cards: number;
-  /** v1.1: sum of active adjustments. subtotal = games + daily + cards + adjustments. */
   adjustments: number;
+  /** games + daily + cards + adjustments (before the fruit bonus). */
   subtotal: number;
-  /** v1.2: game seeds and daily points entered today (the base for Soil and Small Wither). */
-  todaySeeds?: number;
-  /** Fruit counts: fruit awards plus fruit changes from card plays (v1.2). */
+  /** Today's game and daily seeds (the base for the Soil cards and Small Wither). */
+  todaySeeds: number;
+  /** Fruit awards plus fruit changes from card plays. */
   grapes: number;
   apples: number;
   watermelons: number;
@@ -159,88 +204,179 @@ export interface TribeStanding {
   fruitBonus: number;
   finale: number;
   total: number;
+  /** Equal totals share a rank. */
   rank: number;
-  position: number;
-  gap: number;
+  gapToLeader: number;
 }
 
+export interface LeaderboardRow {
+  position: number;
+  tribeId: TribeId;
+  name: string;
+  total: number;
+  gapToLeader: number;
+}
+
+/** The latest live-feed event. With no events yet: eventId 0 and the other fields null. */
 export interface LatestEvent {
-  /** v1.1: the event counter, the same ids getLive uses. */
-  eventId?: number;
-  type: ActivityType;
-  at: string;
-  by: string;
-  label: string;
+  eventId: number;
+  type: EventType | null;
+  label: string | null;
+  at: string | null;
+  by: string | null;
 }
 
 export interface Standings {
-  updatedAt: string;
   day: number;
+  /** In tribe-number order. */
   tribes: TribeStanding[];
-  latestEvent: LatestEvent | null;
+  /** In rank order (ties broken by the server). */
+  leaderboard: LeaderboardRow[];
+  latestEvent: LatestEvent;
+  serverTime: string;
 }
 
 export interface TallyGame {
   gameId: string;
-  name: string;
   day: number;
   category: GameCategory;
+  parentId: string;
+  rowType: 'item' | 'container';
   mode: ScoringMode;
+  name: string;
+  /** For a container, ApiService works this out from the stations (the backend always sends 'none'). */
   scored: ScoredStatus;
-  tribePts: Record<TribeId, number>;
-  groupPts: Record<GroupId, number> | null;
-  awardedBy: string;
-  awardedAt: string;
-}
-
-export interface ActivityEntry {
-  type: ActivityType;
-  at: string;
-  by: string;
-  label: string;
-  refId: string;
-  /** Camp day of the entry (assumed for v1.1; used for "Day 2, 18:20"). */
-  day?: number;
-  /** Adjustment entries (v1.1): the tribe, the signed amount and the reason. */
-  tribeId?: TribeId;
-  delta?: number;
-  comment?: string;
-  /** True once the entry was undone (assumed for v1.1; "Recent adjustments" leaves these out). */
-  voided?: boolean;
+  /** Seeds per tribe (a group-scored game adds its two groups; a container adds its stations). */
+  points: Record<TribeId, number>;
+  /** Raw entries per tribe and per group; null where nothing is entered (always null for a container). */
+  inputs: Record<EntityId, number | null>;
 }
 
 export interface Tally {
-  updatedAt: string;
   day: number;
-  tribes: TribeStanding[];
   games: TallyGame[];
-  activity: ActivityEntry[];
+  tribes: TribeStanding[];
+  leaderboard: LeaderboardRow[];
+  latestEvent: LatestEvent;
+}
+
+// ---- Activity feed (getFeed) ----
+
+export interface FeedEvent {
+  eventId: number;
+  type: EventType;
+  at: string;
+  by: string;
+  label: string;
+  /** Camp day of the entry (change request 1; optional until the backend sends it). */
+  day?: number;
+  /** The entry was undone, overwritten or voided by hand (change request 1; optional until sent). */
+  voided?: boolean;
+  /** What the event did; the shape depends on the type. Null if none. */
+  detail: unknown;
+}
+
+export interface FeedData {
+  /** The latest event id. */
+  eventId: number;
+  /** Newest first. */
+  events: FeedEvent[];
+}
+
+/** One activity row as the screens use it, made from a FeedEvent by core/feed.ts. */
+export interface ActivityEntry {
+  eventId: number;
+  type: EventType;
+  at: string;
+  by: string;
+  label: string;
+  /** The award, fruit award, adjustment or play id ('' for other events). */
+  refId: string;
+  /** Camp day of the entry, when the server sends one. */
+  day?: number;
+  /** Adjustments: the tribe, the signed amount and the reason. Fruit: the first tribe. */
+  tribeId?: TribeId;
+  delta?: number;
+  comment?: string;
+  /** True once the entry was undone. */
+  voided?: boolean;
 }
 
 // ---- Writes ----
 
 export interface SeedResult {
   entityId: EntityId;
+  /** Whole number; negatives are allowed. */
   seeds: number;
+}
+
+export interface AwardSeedsRequest {
+  gameId: string;
+  results: SeedResult[];
+  /** Replace entities that already have points (the old rows are voided, undo brings them back). */
+  overwrite?: boolean;
 }
 
 export interface AwardSeedsData {
   awardId: string;
   gameId: string;
   mode: ScoringMode;
-  tribeTotals: Record<TribeId, number>;
-  game: GameRow;
+  results: SeedResult[];
+  gamePoints: Record<TribeId, number>;
+  scored: ScoredStatus;
+}
+
+export interface FruitAward {
+  tribeId: TribeId;
+  fruit: Fruit;
+  /** Non-zero whole number; negative is a correction. */
+  count: number;
+}
+
+export interface AwardFruitsRequest {
+  gameId?: string;
+  awards: FruitAward[];
+  /** 1-200 characters. */
+  note?: string;
+}
+
+export interface FruitTotals {
+  grapes: number;
+  apples: number;
+  watermelons: number;
+  multiplier: number;
+  fruitBonus: number;
+  total: number;
 }
 
 export interface AwardFruitsData {
   awardId: string;
+  gameId: string;
+  awards: FruitAward[];
+  tribes: Record<TribeId, FruitTotals>;
+}
+
+export interface UndoRequest {
+  kind: UndoKind;
+  awardId?: string;
+  adjustmentId?: string;
+  playId?: string;
+  voidResponses?: boolean;
 }
 
 export interface UndoData {
-  undone: { kind: UndoKind; id: string };
+  kind: UndoKind;
+  voided: true;
+  awardId?: string;
+  gameId?: string;
+  adjustmentId?: string;
+  tribeId?: TribeId;
+  totals?: TribeTotals;
+  playId?: string;
+  voidedPlayIds?: string[];
 }
 
-// ---- Adjustments (v1.1) ----
+// ---- Adjustments ----
 
 export interface AdjustPointsRequest {
   tribeId: TribeId;
@@ -250,20 +386,31 @@ export interface AdjustPointsRequest {
   comment: string;
 }
 
+export interface TribeTotals {
+  games: number;
+  daily: number;
+  cards: number;
+  adjustments: number;
+  subtotal: number;
+  fruitBonus: number;
+  finale: number;
+  total: number;
+}
+
 export interface AdjustPointsData {
   adjustmentId: string;
   tribeId: TribeId;
   delta: number;
-  tribeTotals: Record<TribeId, number>;
+  totals: TribeTotals;
 }
 
-// ---- Cards (v1.1: physical cards, plays only) ----
+// ---- Cards (physical cards, plays only) ----
 
 export interface CardEffect {
   tribeId: TribeId;
   seeds: number;
   suggestedSeeds: number;
-  /** v1.2 fruit cards: a fruit that moves, and by how much (+1 / -1). */
+  /** Fruit cards: a fruit that moves, and by how much (+1 / -1). Always sent as a pair. */
   fruit?: Fruit;
   fruitDelta?: number;
 }
@@ -273,13 +420,24 @@ export interface CardPlay {
   round: number;
   tribeId: TribeId;
   card: string;
+  cardId: string;
   targetTribeId: TribeId | null;
   /** Set on a response: the attack it answers. */
-  respondsToPlayId?: string | null;
+  respondsToPlayId: string | null;
   enteredBy: string;
   enteredAt: string;
   status: 'Applied' | 'Voided';
   effects: CardEffect[];
+}
+
+export interface CardDayTribe {
+  tribeId: TribeId;
+  /** Before the fruit bonus. */
+  subtotal: number;
+  todaySeeds: number;
+  grapes: number;
+  apples: number;
+  watermelons: number;
 }
 
 export interface CardDay {
@@ -288,36 +446,38 @@ export interface CardDay {
   round: number;
   /** Rounds per day (3). */
   rounds: number;
+  tribes: CardDayTribe[];
   plays: CardPlay[];
-  /** v1.2: per tribe, game seeds and daily points entered today. The app reads it from getStandings. */
-  todaySeeds?: Record<TribeId, number>;
 }
 
 export interface PlayCardRequest {
   tribeId: TribeId;
+  /** The card name or its cardId. */
   card: string;
   targetTribeId?: TribeId;
   respondsToPlayId?: string;
   effects: CardEffect[];
+  day?: number;
 }
 
-// ---- Live feed for the Board (v1.1) ----
+// ---- Live feed for the Board ----
 
+/** A card event's play. Code.gs sends the whole play row; the contract promises these fields. */
 export interface LivePlay {
   playId: string;
   tribeId: TribeId;
   card: string;
+  cardId: string;
   targetTribeId: TribeId | null;
-  blockedBy?: string | null;
-  effects: { tribeId: TribeId; seeds: number; fruit?: Fruit; fruitDelta?: number }[];
-  /** Not in the proposed contract yet; asked of the backend for "Round 2 of 3" and "responds". */
+  respondsToPlayId: string | null;
+  effects: CardEffect[];
+  /** Sent by Code.gs today, not listed in the contract (change request: confirm). */
   round?: number;
-  respondsToPlayId?: string | null;
 }
 
 export interface LiveEvent {
   eventId: number;
-  type: ActivityType;
+  type: EventType;
   at: string;
   by: string;
   label: string;
@@ -329,4 +489,6 @@ export interface LiveData {
   eventId: number;
   /** Up to 10 events after sinceEventId, oldest first. Empty when sinceEventId was not sent. */
   events: LiveEvent[];
+  /** More than 10 were missed: refetch getStandings and getCardDay. */
+  truncated: boolean;
 }

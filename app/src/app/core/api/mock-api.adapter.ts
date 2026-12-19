@@ -2,12 +2,9 @@ import { Injectable } from '@angular/core';
 import { environment } from '../../../environments/environment';
 import { computeTotals } from '../../domain/totals';
 import { competitionRanks } from '../../domain/placings';
-import { signedSeeds } from '../../shared/format';
-import { cardIdOf } from '../cards';
-import { FRUITS, PHOTOSYNTHESIS_COST, fruitChange, suggestEffects, toEffects } from '../../domain/card-play';
+import { FRUITS, suggestEffects, toEffects } from '../../domain/card-play';
 import {
   ACTIONS,
-  ActivityEntry,
   ApiErrorBody,
   CardDay,
   CardEffect,
@@ -15,23 +12,27 @@ import {
   Config,
   ConflictReason,
   ErrorCode,
+  EventType,
+  FeedData,
   Fruit,
+  FruitRates,
   GameRow,
+  LatestEvent,
+  LeaderboardRow,
   LiveData,
-  LivePlay,
   ScoredStatus,
   Standings,
   Tally,
   TallyGame,
   TribeStanding,
+  TribeTotals,
   WRITE_ACTIONS,
 } from '../types';
 import { ApiAdapter } from './api-adapter';
-import { MockEvent, MockPlay, MockState, createSeedState } from './mock-seed';
+import { MockEvent, MockLedgerRow, MockPlayRow, MockState, SEED_SCRIPT, createEmptyState } from './mock-seed';
 
-const STORAGE_KEY = 'ssk.mock-state.v11';
-const MAX_WRONG_PINS = 10;
-const LIVE_BATCH = 10;
+const STORAGE_KEY = 'ssk.mock-state.v14';
+const MAX_LIVE_EVENTS = 10;
 
 /** Thrown inside a handler; turned into { ok: false, error }. */
 class MockFail extends Error {
@@ -44,55 +45,72 @@ function fail(code: ErrorCode, message: string, extra: Partial<ApiErrorBody> = {
   throw new MockFail({ code, message, ...extra });
 }
 
-function conflict(reason: ConflictReason, message: string): never {
-  fail('CONFLICT', message, { reason });
+function bad(message: string): never {
+  fail('VALIDATION', message);
 }
 
+function conflict(reason: ConflictReason, message: string, extra: Partial<ApiErrorBody> = {}): never {
+  fail('CONFLICT', message, { reason, ...extra });
+}
+
+/** What the next request should get instead of a real answer (dev helper, see failNext). */
+type Failure = 'BUSY' | 'FORBIDDEN' | 'SESSION_EXPIRED' | 'SERVER' | 'html' | 'network';
+
 /**
- * An in-browser stand-in for the Apps Script backend, following contract v1 plus the PROPOSED v1.1
- * changes (brief section 8). State is kept in sessionStorage, so a page reload keeps test writes;
- * clear site data to reset.
+ * An in-browser stand-in for the Apps Script backend, following contract v1.4 (Backend/CONTRACT.md) and
+ * Backend/Code.gs: one Ledger of seed and fruit rows, undo voids rows, an overwrite supersedes rows,
+ * the same events, labels, replies and conflicts. State is kept in sessionStorage, so a page reload keeps
+ * test writes; clear site data to reset.
  *
- * Mock-only sign in: users "grace" and "sam" accept any 4-digit PIN (the real check is on the server;
- * no PIN is stored here). "demo-locked" is locked and "demo-inactive" is FORBIDDEN.
+ * Mock-only sign in: users "grace" and "sam" accept any PIN of 4-12 characters (the real check is on the
+ * server; no PIN is stored here). "demo-locked" is LOCKED, "demo-inactive" and "demo-nopin" are FORBIDDEN.
  * To try WRONG_PIN, start the PIN with 9 (mock rule only).
  *
- * Dev helper: `simulatePlay()` sends a random card play, so Live mode and the Board overlay can be
- * tried without the backend. In a mock build it is also on `window.sskMock.simulatePlay()`.
+ * Dev helpers, also on `window.sskMock` in a mock build:
+ * - `simulatePlay()` sends a random card play, so Live mode and the Board overlay can be tried;
+ * - `failNext('BUSY' | 'FORBIDDEN' | 'SESSION_EXPIRED' | 'SERVER' | 'html' | 'network', times = 1)` makes the
+ *   next requests fail that way, to try the error handling ('html' is a non-JSON reply).
  */
 @Injectable()
 export class MockApiAdapter implements ApiAdapter {
   private state: MockState = this.load();
   /** Fake network delay in ms. Tests set 0. */
   latencyMs = environment.mockLatencyMs;
+  /** Set while the seed script runs: the time and user its writes are stamped with. */
+  private clock: { at: string; by: string } | null = null;
+  private failures: Failure[] = [];
 
   constructor() {
     if (typeof window !== 'undefined') {
-      (window as unknown as { sskMock?: unknown }).sskMock = { simulatePlay: () => this.simulatePlay() };
+      (window as unknown as { sskMock?: unknown }).sskMock = {
+        simulatePlay: () => this.simulatePlay(),
+        failNext: (f: Failure, times = 1) => this.failNext(f, times),
+      };
     }
   }
 
   /** Clear all mock data and start from the seed again (for tests). */
   reset(): void {
-    this.state = createSeedState();
+    this.state = this.seeded();
+    this.failures = [];
     this.save();
+  }
+
+  /** Dev helper: the next `times` requests fail with this. */
+  failNext(failure: Failure, times = 1): void {
+    for (let i = 0; i < times; i++) this.failures.push(failure);
   }
 
   async post(body: Record<string, unknown>): Promise<string> {
     await delay(this.latencyMs);
-    const requestId = typeof body['requestId'] === 'string' ? body['requestId'] : '';
-    const replayed = requestId ? this.state.replies[requestId] : undefined;
-    if (replayed) {
-      const parsed = JSON.parse(replayed) as Record<string, unknown>;
-      return JSON.stringify({ ...parsed, replayed: true });
+    const failure = this.failures.shift();
+    if (failure === 'network') throw new TypeError('Failed to fetch (mock)');
+    if (failure === 'html') return '<!DOCTYPE html><html><body>Service unavailable (mock)</body></html>';
+    if (failure) {
+      const message = { BUSY: 'The server is busy, try again', FORBIDDEN: 'Access was removed. Ask an organizer', SESSION_EXPIRED: 'Sign in again', SERVER: 'Unexpected server error' }[failure];
+      return JSON.stringify({ ok: false, error: { code: failure, message } });
     }
-    const reply = this.handle(body);
-    // Only successful writes are kept for replay: a refused one (e.g. SESSION_EXPIRED) can be sent again.
-    if (requestId && WRITE_ACTIONS.has(String(body['action'])) && reply.startsWith('{"ok":true')) {
-      this.state.replies[requestId] = reply;
-      this.save();
-    }
-    return reply;
+    return this.handle(body);
   }
 
   /**
@@ -100,79 +118,89 @@ export class MockApiAdapter implements ApiAdapter {
    * Returns the play row.
    */
   simulatePlay(): CardPlay {
-    const s = this.state;
-    const tribes = s.tribes.map((t) => t.tribeId);
+    const tribes = this.state.tribes.map((t) => t.tribeId);
     const pick = <T>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
     const tribeId = pick(tribes);
-    const card = pick(['Bird Is Hungry', 'Storms', 'Small Wither', 'Good Soil', 'Rains of Blessings', 'Photosynthesis']);
+    const card = pick(['Bird Is Hungry', 'Storms', 'Small Wither', 'Good Soil', 'Rains of Blessings']);
     const target = pick(tribes.filter((t) => t !== tribeId));
     const rows = this.standingsRows();
     const totals = Object.fromEntries(rows.map((t) => [t.tribeId, t.subtotal]));
-    const today = Object.fromEntries(rows.map((t) => [t.tribeId, t.todaySeeds ?? 0]));
+    const today = Object.fromEntries(rows.map((t) => [t.tribeId, t.todaySeeds]));
     const fruit = Object.fromEntries(rows.map((t) => [t.tribeId, this.fruitCounts(t.tribeId)]));
-    const def = s.cardDefs.find((d) => d.card === card);
+    const def = this.state.cards.find((d) => d.card === card);
     const needsTarget = def?.targetType === 'pick' || def?.targetType === 'other';
     const sug = suggestEffects(card, tribeId, needsTarget ? target : null, totals, today, fruit);
-    return this.playCard(
-      {
-        tribeId,
-        card,
-        targetTribeId: needsTarget ? target : undefined,
-        effects: toEffects(sug.lines.map((l) => ({ ...l, suggestedSeeds: l.seeds })), sug.fruits),
-      },
-      'demo',
-    );
+    const effects = toEffects(sug.lines.map((l) => ({ ...l, suggestedSeeds: l.seeds })), sug.fruits);
+    const play = this.playCard({ tribeId, card, targetTribeId: needsTarget ? target : undefined, effects }, 'demo');
+    this.save();
+    return play;
   }
 
   // ---------------------------------------------------------------------------
 
   private handle(body: Record<string, unknown>): string {
+    const action = String(body['action'] ?? '');
     try {
-      const data = this.dispatch(String(body['action'] ?? ''), body);
-      return JSON.stringify({ ok: true, data });
+      return JSON.stringify(this.route(action, body));
     } catch (err) {
       if (err instanceof MockFail) return JSON.stringify({ ok: false, error: err.body });
-      return JSON.stringify({ ok: false, error: { code: 'SERVER', message: String(err) } });
+      return JSON.stringify({ ok: false, error: { code: 'SERVER', message: 'Unexpected server error' } });
     }
   }
 
-  private dispatch(action: string, b: Record<string, unknown>): unknown {
-    if (action === ACTIONS.signIn) return this.signIn(b);
+  /** Like Code.gs doPost + route_ + withWrite_: auth, requestId replay, then the action. */
+  private route(action: string, b: Record<string, unknown>): { ok: true; data: unknown; replayed?: true } {
+    if (action === ACTIONS.signIn) return { ok: true, data: this.signIn(b) };
     const user = this.checkToken(b['token']);
+    if (action === ACTIONS.signOut) return { ok: true, data: { signedOut: true, username: user } };
+    if (!WRITE_ACTIONS.has(action)) return { ok: true, data: this.read(action, b) };
+    const rid = b['requestId'];
+    if (typeof rid !== 'string' || rid.length < 4 || rid.length > 80) bad('requestId is required (4-80 characters)');
+    const kept = this.state.replies[rid];
+    if (kept) return { ok: true, data: { ...(JSON.parse(kept) as object), replayed: true }, replayed: true };
+    const data = this.write(action, b, user);
+    this.state.replies[rid] = JSON.stringify(data);
+    this.save();
+    return { ok: true, data };
+  }
+
+  private read(action: string, b: Record<string, unknown>): unknown {
     switch (action) {
-      case ACTIONS.signOut:
-        return {};
       case ACTIONS.getConfig:
-        return this.config();
+        return this.config(b);
       case ACTIONS.getStandings:
         return this.standings();
       case ACTIONS.getTally:
-        return this.tally(Number(b['activityLimit'] ?? 50));
-      case ACTIONS.setDay: {
-        const day = Number(b['day']);
-        if (![1, 2, 3, 4].includes(day)) fail('VALIDATION', 'Day must be 1 to 4.');
-        this.state.day = day;
-        this.save();
-        return { day };
-      }
+        return this.tally(b);
+      case ACTIONS.getCardDay:
+        return this.cardDay(this.dayArg(b));
+      case ACTIONS.getLive:
+        return this.live(b);
+      case ACTIONS.getFeed:
+        return this.feed(b);
+      default:
+        return bad(`unknown action: ${action}`);
+    }
+  }
+
+  private write(action: string, b: Record<string, unknown>, user: string): unknown {
+    switch (action) {
+      case ACTIONS.setDay:
+        return this.setDay(b, user);
       case ACTIONS.awardSeeds:
         return this.awardSeeds(b, user);
       case ACTIONS.awardFruits:
         return this.awardFruits(b, user);
-      case ACTIONS.undoLast:
-        return this.undoLast(b, user);
       case ACTIONS.adjustPoints:
         return this.adjustPoints(b, user);
-      case ACTIONS.getCardDay:
-        return this.cardDay(Number(b['day'] ?? this.state.day));
       case ACTIONS.setCardRound:
-        return this.setCardRound(b);
+        return this.setCardRound(b, user);
       case ACTIONS.playCard:
         return this.playCard(b, user);
-      case ACTIONS.getLive:
-        return this.live(b['sinceEventId']);
+      case ACTIONS.undoLast:
+        return this.undoLast(b, user);
       default:
-        return fail('VALIDATION', `Unknown action: ${action}`);
+        return bad(`unknown action: ${action}`);
     }
   }
 
@@ -180,505 +208,694 @@ export class MockApiAdapter implements ApiAdapter {
 
   private signIn(b: Record<string, unknown>) {
     const username = String(b['username'] ?? '').trim().toLowerCase();
-    const pin = String(b['pin'] ?? '');
+    if (!username || username.length > 40) bad('username must be 1-40 characters');
+    const pin = typeof b['pin'] === 'string' ? b['pin'] : '';
+    if (pin.length < 4 || pin.length > 12) bad('pin must be 4-12 characters');
     const user = this.state.users.find((u) => u.username === username);
-    if (!user) fail('UNKNOWN_USER', 'That username is not on the list. Check the spelling.');
-    if (!user.active) fail('FORBIDDEN', 'This account is not active. Ask an organizer.');
-    if (user.wrongPins >= MAX_WRONG_PINS) fail('LOCKED', 'This account is locked. Ask an organizer to unlock it.');
-    if (!/^\d{4}$/.test(pin)) fail('VALIDATION', 'The PIN has 4 digits.');
+    if (!user) fail('UNKNOWN_USER', 'Unknown user');
+    if (!user.active) fail('FORBIDDEN', 'This account is switched off');
+    if (user.locked) fail('LOCKED', 'This account is locked. Ask an organizer to unlock it');
+    if (!user.hasPin) fail('FORBIDDEN', 'This account has no PIN yet. Ask an organizer');
     if (pin.startsWith('9')) {
-      user.wrongPins++;
+      user.failedAttempts++;
+      if (user.failedAttempts >= this.state.maxPinTries) {
+        user.locked = true;
+        this.save();
+        fail('LOCKED', 'Too many wrong PINs. This account is locked');
+      }
       this.save();
-      const triesLeft = MAX_WRONG_PINS - user.wrongPins;
-      if (triesLeft <= 0) fail('LOCKED', 'This account is locked. Ask an organizer to unlock it.');
-      fail('WRONG_PIN', 'Wrong PIN.', { triesLeft });
+      fail('WRONG_PIN', 'Wrong PIN', { triesLeft: this.state.maxPinTries - user.failedAttempts });
     }
-    user.wrongPins = 0;
+    user.failedAttempts = 0;
     this.save();
     const expiresAt = new Date(Date.now() + this.state.tokenHours * 3600_000).toISOString();
     // Stateless mock token, so it survives a reload of the mock state.
     const token = `mock.${user.username}.${Date.parse(expiresAt)}`;
-    return { token, expiresAt, username: user.username, displayName: user.displayName };
+    return { token, expiresAt, user: { username: user.username, displayName: user.displayName } };
   }
 
   private checkToken(token: unknown): string {
+    if (this.clock) return this.clock.by;
     const parts = typeof token === 'string' ? token.split('.') : [];
-    const ok = parts.length === 3 && parts[0] === 'mock' && Number(parts[2]) > Date.now();
-    if (!ok) fail('SESSION_EXPIRED', 'Your session ended. Sign in again.');
     const user = this.state.users.find((u) => u.username === parts[1]);
-    if (user && !user.active) fail('FORBIDDEN', 'This account is not active. Ask an organizer.');
-    return parts[1];
+    if (parts.length !== 3 || parts[0] !== 'mock' || !user) fail('SESSION_EXPIRED', 'Sign in again');
+    if (!user.active) fail('FORBIDDEN', 'Access was removed. Ask an organizer');
+    if (!(Number(parts[2]) > Date.now())) fail('SESSION_EXPIRED', 'Sign in again');
+    return user.username;
   }
 
-  // ---- Reads ----
+  // ---- Helpers ----
 
-  private config(): Config {
-    const s = this.state;
-    return {
-      day: s.day,
-      tribes: s.tribes,
-      groups: s.groups,
-      games: s.games.map((g) => ({ ...g, scored: this.scored(g.gameId) })),
-      presets: s.presets,
-      fruitRates: s.fruitRates,
-      cardDefs: s.cardDefs,
-      cardRoundsPerDay: s.cardRoundsPerDay,
-      tokenHours: s.tokenHours,
-    };
+  private now(): string {
+    return this.clock?.at ?? new Date().toISOString();
   }
 
-  private activeAward(gameId: string) {
-    return this.state.awards.find((a) => a.gameId === gameId && !a.voided);
+  private latestEventId(): number {
+    return this.state.events.at(-1)?.eventId ?? 0;
   }
 
-  private scored(gameId: string): ScoredStatus {
-    const row = this.state.games.find((g) => g.gameId === gameId);
-    if (row?.rowType === 'container') {
-      const stations = this.state.games.filter((g) => g.parentId === gameId);
-      const done = stations.filter((g) => this.activeAward(g.gameId)).length;
-      return done === 0 ? 'none' : done === stations.length ? 'full' : 'partial';
+  /** Batch ids like Code.gs: the prefix plus the id the coming event will get. */
+  private batchId(prefix: string): string {
+    return prefix + (this.latestEventId() + 1);
+  }
+
+  private addEvent(type: EventType, label: string, by: string, refId: string, detail: unknown): void {
+    this.state.events.push({ eventId: this.latestEventId() + 1, at: this.now(), by, type, label, refId, detail });
+  }
+
+  private ledgerAdd(rows: Partial<MockLedgerRow>[], by: string, batchId: string): void {
+    for (const r of rows) {
+      this.state.ledger.push({
+        entryId: `L${this.state.nextRow++}`,
+        at: this.now(),
+        day: r.day ?? this.state.day,
+        category: r.category ?? 'game',
+        gameId: r.gameId ?? '',
+        batchId,
+        tribeId: r.tribeId ?? '',
+        groupId: r.groupId ?? '',
+        seeds: r.seeds ?? 0,
+        fruit: r.fruit ?? '',
+        fruitCount: r.fruitCount ?? 0,
+        status: 'Active',
+        by,
+        note: r.note ?? '',
+        suggestedSeeds: r.suggestedSeeds ?? null,
+        supersedes: r.supersedes ?? [],
+      });
     }
-    return this.activeAward(gameId) ? 'full' : 'none';
   }
 
-  /** Seeds per tribe for one game row (group results summed into their tribe). */
-  private tribePts(gameId: string): Record<string, number> {
-    const pts: Record<string, number> = Object.fromEntries(this.state.tribes.map((t) => [t.tribeId, 0]));
-    const row = this.state.games.find((g) => g.gameId === gameId);
+  private active(): MockLedgerRow[] {
+    return this.state.ledger.filter((r) => r.status !== 'Voided');
+  }
+
+  private tribeName(id: string): string {
+    return this.state.tribes.find((t) => t.tribeId === id)?.name ?? id;
+  }
+
+  private mustTribe(id: unknown, field: string): string {
+    if (typeof id !== 'string' || !this.state.tribes.some((t) => t.tribeId === id)) bad(`${field} is not a known tribe`);
+    return id;
+  }
+
+  private int(v: unknown, field: string, opts: { min?: number; max?: number; nonZero?: boolean } = {}): number {
+    if (typeof v !== 'number' || !Number.isInteger(v)) bad(`${field} must be a whole number`);
+    if (opts.nonZero && v === 0) bad(`${field} must not be 0`);
+    if (opts.min !== undefined && v < opts.min) bad(`${field} must be at least ${opts.min}`);
+    if (opts.max !== undefined && v > opts.max) bad(`${field} must be at most ${opts.max}`);
+    return v;
+  }
+
+  private dayArg(b: Record<string, unknown>): number {
+    return b['day'] === undefined || b['day'] === null ? this.state.day : this.int(b['day'], 'day', { min: 1, max: 4 });
+  }
+
+  private rates(): FruitRates {
+    const r: FruitRates = { grape: 0, apple: 0, watermelon: 0 };
+    for (const f of this.state.fruits) r[f.fruit] = f.bonusPerFruit;
+    return r;
+  }
+
+  private gameRow(gameId: string): Omit<GameRow, 'scored'> | undefined {
+    return this.state.games.find((g) => g.gameId === gameId);
+  }
+
+  // ---- Points (the per-game view) and Standings ----
+
+  /**
+   * Seeds per tribe or group for one game row, null where nothing is entered. Like the Sheet, only the mode's
+   * own columns are filled (tribe or group), and a container's are always blank.
+   */
+  private inputs(gameId: string): Record<string, number | null> {
+    const row = this.gameRow(gameId);
+    const out: Record<string, number | null> = {};
+    for (const t of this.state.tribes) out[t.tribeId] = null;
+    for (const g of this.state.groups) out[g.groupId] = null;
+    if (!row || row.rowType === 'container') return out;
+    for (const r of this.active().filter((x) => x.gameId === gameId && x.category !== 'fruit')) {
+      const key = row.mode === 'group' ? r.groupId : r.tribeId;
+      if (key) out[key] = (out[key] ?? 0) + r.seeds;
+    }
+    return out;
+  }
+
+  /** Seeds per tribe (`T1_pts`...): a group game adds its two groups, a container adds its stations. */
+  private points(gameId: string): Record<string, number> {
+    const row = this.gameRow(gameId);
     const ids = row?.rowType === 'container'
       ? this.state.games.filter((g) => g.parentId === gameId).map((g) => g.gameId)
       : [gameId];
-    for (const id of ids) {
-      for (const r of this.activeAward(id)?.results ?? []) {
-        const tribeId = this.tribeOf(r.entityId);
-        pts[tribeId] = (pts[tribeId] ?? 0) + r.seeds;
-      }
+    const out: Record<string, number> = Object.fromEntries(this.state.tribes.map((t) => [t.tribeId, 0]));
+    for (const r of this.active().filter((x) => ids.includes(x.gameId) && x.category !== 'fruit')) {
+      out[r.tribeId] = (out[r.tribeId] ?? 0) + r.seeds;
     }
-    return pts;
+    return out;
   }
 
-  private tribeOf(entityId: string): string {
-    return this.state.groups.find((g) => g.groupId === entityId)?.tribeId ?? entityId;
+  private scored(gameId: string): ScoredStatus {
+    const row = this.gameRow(gameId);
+    if (!row) return 'none';
+    // Like the Sheet: a container's own cells are blank, so it is always 'none' (ApiService fixes this up).
+    if (row.rowType === 'container') return 'none';
+    const live = this.active().filter((r) => r.gameId === gameId && r.category !== 'fruit');
+    const needed = row.mode === 'group' ? this.state.groups.map((g) => g.groupId) : this.state.tribes.map((t) => t.tribeId);
+    const have = needed.filter((id) => live.some((r) => (row.mode === 'group' ? r.groupId : r.tribeId) === id)).length;
+    return have === 0 ? 'none' : have === needed.length ? 'full' : 'partial';
   }
 
-  private standingsRows(): TribeStanding[] {
+  private fruitCounts(tribeId: string): Record<Fruit, number> {
+    const out: Record<Fruit, number> = { grape: 0, apple: 0, watermelon: 0 };
+    for (const r of this.active().filter((x) => x.tribeId === tribeId && x.fruit)) {
+      out[r.fruit.toLowerCase() as Fruit] += r.fruitCount;
+    }
+    return out;
+  }
+
+  private todaySeeds(day: number): Record<string, number> {
+    const out: Record<string, number> = Object.fromEntries(this.state.tribes.map((t) => [t.tribeId, 0]));
+    for (const r of this.active().filter((x) => x.day === day && (x.category === 'game' || x.category === 'daily'))) {
+      out[r.tribeId] = (out[r.tribeId] ?? 0) + r.seeds;
+    }
+    return out;
+  }
+
+  /** Tribes in tribe-number order, plus the leaderboard (ties: more game seeds, then the lower tribe number). */
+  private standingsData(): { day: number; tribes: TribeStanding[]; leaderboard: LeaderboardRow[] } {
     const s = this.state;
-    const sumBy = (category: GameRow['category']) => {
-      const out: Record<string, number> = {};
-      for (const g of s.games.filter((x) => x.category === category && x.rowType === 'game')) {
-        for (const [t, v] of Object.entries(this.tribePts(g.gameId))) out[t] = (out[t] ?? 0) + v;
-      }
-      return out;
-    };
-    const games = sumBy('game');
-    const daily = sumBy('daily');
-    const finale = sumBy('finale');
-    const today = this.todaySeeds();
-
-    const rows = s.tribes.map((t) => {
-      const cards = s.plays
-        .filter((p) => p.status === 'Applied')
-        .flatMap((p) => p.effects)
-        .filter((e) => e.tribeId === t.tribeId)
-        .reduce((a, e) => a + e.seeds, 0);
-      const adjustments = s.adjustments
-        .filter((a) => !a.voided && a.tribeId === t.tribeId)
-        .reduce((a, x) => a + x.delta, 0);
+    const sum = (tribeId: string, cat: MockLedgerRow['category']) =>
+      this.active().filter((r) => r.tribeId === tribeId && r.category === cat).reduce((a, r) => a + r.seeds, 0);
+    const today = this.todaySeeds(s.day);
+    const rows: TribeStanding[] = s.tribes.map((t) => {
       const fruits = this.fruitCounts(t.tribeId);
-      const totals = computeTotals(
-        {
-          games: games[t.tribeId] ?? 0,
-          daily: daily[t.tribeId] ?? 0,
-          cards,
-          adjustments,
-          finale: finale[t.tribeId] ?? 0,
-          fruits,
-        },
-        s.fruitRates,
-      );
+      const parts = {
+        games: sum(t.tribeId, 'game'),
+        daily: sum(t.tribeId, 'daily'),
+        cards: sum(t.tribeId, 'card'),
+        adjustments: sum(t.tribeId, 'adjustment'),
+        finale: sum(t.tribeId, 'finale'),
+      };
+      const totals = computeTotals({ ...parts, fruits }, this.rates());
       return {
         tribeId: t.tribeId,
         name: t.name,
-        games: games[t.tribeId] ?? 0,
-        daily: daily[t.tribeId] ?? 0,
-        cards,
-        adjustments,
+        ...parts,
         subtotal: totals.subtotal,
         todaySeeds: today[t.tribeId] ?? 0,
         grapes: fruits.grape,
         apples: fruits.apple,
         watermelons: fruits.watermelon,
-        multiplier: totals.multiplier,
+        multiplier: Math.round(totals.multiplier * 10000) / 10000,
         fruitBonus: totals.bonus,
-        finale: finale[t.tribeId] ?? 0,
         total: totals.total,
         rank: 0,
-        position: 0,
-        gap: 0,
+        gapToLeader: 0,
       };
     });
     const ranks = competitionRanks(rows.map((r) => r.total));
     rows.forEach((r, i) => (r.rank = ranks[i]));
-    rows.sort((a, b) => a.rank - b.rank || a.tribeId.localeCompare(b.tribeId));
-    const leader = rows[0]?.total ?? 0;
-    // gap: seeds behind the leader (the backend's exact meaning may differ).
-    rows.forEach((r, i) => ((r.position = i + 1), (r.gap = leader - r.total)));
-    return rows;
+    const order = [...rows].sort((a, b) => b.total - a.total || b.games - a.games || a.tribeId.localeCompare(b.tribeId));
+    const leader = order[0]?.total ?? 0;
+    rows.forEach((r) => (r.gapToLeader = leader - r.total));
+    const leaderboard = order.map((r, i) => ({ position: i + 1, tribeId: r.tribeId, name: r.name, total: r.total, gapToLeader: r.gapToLeader }));
+    return { day: s.day, tribes: rows, leaderboard };
   }
 
-  /** A tribe's fruit: fruit awards plus fruit changes from applied card plays (v1.2). */
-  private fruitCounts(tribeId: string): Record<Fruit, number> {
-    const s = this.state;
-    const out = { grape: 0, apple: 0, watermelon: 0 } as Record<Fruit, number>;
-    for (const r of s.fruits.filter((x) => x.tribeId === tribeId)) out[r.fruit] += r.count;
-    for (const p of s.plays.filter((x) => x.status === 'Applied')) {
-      for (const e of p.effects) if (e.tribeId === tribeId && e.fruit && e.fruitDelta) out[e.fruit] += e.fruitDelta;
-    }
-    return out;
+  private standingsRows(): TribeStanding[] {
+    return this.standingsData().tribes;
   }
 
-  /** v1.2 todaySeeds: game seeds and daily points from today's (camp day) games, per tribe. */
-  private todaySeeds(): Record<string, number> {
-    const s = this.state;
-    const out: Record<string, number> = Object.fromEntries(s.tribes.map((t) => [t.tribeId, 0]));
-    for (const g of s.games.filter((x) => x.day === s.day && x.rowType === 'game' && (x.category === 'game' || x.category === 'daily'))) {
-      for (const [t, v] of Object.entries(this.tribePts(g.gameId))) out[t] = (out[t] ?? 0) + v;
-    }
-    return out;
-  }
-
-  private standings(): Standings {
-    const latest = this.state.activity[this.state.activity.length - 1] ?? null;
+  private totalsOf(tribeId: string): TribeTotals {
+    const r = this.standingsRows().find((t) => t.tribeId === tribeId) as TribeStanding;
     return {
-      updatedAt: new Date().toISOString(),
-      day: this.state.day,
-      tribes: this.standingsRows(),
-      latestEvent: latest
-        ? { eventId: latest.eventId, type: latest.type, at: latest.at, by: latest.by, label: latest.label }
-        : null,
+      games: r.games, daily: r.daily, cards: r.cards, adjustments: r.adjustments, subtotal: r.subtotal,
+      fruitBonus: r.fruitBonus, finale: r.finale, total: r.total,
     };
   }
 
-  /** Activity newest first, without the mock-only fields. */
-  private sortedActivity(): ActivityEntry[] {
-    return [...this.state.activity]
-      .sort((a, b) => b.eventId - a.eventId)
-      .map(({ eventId: _e, play: _p, ...entry }) => entry);
+  private latestEvent(): LatestEvent {
+    const e = this.state.events.at(-1);
+    return e
+      ? { eventId: e.eventId, type: e.type, label: e.label, at: e.at, by: e.by }
+      : { eventId: 0, type: null, label: null, at: null, by: null };
   }
 
-  private tally(limit: number): Tally {
+  // ---- Reads ----
+
+  private config(b: Record<string, unknown>): Config {
     const s = this.state;
-    const games: TallyGame[] = s.games
-      .filter((g) => g.parentId === null)
-      .sort((a, b) => a.day - b.day || a.sort - b.sort)
-      .map((g) => {
-        const award = this.activeAward(g.gameId);
-        let groupPts: Record<string, number> | null = null;
-        if (g.mode === 'group' && award) {
-          groupPts = Object.fromEntries(award.results.map((r) => [r.entityId, r.seeds]));
-        }
-        return {
-          gameId: g.gameId,
-          name: g.name,
-          day: g.day,
-          category: g.category,
-          mode: g.mode,
-          scored: this.scored(g.gameId),
-          tribePts: this.tribePts(g.gameId),
-          groupPts,
-          awardedBy: award?.by ?? '',
-          awardedAt: award?.at ?? '',
-        };
-      });
+    const user = s.users.find((u) => u.username === this.checkToken(b['token']));
     return {
-      updatedAt: new Date().toISOString(),
-      day: s.day,
-      tribes: this.standingsRows(),
-      games,
-      activity: this.sortedActivity().slice(0, limit),
+      eventName: s.eventName,
+      currentDay: s.day,
+      days: [1, 2, 3, 4],
+      tokenHours: s.tokenHours,
+      cardRoundsPerDay: s.cardRoundsPerDay,
+      tribes: s.tribes,
+      groups: s.groups,
+      games: s.games.map((g) => ({ ...g, scored: this.scored(g.gameId) })),
+      presets: s.presets,
+      fruits: s.fruits,
+      cards: s.cards,
+      user: { username: user?.username ?? '', displayName: user?.displayName ?? '' },
+      serverTime: this.now(),
+    };
+  }
+
+  private standings(): Standings {
+    const d = this.standingsData();
+    return { ...d, latestEvent: this.latestEvent(), serverTime: this.now() };
+  }
+
+  private tally(b: Record<string, unknown>): Tally {
+    const only = b['day'] === undefined || b['day'] === null ? null : this.int(b['day'], 'day', { min: 1, max: 4 });
+    const games: TallyGame[] = this.state.games
+      .filter((g) => only === null || g.day === only)
+      .map((g) => ({
+        gameId: g.gameId,
+        day: g.day,
+        category: g.category,
+        parentId: g.parentId,
+        rowType: g.rowType,
+        mode: g.mode,
+        name: g.name,
+        scored: this.scored(g.gameId),
+        points: this.points(g.gameId),
+        inputs: this.inputs(g.gameId),
+      }));
+    const d = this.standingsData();
+    return { day: d.day, games, tribes: d.tribes, leaderboard: d.leaderboard, latestEvent: this.latestEvent() };
+  }
+
+  private playRow(p: MockPlayRow): CardPlay {
+    const def = this.state.cards.find((d) => d.card.toLowerCase() === p.card.toLowerCase());
+    return {
+      playId: p.playId,
+      round: p.round,
+      tribeId: p.tribeId,
+      card: p.card,
+      cardId: def?.cardId ?? '',
+      targetTribeId: p.targetTribeId,
+      respondsToPlayId: p.respondsToPlayId,
+      enteredBy: p.by,
+      enteredAt: p.at,
+      status: p.status,
+      effects: this.state.ledger
+        .filter((e) => e.category === 'card' && e.batchId === p.playId)
+        .map((e) => {
+          const o: CardEffect = { tribeId: e.tribeId, seeds: e.seeds, suggestedSeeds: e.suggestedSeeds ?? e.seeds };
+          if (e.fruit) Object.assign(o, { fruit: e.fruit.toLowerCase(), fruitDelta: e.fruitCount });
+          return o;
+        }),
     };
   }
 
   private cardDay(day: number): CardDay {
     const s = this.state;
+    const today = this.todaySeeds(day);
     return {
       day,
       round: s.cardRound[day] ?? 1,
       rounds: s.cardRoundsPerDay,
-      plays: s.plays.filter((p) => p.day === day).map(({ day: _d, ...p }) => p),
-      todaySeeds: this.todaySeeds(),
+      tribes: this.standingsRows().map((r) => ({
+        tribeId: r.tribeId, subtotal: r.subtotal, todaySeeds: today[r.tribeId] ?? 0,
+        grapes: r.grapes, apples: r.apples, watermelons: r.watermelons,
+      })),
+      plays: s.plays.filter((p) => p.day === day).map((p) => this.playRow(p)),
     };
   }
 
-  private live(since: unknown): LiveData {
-    const latest = this.state.eventCounter;
-    if (since === undefined || since === null || since === '') return { eventId: latest, events: [] };
-    const after = Number(since);
-    const events = this.state.activity
-      .filter((e) => e.eventId > after)
-      .sort((a, b) => a.eventId - b.eventId)
-      .slice(-LIVE_BATCH)
-      .map(({ refId: _r, day: _d, tribeId: _t, delta: _x, comment: _c, voided: _v, ...e }) => e);
-    return { eventId: latest, events };
+  private live(b: Record<string, unknown>): LiveData {
+    const latest = this.latestEventId();
+    if (b['sinceEventId'] === undefined || b['sinceEventId'] === null) return { eventId: latest, events: [], truncated: false };
+    const since = this.int(b['sinceEventId'], 'sinceEventId', { min: 0 });
+    let evs = this.state.events
+      .filter((e) => e.eventId > since)
+      .map((e) => ({
+        eventId: e.eventId, type: e.type, at: e.at, by: e.by, label: e.label,
+        ...(e.type === 'card' ? { play: e.detail as CardPlay } : {}),
+      }));
+    const truncated = evs.length > MAX_LIVE_EVENTS;
+    if (truncated) evs = evs.slice(-MAX_LIVE_EVENTS);
+    return { eventId: latest, events: evs, truncated };
   }
 
-  // ---- Writes: seeds, fruit, adjustments ----
+  private feed(b: Record<string, unknown>): FeedData {
+    const limit = b['limit'] === undefined ? 30 : this.int(b['limit'], 'limit', { min: 1, max: 100 });
+    let rows = this.state.events;
+    // Change request 2 (not in the live backend yet): keep only these types, before the limit.
+    if (Array.isArray(b['types']) && b['types'].length) {
+      const types = b['types'] as string[];
+      rows = rows.filter((e) => types.includes(e.type));
+    }
+    if (b['beforeEventId'] !== undefined && b['beforeEventId'] !== null) {
+      const before = this.int(b['beforeEventId'], 'beforeEventId', { min: 1 });
+      rows = rows.filter((e) => e.eventId < before);
+    }
+    return {
+      eventId: this.latestEventId(),
+      events: rows.slice(-limit).reverse().map((e) => ({ eventId: e.eventId, type: e.type, at: e.at, by: e.by, label: e.label, detail: e.detail ?? null })),
+    };
+  }
 
-  /** Append to the activity log and bump the live-feed counter. */
-  private log(entry: ActivityEntry, play?: LivePlay): MockEvent {
-    const e: MockEvent = { ...entry, eventId: ++this.state.eventCounter, ...(play ? { play } : {}) };
-    this.state.activity.push(e);
-    return e;
+  // ---- Writes ----
+
+  private setDay(b: Record<string, unknown>, user: string) {
+    const day = this.int(b['day'], 'day', { min: 1, max: 4 });
+    this.state.day = day;
+    this.addEvent('day', `Day ${day} started`, user, '', { day });
+    return { day };
+  }
+
+  private setCardRound(b: Record<string, unknown>, user: string) {
+    const day = this.dayArg(b);
+    const round = this.int(b['round'], 'round', { min: 1, max: this.state.cardRoundsPerDay });
+    this.state.cardRound[day] = round;
+    this.addEvent('round', `Card round ${round} (day ${day})`, user, '', { day, round });
+    return { day, round };
   }
 
   private awardSeeds(b: Record<string, unknown>, user: string) {
     const s = this.state;
-    const gameId = String(b['gameId'] ?? '');
-    const row = s.games.find((g) => g.gameId === gameId);
-    if (!row) fail('VALIDATION', 'Unknown game.');
-    if (row.rowType === 'container') fail('VALIDATION', 'Choose a station to score.');
-    const results = Array.isArray(b['results']) ? (b['results'] as { entityId: string; seeds: number }[]) : [];
-    const needed = row.mode === 'group' ? s.groups.map((g) => g.groupId) : s.tribes.map((t) => t.tribeId);
-    const got = results.map((r) => r.entityId).sort();
-    if (got.join() !== [...needed].sort().join()) {
-      fail('VALIDATION', `Send a result for all ${needed.length} ${row.mode === 'group' ? 'groups' : 'tribes'}.`);
-    }
-    if (results.some((r) => !Number.isInteger(r.seeds) || r.seeds < 0)) {
-      fail('VALIDATION', 'Seeds must be whole numbers, 0 or more.');
-    }
-    if (this.activeAward(gameId)) conflict('ALREADY_SCORED', 'Already scored. Undo that award first.');
-
-    const awardId = this.id('AW');
-    const at = now();
-    s.awards.push({ awardId, gameId, results: results.map((r) => ({ ...r })), by: user, at, voided: false });
-    this.log({ type: 'award', at, by: user, label: `Seeds awarded for ${row.name}`, refId: awardId, day: s.day });
-    this.save();
-    return {
-      awardId,
-      gameId,
-      mode: row.mode,
-      tribeTotals: this.tribeTotals(),
-      game: { ...row, scored: this.scored(gameId) },
-    };
-  }
-
-  private tribeTotals(): Record<string, number> {
-    return Object.fromEntries(this.standingsRows().map((t) => [t.tribeId, t.total]));
+    const gameId = typeof b['gameId'] === 'string' ? b['gameId'] : bad('gameId must be 1-40 characters');
+    if (!Array.isArray(b['results']) || !b['results'].length) bad('results must be a non-empty list');
+    const game = this.gameRow(gameId);
+    if (!game) bad('gameId is not a known game');
+    if (game.rowType === 'container') bad('gameId is a container, score one of its stations');
+    const mode = game.mode;
+    const valid = mode === 'group' ? s.groups.map((g) => g.groupId) : s.tribes.map((t) => t.tribeId);
+    const live = this.active().filter((r) => r.gameId === gameId);
+    const keyOf = (r: MockLedgerRow) => (mode === 'group' ? r.groupId : r.tribeId);
+    const seen = new Set<string>();
+    const results: { entityId: string; seeds: number }[] = [];
+    const hitsOf: Record<string, MockLedgerRow[]> = {};
+    (b['results'] as { entityId?: unknown; seeds?: unknown }[]).forEach((x, i) => {
+      const f = `results[${i}]`;
+      if (!x || typeof x.entityId !== 'string' || !valid.includes(x.entityId)) {
+        bad(`${f}.entityId must be one of ${valid.join(', ')} for a ${mode}-scored game`);
+      }
+      if (seen.has(x.entityId)) bad(`${f}.entityId is repeated`);
+      seen.add(x.entityId);
+      const seeds = this.int(x.seeds, `${f}.seeds`);
+      results.push({ entityId: x.entityId, seeds });
+      const hits = live.filter((r) => keyOf(r) === x.entityId);
+      hitsOf[x.entityId] = hits;
+      if (hits.length && b['overwrite'] !== true) {
+        conflict('ALREADY_SCORED', `${x.entityId} already has points for this game`, {
+          gameId, entityId: x.entityId, current: hits.reduce((a, r) => a + r.seeds, 0),
+        });
+      }
+    });
+    const rows = results.map((x) => {
+      const hits = hitsOf[x.entityId];
+      hits.forEach((r) => (r.status = 'Voided'));
+      const row: Partial<MockLedgerRow> = {
+        day: game.day, category: game.category, gameId, seeds: x.seeds, supersedes: hits.map((r) => r.entryId),
+      };
+      if (mode === 'group') {
+        row.groupId = x.entityId;
+        row.tribeId = s.groups.find((g) => g.groupId === x.entityId)?.tribeId;
+      } else {
+        row.tribeId = x.entityId;
+      }
+      return row;
+    });
+    const awardId = this.batchId('AW');
+    this.ledgerAdd(rows, user, awardId);
+    this.addEvent('award', `Scored ${game.name}`, user, awardId, { awardId, gameId, results });
+    return { awardId, gameId, mode, results, gamePoints: this.points(gameId), scored: this.scored(gameId) };
   }
 
   private awardFruits(b: Record<string, unknown>, user: string) {
-    const s = this.state;
-    const gameId = String(b['gameId'] ?? '');
-    const tribeId = String(b['tribeId'] ?? '');
-    const fruit = String(b['fruit'] ?? '') as Fruit;
-    const count = Number(b['count']);
-    const row = s.games.find((g) => g.gameId === gameId);
-    const tribe = s.tribes.find((t) => t.tribeId === tribeId);
-    if (!row) fail('VALIDATION', 'Unknown game.');
-    if (!tribe) fail('VALIDATION', 'Unknown tribe.');
-    if (!['grape', 'apple', 'watermelon'].includes(fruit)) fail('VALIDATION', 'Unknown fruit.');
-    if (!Number.isInteger(count) || count < 1) fail('VALIDATION', 'Count must be 1 or more.');
-    const awardId = this.id('FR');
-    const at = now();
-    s.fruits.push({ awardId, gameId, tribeId, fruit, count, note: String(b['note'] ?? ''), by: user, at });
-    const what = count === 1 ? cap(fruit) : `${count} ${fruit}s`;
-    this.log({ type: 'fruit', at, by: user, label: `${what} awarded to ${tribe.name} for ${row.name}`, refId: awardId, day: s.day });
-    this.save();
-    return { awardId };
+    if (!Array.isArray(b['awards']) || !b['awards'].length) bad('awards must be a non-empty list');
+    const gameId = b['gameId'] ? String(b['gameId']) : '';
+    const game = gameId ? this.gameRow(gameId) : undefined;
+    if (gameId && !game) bad('gameId is not a known game');
+    const note = b['note'] ? String(b['note']) : '';
+    if (note.length > 200) bad('note must be 1-200 characters');
+    const counts = Object.fromEntries(this.state.tribes.map((t) => [t.tribeId, this.fruitCounts(t.tribeId)]));
+    const list = (b['awards'] as { tribeId?: unknown; fruit?: unknown; count?: unknown }[]).map((a, i) => {
+      const f = `awards[${i}]`;
+      const tribeId = this.mustTribe(a?.tribeId, `${f}.tribeId`);
+      const fruit = String(a.fruit ?? '').toLowerCase() as Fruit;
+      if (!FRUITS.includes(fruit)) bad(`${f}.fruit must be grape, apple or watermelon`);
+      const count = this.int(a.count, `${f}.count`, { nonZero: true });
+      counts[tribeId][fruit] += count;
+      if (counts[tribeId][fruit] < 0) {
+        conflict('NO_FRUIT', `${this.tribeName(tribeId)} does not have that many ${fruit}s`, { tribeId, fruit });
+      }
+      return { tribeId, fruit, count };
+    });
+    const awardId = this.batchId('FR');
+    const day = game ? game.day : this.state.day;
+    this.ledgerAdd(
+      list.map((a) => ({ day, category: 'fruit' as const, gameId, tribeId: a.tribeId, fruit: cap(a.fruit), fruitCount: a.count, note })),
+      user,
+      awardId,
+    );
+    const label = 'Fruits: ' + list.map((a) => `${this.tribeName(a.tribeId)} ${a.count > 0 ? '+' : ''}${a.count} ${a.fruit}`).join(', ');
+    this.addEvent('fruit', label, user, awardId, { awardId, gameId, awards: list });
+    const tribes = Object.fromEntries(
+      this.standingsRows().map((r) => [r.tribeId, {
+        grapes: r.grapes, apples: r.apples, watermelons: r.watermelons, multiplier: r.multiplier, fruitBonus: r.fruitBonus, total: r.total,
+      }]),
+    );
+    return { awardId, gameId, awards: list, tribes };
   }
 
   private adjustPoints(b: Record<string, unknown>, user: string) {
-    const s = this.state;
-    const tribeId = String(b['tribeId'] ?? '');
-    const delta = Number(b['delta']);
-    const comment = String(b['comment'] ?? '').trim();
-    const tribe = s.tribes.find((t) => t.tribeId === tribeId);
-    if (!tribe) fail('VALIDATION', 'Unknown tribe.');
-    if (!Number.isInteger(delta) || delta === 0) fail('VALIDATION', 'The adjustment must be a whole number, not 0.');
-    if (comment.length < 3 || comment.length > 200) fail('VALIDATION', 'The reason needs 3 to 200 characters.');
-    const adjustmentId = this.id('AD');
-    const at = now();
-    s.adjustments.push({ adjustmentId, day: s.day, tribeId, delta, comment, by: user, at, voided: false });
-    this.log({
-      type: 'adjustment', at, by: user, label: `Adjustment: ${tribe.name} ${signedSeeds(delta)}`, refId: adjustmentId,
-      day: s.day, tribeId, delta, comment,
-    });
-    this.save();
-    return { adjustmentId, tribeId, delta, tribeTotals: this.tribeTotals() };
-  }
-
-  /** "Last" means the latest entry written (row order), as in the sheet; not the latest timestamp. */
-  private undoLast(b: Record<string, unknown>, user: string) {
-    const s = this.state;
-    const kind = String(b['kind'] ?? '');
-    const at = now();
-    const reversal = (label: string, refId: string) =>
-      this.log({ type: 'reversal', at, by: user, label, refId, day: s.day });
-
-    if (kind === 'award') {
-      const wanted = b['awardId'] ? String(b['awardId']) : null;
-      const live = s.awards.filter((a) => !a.voided);
-      const target = wanted ? live.find((a) => a.awardId === wanted) : live.at(-1);
-      if (!target) conflict('NOTHING_TO_UNDO', 'There is nothing to undo.');
-      target.voided = true;
-      const entry = s.activity.find((e) => e.type === 'award' && e.refId === target.awardId);
-      if (entry) entry.voided = true;
-      const name = s.games.find((g) => g.gameId === target.gameId)?.name ?? target.gameId;
-      reversal(`Award undone: ${name}`, target.awardId);
-      this.save();
-      return { undone: { kind: 'award', id: target.awardId } };
-    }
-    if (kind === 'fruit') {
-      const reversed = new Set(s.fruits.filter((r) => r.reversalOf).map((r) => r.reversalOf));
-      const target = s.fruits.filter((r) => !r.reversalOf && !reversed.has(r.awardId)).at(-1);
-      if (!target) conflict('NOTHING_TO_UNDO', 'There is nothing to undo.');
-      const awardId = this.id('FR');
-      s.fruits.push({ ...target, awardId, count: -target.count, by: user, at, reversalOf: target.awardId });
-      const entry = s.activity.find((e) => e.type === 'fruit' && e.refId === target.awardId);
-      if (entry) entry.voided = true;
-      const tribe = s.tribes.find((t) => t.tribeId === target.tribeId)?.name ?? target.tribeId;
-      reversal(`Fruit award undone: ${cap(target.fruit)} for ${tribe}`, awardId);
-      this.save();
-      return { undone: { kind: 'fruit', id: target.awardId } };
-    }
-    if (kind === 'adjustment') {
-      const wanted = b['adjustmentId'] ? String(b['adjustmentId']) : null;
-      const live = s.adjustments.filter((a) => !a.voided);
-      const target = wanted ? live.find((a) => a.adjustmentId === wanted) : live.at(-1);
-      if (!target) conflict('NOTHING_TO_UNDO', 'There is nothing to undo.');
-      target.voided = true;
-      const entry = s.activity.find((e) => e.type === 'adjustment' && e.refId === target.adjustmentId);
-      if (entry) entry.voided = true;
-      const tribe = s.tribes.find((t) => t.tribeId === target.tribeId)?.name ?? target.tribeId;
-      reversal(`Adjustment undone: ${tribe} ${signedSeeds(target.delta)}`, target.adjustmentId);
-      this.save();
-      return { undone: { kind: 'adjustment', id: target.adjustmentId } };
-    }
-    if (kind === 'play') {
-      const target = s.plays.filter((p) => p.status === 'Applied').at(-1);
-      if (!target) conflict('NOTHING_TO_UNDO', 'There is nothing to undo.');
-      // Voiding the play takes back its seed and fruit changes (both are counted from applied plays).
-      target.status = 'Voided';
-      const entry = s.activity.find((e) => e.type === 'card' && e.refId === target.playId);
-      if (entry) entry.voided = true;
-      reversal(`Card play undone: ${entry?.label ?? target.card}`, target.playId);
-      this.save();
-      return { undone: { kind: 'play', id: target.playId } };
-    }
-    return fail('VALIDATION', 'Unknown undo kind.');
-  }
-
-  // ---- Writes: cards ----
-
-  private setCardRound(b: Record<string, unknown>) {
-    const s = this.state;
-    const round = Number(b['round']);
-    const day = Number(b['day'] ?? s.day);
-    if (!Number.isInteger(round) || round < 1 || round > s.cardRoundsPerDay) {
-      fail('VALIDATION', `Round must be 1 to ${s.cardRoundsPerDay}.`);
-    }
-    s.cardRound[day] = round;
-    this.save();
-    return { round };
+    const tribeId = this.mustTribe(b['tribeId'], 'tribeId');
+    const delta = this.int(b['delta'], 'delta', { nonZero: true });
+    const comment = typeof b['comment'] === 'string' ? b['comment'].trim() : '';
+    if (comment.length < 3 || comment.length > 200) bad('comment must be 3-200 characters');
+    const adjustmentId = this.batchId('ADJ');
+    this.ledgerAdd([{ category: 'adjustment', tribeId, seeds: delta, note: comment }], user, adjustmentId);
+    this.addEvent('adjustment', `Adjustment: ${this.tribeName(tribeId)} ${delta > 0 ? '+' : ''}${delta}`, user, adjustmentId,
+      { adjustmentId, tribeId, delta, comment });
+    return { adjustmentId, tribeId, delta, totals: this.totalsOf(tribeId) };
   }
 
   private playCard(b: Record<string, unknown>, user: string): CardPlay {
     const s = this.state;
-    const tribeId = String(b['tribeId'] ?? '');
-    const card = String(b['card'] ?? '');
-    const tribe = s.tribes.find((t) => t.tribeId === tribeId);
-    const def = s.cardDefs.find((d) => d.card === card);
-    if (!tribe) fail('VALIDATION', 'Unknown tribe.');
-    if (!def) fail('VALIDATION', 'Unknown card.');
-    const respondsTo = b['respondsToPlayId'] ? String(b['respondsToPlayId']) : null;
-    let original: MockPlay | undefined;
-    if (respondsTo) {
-      original = s.plays.find((p) => p.playId === respondsTo && p.day === s.day && p.status === 'Applied');
-      if (!original) fail('VALIDATION', 'That attack is not in today’s plays.');
+    const tribeId = this.mustTribe(b['tribeId'], 'tribeId');
+    const ref = String(b['card'] ?? '').toLowerCase();
+    const def = s.cards.find((d) => d.card.toLowerCase() === ref || d.cardId.toLowerCase() === ref);
+    if (!def) bad('card is not a known card');
+    const day = this.dayArg(b);
+    let target: string | null = null;
+    if (def.targetType === 'none' || def.targetType === 'all') {
+      if (b['targetTribeId'] !== undefined && b['targetTribeId'] !== null) bad(`targetTribeId is not allowed for ${def.card}`);
+    } else {
+      target = this.mustTribe(b['targetTribeId'], 'targetTribeId');
+      if (target === tribeId) bad('targetTribeId must be a different tribe');
     }
-    let target: string | null = b['targetTribeId'] ? String(b['targetTribeId']) : null;
-    if (!respondsTo && (def.targetType === 'pick' || def.targetType === 'other')) {
-      if (!target || !s.tribes.some((t) => t.tribeId === target)) fail('VALIDATION', 'Choose a tribe.');
-      if (target === tribeId) fail('VALIDATION', 'Choose another tribe.');
-    } else if (!respondsTo) {
-      target = null;
+    let resp: MockPlayRow | undefined;
+    if (b['respondsToPlayId'] !== undefined && b['respondsToPlayId'] !== null) {
+      resp = s.plays.find((p) => p.playId === String(b['respondsToPlayId']));
+      if (!resp || resp.status !== 'Applied' || resp.day !== day) bad('respondsToPlayId must be a non-voided play of the same day');
     }
-    const rawEffects = Array.isArray(b['effects']) ? (b['effects'] as CardEffect[]) : [];
-    if (rawEffects.some((e) => !s.tribes.some((t) => t.tribeId === e.tribeId) || !Number.isInteger(e.seeds))) {
-      fail('VALIDATION', 'Seed changes must be whole numbers for known tribes.');
-    }
-    if (rawEffects.some((e) => e.fruit !== undefined && (!FRUITS.includes(e.fruit) || !Number.isInteger(e.fruitDelta)))) {
-      fail('VALIDATION', 'A fruit change needs a known fruit and a whole number.');
-    }
-    const effects: CardEffect[] = rawEffects.map((e) => {
-      const out: CardEffect = { tribeId: e.tribeId, seeds: e.seeds, suggestedSeeds: Number(e.suggestedSeeds ?? e.seeds) };
-      if (e.fruit && e.fruitDelta) Object.assign(out, { fruit: e.fruit, fruitDelta: e.fruitDelta });
-      return out;
+    if (!Array.isArray(b['effects'])) bad('effects must be a list');
+    const counts = Object.fromEntries(s.tribes.map((t) => [t.tribeId, this.fruitCounts(t.tribeId)]));
+    const spend: Record<string, number> = {};
+    const effects: CardEffect[] = (b['effects'] as Record<string, unknown>[]).map((e, i) => {
+      const f = `effects[${i}]`;
+      if (!e || typeof e !== 'object') bad(`${f} must be an object`);
+      const et = this.mustTribe(e['tribeId'], `${f}.tribeId`);
+      const seeds = this.int(e['seeds'], `${f}.seeds`);
+      const sug = e['suggestedSeeds'] === undefined || e['suggestedSeeds'] === null ? seeds : this.int(e['suggestedSeeds'], `${f}.suggestedSeeds`);
+      const o: CardEffect = { tribeId: et, seeds, suggestedSeeds: sug };
+      const hasF = e['fruit'] !== undefined && e['fruit'] !== null && e['fruit'] !== '';
+      const hasD = e['fruitDelta'] !== undefined && e['fruitDelta'] !== null;
+      if (hasF !== hasD) bad(`${f} needs both fruit and fruitDelta`);
+      if (hasF) {
+        const fruit = String(e['fruit']).toLowerCase() as Fruit;
+        if (!FRUITS.includes(fruit)) bad(`${f}.fruit must be grape, apple or watermelon`);
+        o.fruit = fruit;
+        o.fruitDelta = this.int(e['fruitDelta'], `${f}.fruitDelta`, { nonZero: true });
+        counts[et][fruit] += o.fruitDelta;
+        if (o.fruitDelta > 0 && seeds < 0) spend[et] = (spend[et] ?? 0) - seeds;
+      }
+      return o;
     });
-    const tribeName = (id: string) => s.tribes.find((t) => t.tribeId === id)?.name ?? id;
-    // v1.2 server checks (the app blocks these first): a tribe cannot lose fruit it does not hold,
-    // and Photosynthesis needs at least 20 seeds before the fruit bonus.
-    if (cardIdOf(card) === 'photosynthesis') {
-      const subtotal = this.standingsRows().find((t) => t.tribeId === tribeId)?.subtotal ?? 0;
-      if (subtotal < PHOTOSYNTHESIS_COST) {
-        conflict('NOT_ENOUGH_SEEDS', `${tribe.name} needs at least ${PHOTOSYNTHESIS_COST} seeds for Photosynthesis.`);
+    for (const o of effects) {
+      if (o.fruit && counts[o.tribeId][o.fruit] < 0) {
+        conflict('NO_FRUIT', `${this.tribeName(o.tribeId)} does not have that ${o.fruit}`, { tribeId: o.tribeId, fruit: o.fruit });
       }
     }
-    for (const e of effects.filter((x) => x.fruit && (x.fruitDelta ?? 0) < 0)) {
-      const lose = -effects
-        .filter((x) => x.tribeId === e.tribeId && x.fruit === e.fruit && (x.fruitDelta ?? 0) < 0)
-        .reduce((a, x) => a + (x.fruitDelta ?? 0), 0);
-      if (this.fruitCounts(e.tribeId)[e.fruit as Fruit] < lose) {
-        conflict('NO_FRUIT', `${tribeName(e.tribeId)} has no ${e.fruit} to lose.`);
+    for (const [sid, needed] of Object.entries(spend)) {
+      const sub = this.standingsRows().find((t) => t.tribeId === sid)?.subtotal ?? 0;
+      if (sub < needed) {
+        conflict('NOT_ENOUGH_SEEDS', `${this.tribeName(sid)} needs ${needed} seeds but has ${sub}`, { tribeId: sid, needed, subtotal: sub });
       }
     }
-
-    const playId = this.id('PL');
-    const at = now();
-    const row: MockPlay = {
-      playId,
-      day: s.day,
-      round: s.cardRound[s.day] ?? 1,
+    const row: MockPlayRow = {
+      playId: `P${s.nextRow++}`,
+      round: s.cardRound[day] ?? 1,
+      at: this.now(),
+      day,
       tribeId,
-      card,
+      card: def.card,
       targetTribeId: target,
-      respondsToPlayId: respondsTo,
-      enteredBy: user,
-      enteredAt: at,
       status: 'Applied',
-      effects,
+      by: user,
+      respondsToPlayId: resp?.playId ?? null,
     };
     s.plays.push(row);
-    const name = (id: string | null) => s.tribes.find((t) => t.tribeId === id)?.name ?? '';
-    const fruitText = effects
-      .filter((e) => e.fruit && e.fruitDelta)
-      .map((e) => `${name(e.tribeId)} ${fruitChange(e.fruitDelta as number, e.fruit as Fruit)}`)
-      .join(', ');
-    const label =
-      (respondsTo
-        ? `${tribe.name} responded with ${card}`
-        : `${tribe.name} played ${card}${def.targetType === 'all' ? ' on all other tribes' : target ? ` on ${name(target)}` : ''}`) +
-      (fruitText ? ` (${fruitText})` : '');
-    const livePlay: LivePlay = {
-      playId,
-      tribeId,
-      card,
-      targetTribeId: target,
-      blockedBy: null,
-      effects: effects.map(({ tribeId: t, seeds, fruit, fruitDelta }) => ({ tribeId: t, seeds, ...(fruit ? { fruit, fruitDelta } : {}) })),
-      round: row.round,
-      respondsToPlayId: respondsTo,
-    };
-    this.log({ type: 'card', at, by: user, label, refId: playId, day: s.day }, livePlay);
-    this.save();
-    const { day: _d, ...play } = row;
+    if (effects.length) {
+      this.ledgerAdd(
+        effects.map((o) => ({
+          day, category: 'card' as const, tribeId: o.tribeId, seeds: o.seeds, suggestedSeeds: o.suggestedSeeds,
+          fruit: o.fruit ? cap(o.fruit) : '', fruitCount: o.fruit ? o.fruitDelta : 0,
+        })),
+        user,
+        row.playId,
+      );
+    }
+    const play = this.playRow(row);
+    const label = resp
+      ? `${this.tribeName(tribeId)} responded with ${def.card}`
+      : `${this.tribeName(tribeId)} played ${def.card}${target ? ` on ${this.tribeName(target)}` : ''}`;
+    this.addEvent('card', label, user, row.playId, play);
     return play;
+  }
+
+  // ---- Undo ----
+
+  private undoLast(b: Record<string, unknown>, user: string) {
+    switch (b['kind']) {
+      case 'award':
+        return this.undoAward(b, user);
+      case 'fruit':
+        return this.undoFruit(b, user);
+      case 'adjustment':
+        return this.undoAdjustment(b, user);
+      case 'play':
+        return this.undoPlay(b, user);
+      default:
+        return bad('kind must be award, fruit, adjustment or play');
+    }
+  }
+
+  /** The batch to undo: the named one, or the newest with a live row. */
+  private pickBatch(prefix: string, named: unknown): MockLedgerRow[] {
+    const batches = new Map<string, MockLedgerRow[]>();
+    for (const r of this.state.ledger) {
+      if (!r.batchId.startsWith(prefix)) continue;
+      batches.set(r.batchId, [...(batches.get(r.batchId) ?? []), r]);
+    }
+    if (named) {
+      const rows = batches.get(String(named));
+      if (!rows) conflict('NOTHING_TO_UNDO', 'There is nothing to undo');
+      return rows;
+    }
+    const ids = [...batches.keys()].reverse();
+    const id = ids.find((k) => batches.get(k)?.some((r) => r.status !== 'Voided'));
+    if (!id) conflict('NOTHING_TO_UNDO', 'There is nothing to undo');
+    return batches.get(id) as MockLedgerRow[];
+  }
+
+  private undoAward(b: Record<string, unknown>, user: string) {
+    const rows = this.pickBatch('AW', b['awardId']);
+    const target = rows[0].batchId;
+    const ids = rows.map((r) => r.entryId);
+    const later = this.active().find((r) => r.supersedes.some((x) => ids.includes(x)));
+    if (later) conflict('LATER_AWARD_EXISTS', 'A later award replaced this one, undo that one first', { awardId: later.batchId });
+    const live = rows.filter((r) => r.status !== 'Voided');
+    if (!live.length) conflict('NOTHING_TO_UNDO', 'There is nothing to undo');
+    const gameId = rows[0].gameId;
+    for (const r of live) {
+      r.status = 'Voided';
+      for (const old of this.state.ledger.filter((o) => r.supersedes.includes(o.entryId))) old.status = 'Active';
+    }
+    this.addEvent('undo', `Undid scoring of ${this.gameRow(gameId)?.name ?? gameId}`, user, target, { kind: 'award', awardId: target });
+    return { kind: 'award', awardId: target, gameId, voided: true };
+  }
+
+  private undoFruit(b: Record<string, unknown>, user: string) {
+    const rows = this.pickBatch('FR', b['awardId']);
+    const target = rows[0].batchId;
+    const live = rows.filter((r) => r.status !== 'Voided');
+    if (!live.length) conflict('NOTHING_TO_UNDO', 'There is nothing to undo');
+    const counts = Object.fromEntries(this.state.tribes.map((t) => [t.tribeId, this.fruitCounts(t.tribeId)]));
+    for (const r of live) {
+      const f = r.fruit.toLowerCase() as Fruit;
+      counts[r.tribeId][f] -= r.fruitCount;
+      if (counts[r.tribeId][f] < 0) {
+        conflict('NO_FRUIT', `Undoing would leave ${this.tribeName(r.tribeId)} below 0 ${f}`, { tribeId: r.tribeId, fruit: f });
+      }
+    }
+    live.forEach((r) => (r.status = 'Voided'));
+    this.addEvent('undo', `Undid fruit award ${target}`, user, target, { kind: 'fruit', awardId: target });
+    return { kind: 'fruit', awardId: target, voided: true };
+  }
+
+  private undoAdjustment(b: Record<string, unknown>, user: string) {
+    const rows = this.pickBatch('ADJ', b['adjustmentId']);
+    const target = rows[0].batchId;
+    const live = rows.filter((r) => r.status !== 'Voided');
+    if (!live.length) conflict('NOTHING_TO_UNDO', 'There is nothing to undo');
+    const tribeId = live[0].tribeId;
+    live.forEach((r) => (r.status = 'Voided'));
+    this.addEvent('undo', `Undid adjustment for ${this.tribeName(tribeId)} (${live[0].seeds})`, user, target,
+      { kind: 'adjustment', adjustmentId: target });
+    return { kind: 'adjustment', adjustmentId: target, tribeId, voided: true, totals: this.totalsOf(tribeId) };
+  }
+
+  private undoPlay(b: Record<string, unknown>, user: string) {
+    const active = this.state.plays.filter((p) => p.status === 'Applied');
+    let target: MockPlayRow | undefined;
+    if (b['playId']) {
+      target = active.find((p) => p.playId === String(b['playId']));
+      if (!target) bad('playId is not an active play');
+    } else {
+      target = active.at(-1);
+    }
+    if (!target) conflict('NOTHING_TO_UNDO', 'There is nothing to undo');
+    // The play and every response to it (and responses to those).
+    const set = [target];
+    let grew = true;
+    while (grew) {
+      grew = false;
+      for (const p of active) {
+        if (!set.includes(p) && set.some((x) => x.playId === p.respondsToPlayId)) {
+          set.push(p);
+          grew = true;
+        }
+      }
+    }
+    if (set.length > 1 && b['voidResponses'] !== true) {
+      conflict('HAS_RESPONSES', 'This play has responses', { responseIds: set.slice(1).map((p) => p.playId) });
+    }
+    const ids = set.map((p) => p.playId);
+    const effRows = this.active().filter((e) => e.category === 'card' && ids.includes(e.batchId));
+    const counts = Object.fromEntries(this.state.tribes.map((t) => [t.tribeId, this.fruitCounts(t.tribeId)]));
+    for (const e of effRows.filter((x) => x.fruit)) counts[e.tribeId][e.fruit.toLowerCase() as Fruit] -= e.fruitCount;
+    for (const [tid, c] of Object.entries(counts)) {
+      for (const [f, n] of Object.entries(c)) {
+        if (n < 0) conflict('NO_FRUIT', `Undoing would leave ${this.tribeName(tid)} below 0 ${f}`, { tribeId: tid, fruit: f as Fruit });
+      }
+    }
+    effRows.forEach((e) => (e.status = 'Voided'));
+    set.forEach((p) => (p.status = 'Voided'));
+    const label = `Undid ${this.tribeName(target.tribeId)} ${target.card}${set.length > 1 ? ` and ${set.length - 1} response(s)` : ''}`;
+    this.addEvent('undo', label, user, target.playId, { kind: 'play', playIds: ids });
+    return { kind: 'play', playId: target.playId, voidedPlayIds: ids, voided: true };
   }
 
   // ---- Storage ----
 
-  private id(prefix: string): string {
-    return `${prefix}${this.state.nextId++}`;
+  /** The empty Sheet plus the demo history, written through the actions above. */
+  private seeded(): MockState {
+    this.state = createEmptyState();
+    for (const step of SEED_SCRIPT) {
+      this.clock = { at: step.at, by: step.by };
+      try {
+        this.write(step.action, step.body, step.by);
+      } finally {
+        this.clock = null;
+      }
+    }
+    return this.state;
   }
 
   private load(): MockState {
@@ -688,7 +905,7 @@ export class MockApiAdapter implements ApiAdapter {
     } catch {
       /* fall through to the seed */
     }
-    return createSeedState();
+    return this.seeded();
   }
 
   private save(): void {
@@ -698,10 +915,6 @@ export class MockApiAdapter implements ApiAdapter {
       /* storage full or blocked: keep going in memory */
     }
   }
-}
-
-function now(): string {
-  return new Date().toISOString();
 }
 
 function cap(s: string): string {

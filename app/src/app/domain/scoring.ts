@@ -153,3 +153,19 @@ export function groupSums(rows: readonly ScoreRow[], tribeIds: readonly string[]
     return { tribeId, sum, placed: placed.length, total: mine.length };
   });
 }
+
+/**
+ * The seeds already saved for a game (getTally `inputs`), as an entry: the finishing order goes by the seeds
+ * (most first; equal seeds keep tile order), and each saved number is kept at its position.
+ * Null when nothing is saved for any of these entities.
+ */
+export function savedEntry(entities: readonly ScoreEntity[], inputs: Record<string, number | null>): ScoreEntry | null {
+  const saved = entities
+    .map((e, i) => ({ id: e.id, i, seeds: inputs[e.id] }))
+    .filter((x): x is { id: string; i: number; seeds: number } => typeof x.seeds === 'number');
+  if (!saved.length) return null;
+  saved.sort((a, b) => b.seeds - a.seeds || a.i - b.i);
+  const order = saved.map((x) => x.id);
+  const edits = Object.fromEntries(saved.map((x, pos) => [x.id, { value: String(x.seeds), pos }]));
+  return { order, edits };
+}

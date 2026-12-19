@@ -2,11 +2,11 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { FALLBACK_ICON, cardArt } from '../core/cards';
 import { CardDef, CardTiming, TargetType } from '../core/types';
 
-const TIMING_TEXT: Record<Exclude<CardTiming, ''>, string> = {
-  'start of day': 'Play at start of day',
-  'before a segment': 'Play before a segment',
+/** Power cards' timing. Attack cards show their target instead ("attack" timing). */
+const TIMING_TEXT: Record<CardTiming, string> = {
+  end_of_day: 'Play at end of day',
   reactive: 'Play when attacked',
-  'end of day': 'Play at end of day',
+  attack: '',
 };
 
 const TARGET_TEXT: Record<TargetType, string> = {
@@ -136,7 +136,7 @@ export class CardFace {
   protected readonly footer = computed(() => {
     const d = this.def();
     if (d.kind === 'attack' && d.targetType !== 'none') return TARGET_TEXT[d.targetType];
-    if (d.timing) return TIMING_TEXT[d.timing];
+    if (TIMING_TEXT[d.timing]) return TIMING_TEXT[d.timing];
     return this.art()?.playTimingText ?? TARGET_TEXT[d.targetType];
   });
 }

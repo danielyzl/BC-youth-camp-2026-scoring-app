@@ -63,7 +63,7 @@
       <div class="tiles">
         @for (t of d4Tiles(); track t.tribeId) {
           <app-tribe-tile [entityId]="t.tribeId" [name]="t.name" [sub]="t.sub" [place]="t.place" size="small"
-            [disabled]="d4Busy() || d4Saved().length > 0" (tapped)="tapDay4(t.tribeId)" />
+            [disabled]="d4Busy()" (tapped)="tapDay4(t.tribeId)" />
         }
       </div>
       <button type="button" class="btn-primary" [disabled]="!!d4Problem() || d4Busy()" (click)="awardDay4()">

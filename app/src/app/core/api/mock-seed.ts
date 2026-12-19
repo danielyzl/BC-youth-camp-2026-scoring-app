@@ -1,18 +1,19 @@
-// Seeded demo data for MockApiAdapter. It matches the prototype demo:
-// tribe totals 529 / 449 / 384 / 381,
-// Amazing Race partly scored (3 of 9 stations), Day 2 cards at round 1 with no plays yet.
+// Seeded demo data for MockApiAdapter (contract v1.4). The mock keeps the same records as the Sheet:
+// a Ledger (every seed or fruit change is one row), CardPlays, CardDays and Events.
+// The demo history is a list of ordinary writes (SEED_SCRIPT), replayed through the mock's own actions,
+// so it is always in a state the real backend could be in. It matches the prototype demo: tribe totals
+// 529 / 449 / 384 / 381, Day 2, Amazing Race partly scored (3 of 9 stations), Day 2 cards at round 1
+// with no plays yet, no adjustments.
 // These are demo numbers only. The server is the authority for everything here.
 
 import { cardDefsFromJson } from '../cards';
 import {
-  ActivityEntry,
   CardDef,
-  CardPlay,
-  Fruit,
-  FruitRates,
+  EventType,
+  FruitBonus,
+  GameCategory,
   GameRow,
   GroupConfig,
-  LivePlay,
   Preset,
   SeedResult,
   TribeConfig,
@@ -21,70 +22,82 @@ import {
 export interface MockUser {
   username: string;
   displayName: string;
-  wrongPins: number;
+  failedAttempts: number;
+  locked: boolean;
   active: boolean;
+  /** False: no PIN applied yet (signIn answers FORBIDDEN). */
+  hasPin: boolean;
 }
 
-export interface MockAward {
-  awardId: string;
-  gameId: string;
-  results: SeedResult[];
-  by: string;
+/** One Ledger row (Backend/CONTRACT.md, Sheet layout). */
+export interface MockLedgerRow {
+  entryId: string;
   at: string;
-  voided: boolean;
-}
-
-export interface MockFruitRow {
-  awardId: string;
+  day: number;
+  category: GameCategory | 'card' | 'adjustment' | 'fruit';
   gameId: string;
+  /** AW.. award, FR.. fruit award, ADJ.. adjustment, or the play id for card effects. */
+  batchId: string;
   tribeId: string;
-  fruit: Fruit;
-  count: number; // negative for a reversal
-  note: string;
+  groupId: string;
+  seeds: number;
+  fruit: string;
+  fruitCount: number;
+  status: 'Active' | 'Voided';
   by: string;
-  at: string;
-  reversalOf?: string;
+  note: string;
+  suggestedSeeds: number | null;
+  /** Entry ids this row replaced (an overwrite). */
+  supersedes: string[];
 }
 
-export interface MockAdjustment {
-  adjustmentId: string;
+/** One CardPlays row. Its effects are Ledger rows with batchId = playId. */
+export interface MockPlayRow {
+  playId: string;
+  round: number;
+  at: string;
   day: number;
   tribeId: string;
-  delta: number;
-  comment: string;
+  card: string;
+  targetTribeId: string | null;
+  status: 'Applied' | 'Voided';
   by: string;
-  at: string;
-  voided: boolean;
+  respondsToPlayId: string | null;
 }
 
-/** A card play as the mock stores it: the contract's play row plus its day. */
-export type MockPlay = CardPlay & { day: number };
-
-/** An activity row plus the live-feed counter and, for card plays, the overlay payload. */
-export type MockEvent = ActivityEntry & { eventId: number; play?: LivePlay };
+/** One Events row. detail is what Code.gs keeps in play_json. */
+export interface MockEvent {
+  eventId: number;
+  at: string;
+  by: string;
+  type: EventType;
+  label: string;
+  refId: string;
+  detail: unknown;
+}
 
 export interface MockState {
+  eventName: string;
   day: number;
   tribes: TribeConfig[];
   groups: GroupConfig[];
   games: Omit<GameRow, 'scored'>[];
   presets: Preset[];
-  fruitRates: FruitRates;
+  fruits: FruitBonus[];
   cardRoundsPerDay: number;
   tokenHours: number;
-  cardDefs: CardDef[];
+  maxPinTries: number;
+  cards: CardDef[];
   users: MockUser[];
-  awards: MockAward[];
-  fruits: MockFruitRow[];
-  adjustments: MockAdjustment[];
+  ledger: MockLedgerRow[];
+  plays: MockPlayRow[];
   /** Current card round per day, set by hand (setCardRound). */
   cardRound: Record<number, number>;
-  plays: MockPlay[];
-  activity: MockEvent[];
-  /** The live-feed counter: the eventId of the latest event. */
-  eventCounter: number;
+  events: MockEvent[];
+  /** requestId -> the original data, for replays. */
   replies: Record<string, string>;
-  nextId: number;
+  /** Row counter for entry ids and play ids. */
+  nextRow: number;
 }
 
 const TRIBES: TribeConfig[] = [
@@ -105,7 +118,7 @@ function game(
   sort: number,
   extra: Partial<Omit<GameRow, 'scored'>> = {},
 ): Omit<GameRow, 'scored'> {
-  return { gameId, day, category: 'game', parentId: null, rowType: 'game', mode: 'tribe', name, sort, ...extra };
+  return { gameId, day, category: 'game', parentId: '', rowType: 'item', mode: 'tribe', name, sort, ...extra };
 }
 
 const GAMES: Omit<GameRow, 'scored'>[] = [
@@ -129,7 +142,6 @@ const PRESET_TABLE: Record<string, { tribe: number[]; group: number[] }> = {
   D1_MININIGHT: { tribe: [60, 45, 30, 15], group: [60, 55, 50, 45, 40, 35, 30, 25] },
   D2_DIRTY: { tribe: [100, 80, 60, 40], group: [100, 90, 80, 70, 60, 50, 40, 30] },
   D2_NIGHT: { tribe: [120, 100, 80, 60], group: [100, 90, 80, 70, 60, 50, 40, 30] },
-  D3_MINI: { tribe: [80, 60, 40, 20], group: [80, 70, 60, 50, 40, 30, 20, 10] },
   ...Object.fromEntries(
     Array.from({ length: 9 }, (_, i) => [
       `D3_RACE_${i + 1}`,
@@ -138,23 +150,26 @@ const PRESET_TABLE: Record<string, { tribe: number[]; group: number[] }> = {
   ),
 };
 
-const PRESETS: Preset[] = Object.entries(PRESET_TABLE).flatMap(([gameId, p]) => [
-  ...p.tribe.map((seeds, i) => ({ gameId, mode: 'tribe' as const, place: i + 1, seeds })),
-  ...p.group.map((seeds, i) => ({ gameId, mode: 'group' as const, place: i + 1, seeds })),
-]);
+/** Demo presets. D3_MINI is left blank (seeds null), as every row is in the real Sheet for now. */
+const PRESETS: Preset[] = [
+  ...Object.entries(PRESET_TABLE).flatMap(([gameId, p]) => [
+    ...p.tribe.map((seeds, i) => ({ gameId, mode: 'tribe' as const, place: i + 1, seeds })),
+    ...p.group.map((seeds, i) => ({ gameId, mode: 'group' as const, place: i + 1, seeds })),
+  ]),
+  ...[1, 2, 3, 4].map((place) => ({ gameId: 'D3_MINI', mode: 'tribe' as const, place, seeds: null })),
+];
 
 // TODO(before go-live): remove the mock login info from the front end.
 // These usernames and the mock sign-in rules in mock-api.adapter.ts exist only for building screens.
-// Real sign-in happens on the backend only (Users tab in the sheet: username, display name, PIN,
-// wrong-PIN count); the app just sends username + PIN to `signIn` and keeps the token it gets back.
-// When the backend is live: set useMock to false and keep the mock out of the production bundle
-// (see the TODO in app.config.ts), or delete these users.
+// Real sign-in happens on the backend only (Users tab in the Sheet); the app just sends username + PIN
+// to `signIn` and keeps the token it gets back.
 const USERS: MockUser[] = [
-  { username: 'grace', displayName: 'Grace', wrongPins: 0, active: true },
-  { username: 'sam', displayName: 'Sam', wrongPins: 0, active: true },
+  { username: 'grace', displayName: 'Grace', failedAttempts: 0, locked: false, active: true, hasPin: true },
+  { username: 'sam', displayName: 'Sam', failedAttempts: 0, locked: false, active: true, hasPin: true },
   // Mock-only users to try the sign-in states. They do not exist on the real server.
-  { username: 'demo-locked', displayName: 'Locked demo', wrongPins: 10, active: true },
-  { username: 'demo-inactive', displayName: 'Inactive demo', wrongPins: 0, active: false },
+  { username: 'demo-locked', displayName: 'Locked demo', failedAttempts: 10, locked: true, active: true, hasPin: true },
+  { username: 'demo-inactive', displayName: 'Inactive demo', failedAttempts: 0, locked: false, active: false, hasPin: true },
+  { username: 'demo-nopin', displayName: 'No PIN demo', failedAttempts: 0, locked: false, active: true, hasPin: false },
 ];
 
 const tr = (a: number, b: number, c: number, d: number): SeedResult[] => [
@@ -164,91 +179,83 @@ const tr = (a: number, b: number, c: number, d: number): SeedResult[] => [
   { entityId: 'T4', seeds: d },
 ];
 
-function award(n: number, gameId: string, results: SeedResult[], by: string, at: string): MockAward {
-  return { awardId: `AW${n}`, gameId, results, by, at, voided: false };
+/** One demo write: sent through the mock's own actions at a fixed time, by a fixed user. */
+export interface SeedStep {
+  at: string;
+  by: string;
+  action: string;
+  body: Record<string, unknown>;
 }
 
-export function createSeedState(): MockState {
-  const awards: MockAward[] = [
-    award(1, 'D1_MASS', tr(100, 40, 80, 60), 'grace', '2026-12-27T03:10:00Z'),
-    award(2, 'D1_MININIGHT', tr(45, 30, 60, 15), 'sam', '2026-12-27T13:40:00Z'),
-    award(3, 'D1_DAILY', tr(25, 15, 15, 10), 'grace', '2026-12-27T14:30:00Z'),
-    award(4, 'D3_RACE_1', tr(30, 50, 20, 40), 'sam', '2026-12-28T02:00:00Z'),
-    award(5, 'D3_RACE_2', tr(20, 40, 30, 50), 'sam', '2026-12-28T02:20:00Z'),
-    award(6, 'D3_RACE_3', tr(20, 50, 40, 30), 'sam', '2026-12-28T02:40:00Z'),
-    award(7, 'D2_DIRTY', tr(100, 60, 40, 80), 'grace', '2026-12-28T06:00:00Z'),
-    award(8, 'D2_DAILY', tr(22, 15, 15, 15), 'grace', '2026-12-28T07:00:00Z'),
-    award(9, 'D2_NIGHT', tr(120, 60, 100, 80), 'sam', '2026-12-28T13:30:00Z'),
-  ];
+export const SEED_SCRIPT: SeedStep[] = [
+  { at: '2026-12-27T03:10:00Z', by: 'grace', action: 'awardSeeds', body: { gameId: 'D1_MASS', results: tr(100, 40, 80, 60) } },
+  {
+    at: '2026-12-27T03:20:00Z', by: 'grace', action: 'awardFruits',
+    body: { gameId: 'D1_MASS', awards: [{ tribeId: 'T3', fruit: 'grape', count: 1 }, { tribeId: 'T2', fruit: 'apple', count: 1 }] },
+  },
+  { at: '2026-12-27T13:40:00Z', by: 'sam', action: 'awardSeeds', body: { gameId: 'D1_MININIGHT', results: tr(45, 30, 60, 15) } },
+  {
+    at: '2026-12-27T14:01:00Z', by: 'grace', action: 'playCard',
+    body: { tribeId: 'T2', card: 'Good Soil', effects: [{ tribeId: 'T2', seeds: 10, suggestedSeeds: 10 }] },
+  },
+  {
+    at: '2026-12-27T14:02:00Z', by: 'grace', action: 'playCard',
+    body: {
+      tribeId: 'T3', card: 'Rains of Blessings', targetTribeId: 'T1',
+      effects: [{ tribeId: 'T3', seeds: 8, suggestedSeeds: 8 }, { tribeId: 'T1', seeds: 8, suggestedSeeds: 8 }],
+    },
+  },
+  { at: '2026-12-27T14:10:00Z', by: 'grace', action: 'setCardRound', body: { round: 2 } },
+  {
+    at: '2026-12-27T14:11:00Z', by: 'grace', action: 'playCard',
+    // Mighty Wind has no fruit yet, so nothing moves: recorded only.
+    body: { tribeId: 'T2', card: 'Thorn Trap', targetTribeId: 'T4', effects: [] },
+  },
+  { at: '2026-12-27T14:30:00Z', by: 'grace', action: 'awardSeeds', body: { gameId: 'D1_DAILY', results: tr(25, 15, 15, 10) } },
+  { at: '2026-12-28T00:30:00Z', by: 'grace', action: 'setDay', body: { day: 2 } },
+  { at: '2026-12-28T02:00:00Z', by: 'sam', action: 'awardSeeds', body: { gameId: 'D3_RACE_1', results: tr(30, 50, 20, 40) } },
+  { at: '2026-12-28T02:20:00Z', by: 'sam', action: 'awardSeeds', body: { gameId: 'D3_RACE_2', results: tr(20, 40, 30, 50) } },
+  { at: '2026-12-28T02:40:00Z', by: 'sam', action: 'awardSeeds', body: { gameId: 'D3_RACE_3', results: tr(20, 50, 40, 30) } },
+  { at: '2026-12-28T06:00:00Z', by: 'grace', action: 'awardSeeds', body: { gameId: 'D2_DIRTY', results: tr(100, 60, 40, 80) } },
+  {
+    at: '2026-12-28T06:10:00Z', by: 'grace', action: 'awardFruits',
+    body: {
+      gameId: 'D2_DIRTY',
+      awards: [{ tribeId: 'T3', fruit: 'grape', count: 1 }, { tribeId: 'T1', fruit: 'apple', count: 1 }, { tribeId: 'T4', fruit: 'watermelon', count: 1 }],
+    },
+  },
+  { at: '2026-12-28T07:00:00Z', by: 'grace', action: 'awardSeeds', body: { gameId: 'D2_DAILY', results: tr(22, 15, 15, 15) } },
+  { at: '2026-12-28T13:30:00Z', by: 'sam', action: 'awardSeeds', body: { gameId: 'D2_NIGHT', results: tr(120, 60, 100, 80) } },
+  {
+    at: '2026-12-28T13:40:00Z', by: 'grace', action: 'awardFruits',
+    body: { gameId: 'D2_NIGHT', awards: [{ tribeId: 'T1', fruit: 'grape', count: 1 }] },
+  },
+];
 
-  const fruit = (n: number, gameId: string, tribeId: string, f: Fruit, count: number, at: string): MockFruitRow => ({
-    awardId: `FR${n}`, gameId, tribeId, fruit: f, count, note: '', by: 'grace', at,
-  });
-  const fruits: MockFruitRow[] = [
-    fruit(1, 'D1_MASS', 'T3', 'grape', 1, '2026-12-27T03:20:00Z'),
-    fruit(2, 'D1_MASS', 'T2', 'apple', 1, '2026-12-27T03:21:00Z'),
-    fruit(3, 'D2_DIRTY', 'T3', 'grape', 1, '2026-12-28T06:10:00Z'),
-    fruit(4, 'D2_DIRTY', 'T1', 'apple', 1, '2026-12-28T06:11:00Z'),
-    fruit(5, 'D2_DIRTY', 'T4', 'watermelon', 1, '2026-12-28T06:12:00Z'),
-    fruit(6, 'D2_NIGHT', 'T1', 'grape', 1, '2026-12-28T13:40:00Z'),
-  ];
-
-  const effect = (tribeId: string, seeds: number) => ({ tribeId, seeds, suggestedSeeds: seeds });
-  const play = (
-    playId: string, round: number, tribeId: string, card: string, targetTribeId: string | null,
-    effects: CardPlay['effects'], at: string,
-  ): MockPlay => ({
-    playId, day: 1, round, tribeId, card, targetTribeId, respondsToPlayId: null, enteredBy: 'grace', enteredAt: at,
-    status: 'Applied', effects,
-  });
-  // Day 1 card plays. Day 2 (today in the demo) has none yet, at round 1.
-  const plays: MockPlay[] = [
-    play('PL2', 1, 'T2', 'Good Soil', null, [effect('T2', 10)], '2026-12-27T14:01:00Z'),
-    play('PL3', 1, 'T3', 'Rains of Blessings', 'T1', [effect('T3', 8), effect('T1', 8)], '2026-12-27T14:02:00Z'),
-    play('PL6', 2, 'T2', 'Thorn Trap', 'T4', [effect('T4', 0)], '2026-12-27T14:11:00Z'),
-  ];
-
-  const rows: ActivityEntry[] = [
-    { type: 'award', at: '2026-12-27T03:10:00Z', by: 'grace', label: 'Seeds awarded for Mass Game', refId: 'AW1', day: 1 },
-    { type: 'fruit', at: '2026-12-27T03:20:00Z', by: 'grace', label: 'Grape awarded to Firm Foundation for Mass Game', refId: 'FR1', day: 1 },
-    { type: 'fruit', at: '2026-12-27T03:21:00Z', by: 'grace', label: 'Apple awarded to Spiritual Fervour for Mass Game', refId: 'FR2', day: 1 },
-    { type: 'award', at: '2026-12-27T13:40:00Z', by: 'sam', label: 'Seeds awarded for Mini Night Game', refId: 'AW2', day: 1 },
-    { type: 'card', at: '2026-12-27T14:01:00Z', by: 'grace', label: 'Spiritual Fervour played Good Soil', refId: 'PL2', day: 1 },
-    { type: 'card', at: '2026-12-27T14:02:00Z', by: 'grace', label: 'Firm Foundation played Rains of Blessings on Living Water', refId: 'PL3', day: 1 },
-    { type: 'card', at: '2026-12-27T14:11:00Z', by: 'grace', label: 'Spiritual Fervour played Thorn Trap on Mighty Wind', refId: 'PL6', day: 1 },
-    { type: 'award', at: '2026-12-27T14:30:00Z', by: 'grace', label: 'Seeds awarded for Daily points, Day 1', refId: 'AW3', day: 1 },
-    { type: 'award', at: '2026-12-28T02:00:00Z', by: 'sam', label: 'Seeds awarded for Amazing Race, station 1', refId: 'AW4', day: 2 },
-    { type: 'award', at: '2026-12-28T02:20:00Z', by: 'sam', label: 'Seeds awarded for Amazing Race, station 2', refId: 'AW5', day: 2 },
-    { type: 'award', at: '2026-12-28T02:40:00Z', by: 'sam', label: 'Seeds awarded for Amazing Race, station 3', refId: 'AW6', day: 2 },
-    { type: 'award', at: '2026-12-28T06:00:00Z', by: 'grace', label: 'Seeds awarded for Dirty Games', refId: 'AW7', day: 2 },
-    { type: 'fruit', at: '2026-12-28T06:10:00Z', by: 'grace', label: 'Grape awarded to Firm Foundation for Dirty Games', refId: 'FR3', day: 2 },
-    { type: 'fruit', at: '2026-12-28T06:11:00Z', by: 'grace', label: 'Apple awarded to Living Water for Dirty Games', refId: 'FR4', day: 2 },
-    { type: 'fruit', at: '2026-12-28T06:12:00Z', by: 'grace', label: 'Watermelon awarded to Mighty Wind for Dirty Games', refId: 'FR5', day: 2 },
-    { type: 'award', at: '2026-12-28T07:00:00Z', by: 'grace', label: 'Seeds awarded for Daily points, Day 2', refId: 'AW8', day: 2 },
-    { type: 'award', at: '2026-12-28T13:30:00Z', by: 'sam', label: 'Seeds awarded for Night Games', refId: 'AW9', day: 2 },
-    { type: 'fruit', at: '2026-12-28T13:40:00Z', by: 'grace', label: 'Grape awarded to Living Water for Night Games', refId: 'FR6', day: 2 },
-  ];
-  const activity: MockEvent[] = rows.map((r, i) => ({ ...r, eventId: i + 1 }));
-
+/** The empty Sheet, on Day 1, before SEED_SCRIPT runs. */
+export function createEmptyState(): MockState {
   return {
-    day: 2,
+    eventName: 'Seed Collection 2026',
+    day: 1,
     tribes: TRIBES,
     groups: GROUPS,
     games: GAMES,
     presets: PRESETS,
-    fruitRates: { grape: 0.05, apple: 0.03, watermelon: 0.01 },
+    fruits: [
+      { fruit: 'grape', bonusPerFruit: 0.05 },
+      { fruit: 'apple', bonusPerFruit: 0.03 },
+      { fruit: 'watermelon', bonusPerFruit: 0.01 },
+    ],
     cardRoundsPerDay: 3,
     tokenHours: 120,
-    cardDefs: cardDefsFromJson(),
+    maxPinTries: 10,
+    cards: cardDefsFromJson(),
     users: USERS.map((u) => ({ ...u })),
-    awards,
-    fruits,
-    adjustments: [],
-    cardRound: { 1: 2, 2: 1 },
-    plays,
-    activity,
-    eventCounter: activity.length,
+    ledger: [],
+    plays: [],
+    cardRound: {},
+    events: [],
     replies: {},
-    nextId: 100,
+    nextRow: 2,
   };
 }

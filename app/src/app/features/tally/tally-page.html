@@ -34,6 +34,62 @@
           </li>
         }
       </ol>
+    } @else if (view() === 'games') {
+      <p class="note">
+        Seeds from each game, daily points and the finale only. Card plays, adjustments and the fruit bonus are not
+        included.
+      </p>
+      <div class="chips" role="group" aria-label="Show day">
+        @for (d of dayFilters; track d.value) {
+          <button type="button" class="btn-pill" [attr.aria-pressed]="day() === d.value" (click)="day.set(d.value)">
+            {{ d.label }}
+          </button>
+        }
+      </div>
+      <div class="table-wrap">
+        <table class="by-game">
+          <thead>
+            <tr>
+              <th scope="col" class="g-name">Game</th>
+              @for (c of columns(); track c.tribeId) {
+                <th scope="col" class="g-num">
+                  <span class="col-bar" [style.background]="c.tribeId | tribeColor"></span>
+                  <span class="col-name">{{ c.name }}</span>
+                </th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (l of gameLines(); track l.gameId) {
+              <tr [class.station]="l.station">
+                <th scope="row" class="g-name">
+                  {{ l.name }}
+                  @if (l.sub) {
+                    <small>{{ l.sub }}</small>
+                  }
+                </th>
+                @for (c of columns(); track c.tribeId) {
+                  <td class="g-num">{{ l.points[c.tribeId] ?? 0 }}</td>
+                }
+              </tr>
+            } @empty {
+              <tr>
+                <td class="note" [attr.colspan]="columns().length + 1">Nothing scored {{ day() === 'all' ? 'yet' : 'on this day yet' }}.</td>
+              </tr>
+            }
+          </tbody>
+          @if (gameLines().length) {
+            <tfoot>
+              <tr>
+                <th scope="row" class="g-name">Total from games</th>
+                @for (c of columns(); track c.tribeId) {
+                  <td class="g-num">{{ gameTotals()[c.tribeId] }}</td>
+                }
+              </tr>
+            </tfoot>
+          }
+        </table>
+      </div>
     } @else {
       <div class="chips" role="group" aria-label="Show activity">
         @for (f of filters; track f.value) {
@@ -43,7 +99,7 @@
         }
       </div>
       <ul class="activity">
-        @for (a of activity(); track a.refId + a.at) {
+        @for (a of activity(); track a.eventId) {
           <li>
             <span class="title">{{ a.label }}@if (a.voided) { (undone)}</span>
             @if (a.comment) {

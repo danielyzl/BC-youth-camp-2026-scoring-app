@@ -19,7 +19,12 @@
     </div>
   }
 
-  @if (expired()) {
+  @if (forbidden()) {
+    <div class="notice" role="alert">
+      <strong>Your access was removed</strong>
+      <span>An organizer switched off this account or this device. Ask them, then sign in again. What you were entering is kept.</span>
+    </div>
+  } @else if (expired()) {
     <div class="notice" role="alert">
       <strong>Your session ended</strong>
       <span>Sign in again to carry on. What you were entering is kept, so nothing is lost.</span>
@@ -39,7 +44,7 @@
 
   <div class="field">
     <label for="pin">PIN</label>
-    <input id="pin" name="pin" type="password" inputmode="numeric" autocomplete="current-password"
+    <input id="pin" name="pin" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="current-password"
       maxlength="4" placeholder="4 digits" [class.wrong]="!!error()" [value]="pin()"
       (input)="setPin(inputValue($event))" />
     <div class="error" role="status" aria-live="polite">{{ error() }}</div>

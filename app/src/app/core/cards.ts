@@ -1,4 +1,4 @@
-// The 13 cards from data/cards.json (final wording from the print PDF): the seed and fallback for getConfig's cardDefs,
+// The 13 cards from data/cards.json (final wording from the print PDF): the seed and fallback for getConfig's cards,
 // plus the placeholder line drawings. Replace the icons when real artwork is supplied.
 
 import cardsJson from './data/cards.json';
@@ -55,21 +55,22 @@ export function cardIcon(card: string): string {
   return cardArt(card)?.iconPath ?? FALLBACK_ICON;
 }
 
-function toTiming(text: string): CardTiming {
-  if (text === 'Play at end of day') return 'end of day';
-  if (text === 'Play when attacked') return 'reactive';
-  return ''; // attack cards: timing not supplied yet
+function toTiming(c: CardJson): CardTiming {
+  if (c.playTimingText === 'Play when attacked') return 'reactive';
+  if (c.kind === 'attack') return 'attack';
+  return 'end_of_day';
 }
 
-/** The 13 cards as the server's cardDefs would send them (wording is final: "ok"). */
+/** The 13 cards as getConfig.cards sends them (the ids match CardDefs.card_id; wording is final: "ok"). */
 export function cardDefsFromJson(): CardDef[] {
   return CARDS.map((c) => ({
+    cardId: c.id,
     card: c.name,
     kind: c.kind === 'attack' ? 'attack' : 'power',
     targetType: (['none', 'pick', 'other', 'all'].includes(c.targetType) ? c.targetType : 'none') as TargetType,
-    timing: toTiming(c.playTimingText),
+    timing: toTiming(c),
     effectText: c.effectText,
-    notes: '',
+    note: '',
     wording: 'ok',
   }));
 }

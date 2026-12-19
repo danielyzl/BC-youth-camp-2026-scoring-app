@@ -65,7 +65,8 @@
 
       @if (alreadyScored()) {
         <div class="scored-note" role="note">
-          This {{ isRace() ? 'station' : 'game' }} is already scored. To score it again, undo the last award first.
+          This {{ isRace() ? 'station' : 'game' }} is already scored: these are the saved seeds. To change them, undo
+          the last award first.
         </div>
       }
 
@@ -81,7 +82,9 @@
       </div>
 
       <div class="rows">
-        <p class="note">Seeds come from the game's preset. Change a number to adjust. Equal numbers share a placing.</p>
+        @if (!showingSaved()) {
+          <p class="note">Seeds come from the game's preset. Change a number to adjust. Equal numbers share a placing.</p>
+        }
         @for (r of rows(); track r.id) {
           <div class="row">
             <span class="place">
@@ -151,7 +154,7 @@
             }
           </span>
           <span class="links">
-            <button type="button" class="btn-link" [disabled]="save.busy() || entry().order.length === 0" (click)="startOver()">
+            <button type="button" class="btn-link" [disabled]="save.busy() || alreadyScored() || entry().order.length === 0" (click)="startOver()">
               Start over
             </button>
             <button type="button" class="btn-link" [disabled]="!lastAward() || undoAction.busy() || save.busy()" (click)="undo()">
