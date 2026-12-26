@@ -25,7 +25,7 @@ describe('format', () => {
   });
 
   it('lists fruits with the bonus', () => {
-    expect(fruitLine({ grapes: 1, apples: 2, watermelons: 0, fruitBonus: 39 })).toBe('1 grape, 2 apples (+39)');
-    expect(fruitLine({ grapes: 0, apples: 0, watermelons: 0, fruitBonus: 0 })).toBe('No fruits yet');
+    expect(fruitLine({ peaches: 1, strawberries: 2, oranges: 0, fruitBonus: 39 })).toBe('1 peach, 2 strawberries (+39)');
+    expect(fruitLine({ peaches: 0, strawberries: 0, oranges: 0, fruitBonus: 0 })).toBe('No fruits yet');
   });
 });

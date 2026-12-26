@@ -33,11 +33,10 @@ import { AdjustPoints } from './adjust-points';
 /** The picker value for Other > Adjust points. */
 export const ADJUST = 'adjust';
 const PICKER_KEY = 'scores.picker';
-const STATION_KEY = 'scores.station';
 const ENTRY_KEY = 'scores.entry';
 
 interface StoredEntry extends ScoreEntry {
-  /** The game (or station) the entry is for. */
+  /** The game the entry is for. */
   gameId: string;
   /** The id of the Award tap, kept for retries until it is sent or the entry changes. */
   requestId: string | null;
@@ -51,7 +50,7 @@ interface Entity extends ScoreEntity {
 }
 
 /**
- * Scores: pick a game (or an Amazing Race station), tap the finishing order, check the seeds, Award seeds.
+ * Scores: pick a game, tap the finishing order, check the seeds, Award seeds.
  * Seeds fill in from the preset for each position; every number stays editable. Placings come from the seeds.
  * The entry is kept as a draft, so a forced re-sign-in loses nothing.
  * Reference: Main.dc.html (brief 6.3). Other > Adjust points is its own component.
@@ -69,11 +68,14 @@ export class ScoresPage {
   private readonly drafts = inject(DraftStore);
   protected readonly adjust = ADJUST;
 
-  /** Games that can be picked: real games and the Amazing Race parent (its stations are picked on the strip). */
+  /**
+   * Games that can be picked: scorable games only. The Amazing Race is scored as one total placing
+   * (its own game row, e.g. D3_RACE_TOTAL), so the race container and its stations are not offered.
+   */
   protected readonly games = computed(() =>
     this.store
       .games()
-      .filter((g) => g.category === 'game' && !g.parentId)
+      .filter((g) => g.category === 'game' && g.rowType === 'item' && !g.parentId)
       .sort((a, b) => a.day - b.day || a.sort - b.sort),
   );
   /** The same games grouped by day, for the picker's "Day 1", "Day 2"... sections. */
@@ -97,31 +99,8 @@ export class ScoresPage {
   });
   protected readonly isAdjust = computed(() => this.gameId() === ADJUST);
   protected readonly game = computed<GameRow | undefined>(() => this.games().find((g) => g.gameId === this.gameId()));
-  protected readonly isRace = computed(() => this.game()?.rowType === 'container');
-
-  /** Amazing Race stations, in order. Empty for other games. */
-  protected readonly stations = computed(() => {
-    const g = this.game();
-    if (g?.rowType !== 'container') return [];
-    return this.store
-      .games()
-      .filter((s) => s.parentId === g.gameId)
-      .sort((a, b) => a.sort - b.sort);
-  });
-  protected readonly stationsDone = computed(() => this.stations().filter((s) => s.scored === 'full').length);
-  /** The picked station: kept for this tab, else the first one not scored yet. */
-  protected readonly stationId = linkedSignal(() => {
-    const list = this.stations();
-    const kept = this.drafts.get<string>(STATION_KEY);
-    if (list.some((s) => s.gameId === kept)) return kept as string;
-    return (list.find((s) => s.scored !== 'full') ?? list[0])?.gameId ?? '';
-  });
-  protected readonly stationIndex = computed(() => this.stations().findIndex((s) => s.gameId === this.stationId()));
-
-  /** The row that gets the award: the game, or the picked station of the Amazing Race. */
-  protected readonly target = computed<GameRow | undefined>(() =>
-    this.isRace() ? this.stations().find((s) => s.gameId === this.stationId()) : this.game(),
-  );
+  /** The row that gets the award. */
+  protected readonly target = this.game;
   protected readonly mode = computed<ScoringMode>(() => this.target()?.mode ?? 'tribe');
   protected readonly isGroup = computed(() => this.mode() === 'group');
   /** Scored (from getConfig), or seeds are saved for it (from getTally): the form is read-only. */
@@ -129,13 +108,8 @@ export class ScoresPage {
 
   protected readonly dayLine = computed(() => {
     const g = this.game();
-    if (!g) return '';
-    if (!this.isRace()) return `Day ${g.day}`;
-    return `Day ${g.day}, station ${this.stationIndex() + 1} of ${this.stations().length}`;
+    return g ? `Day ${g.day}` : '';
   });
-  protected readonly stationDetail = computed(() =>
-    this.isRace() ? `${this.stationsDone()} of ${this.stations().length} stations` : '',
-  );
 
   /** Tribes (4) or groups (8), in tile order. */
   protected readonly entities = computed<Entity[]>(() => {
@@ -152,7 +126,7 @@ export class ScoresPage {
 
   private readonly saved = this.drafts.get<StoredEntry>(ENTRY_KEY);
   /**
-   * The seeds already saved for the picked game or station (from getTally), as an entry, or null when it is
+   * The seeds already saved for the picked game (from getTally), as an entry, or null when it is
    * not scored. A scored game shows these, read-only, instead of an empty form.
    */
   protected readonly savedScores = computed<ScoreEntry | null>(() => {
@@ -203,7 +177,7 @@ export class ScoresPage {
   });
   protected readonly undoAction = new WriteAction({ what: 'Undo', error: this.error });
 
-  /** getTally (the Amazing Race sums) and getFeed (the last award, for Undo). */
+  /** getTally (the saved seeds) and getFeed (the last award, for Undo). */
   private readonly tally = signal<Tally | null>(null);
   private readonly activity = signal<ActivityEntry[] | null>(null);
   protected readonly tallyError = signal<unknown>(null);
@@ -218,17 +192,6 @@ export class ScoresPage {
     const a = this.lastAward();
     return a ? activityWhen(a) : '';
   });
-  /** Amazing Race so far: per tribe, the sum of the scored stations. */
-  protected readonly raceSums = computed(() => {
-    const g = this.game();
-    const row = this.tally()?.games.find((x) => x.gameId === g?.gameId);
-    return this.store.tribesForTiles().map((t) => ({
-      tribeId: t.tribeId,
-      name: t.name,
-      sum: row?.points[t.tribeId] ?? 0,
-    }));
-  });
-
   constructor() {
     // The entry and its requestId, so a forced re-sign-in loses nothing.
     this.drafts.keep<StoredEntry>(
@@ -262,12 +225,6 @@ export class ScoresPage {
     this.clearNotes();
   }
 
-  protected pickStation(gameId: string): void {
-    this.stationId.set(gameId);
-    this.drafts.set(STATION_KEY, gameId);
-    this.clearNotes();
-  }
-
   protected selectValue(e: Event): string {
     return (e.target as HTMLSelectElement).value;
   }
@@ -298,10 +255,6 @@ export class ScoresPage {
     if (r.position === null) return `${lead}not placed yet`;
     const preset = r.preset === null ? 'no preset' : `preset ${r.preset}`;
     return `${lead}${preset}${r.edited ? ', edited' : ''}`;
-  }
-
-  protected stationAria(s: GameRow, i: number): string {
-    return `Station ${i + 1}${s.scored === 'full' ? ', already scored' : ''}`;
   }
 
   async award(): Promise<void> {
@@ -356,10 +309,9 @@ export class ScoresPage {
     this.error.set('');
   }
 
-  /** Remember the game and station, so the reload after a write does not jump to another game. */
+  /** Remember the game, so the reload after a write does not jump to another game. */
   private keepPicks(): void {
     this.drafts.set(PICKER_KEY, this.gameId());
-    if (this.isRace()) this.drafts.set(STATION_KEY, this.stationId());
   }
 
   /** New scored status (config) and the new last award (tally). */

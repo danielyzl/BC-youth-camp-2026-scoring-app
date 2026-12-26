@@ -7,6 +7,7 @@ import { API_ADAPTER } from './core/api/api-adapter';
 import { ApiService } from './core/api/api.service';
 import { MockApiAdapter } from './core/api/mock-api.adapter';
 import { routes } from './app.routes';
+import { PHOTOSYNTHESIS_COST } from './domain/card-play';
 
 /**
  * Smoke test on the mock adapter, through the real screens:
@@ -80,7 +81,7 @@ describe('smoke: v1.1 flows on the mock', () => {
     type('#pin', '1234');
     (q('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
     await untilText('Live off');
-    expect(text()).toContain('529');
+    expect(text()).toContain('585');
 
     // ---- Scores > Other > Adjust points ----
     await harness.navigateByUrl('/scores');
@@ -93,7 +94,7 @@ describe('smoke: v1.1 flows on the mock', () => {
     await until(() => text().includes('Seed total'), 'subtotals');
     await tap('Living Water', q('app-adjust-points'));
     type('#adj-amt', '20');
-    expect(text()).toContain('Living Water seed total: 490 to 510');
+    expect(text()).toContain('Living Water seed total: 542 to 562');
     expect(button('Add a reason').disabled).toBe(true);
     type('#adj-note', 'Helped pack up the hall');
     await tap('Apply adjustment');
@@ -102,7 +103,7 @@ describe('smoke: v1.1 flows on the mock', () => {
     expect((await TestBed.inject(ApiService).getStandings()).tribes.find((t) => t.tribeId === 'T1')?.adjustments).toBe(20);
     await tap('Undo last adjustment');
     await untilText('No adjustments yet.');
-    expect((await TestBed.inject(ApiService).getStandings()).tribes.find((t) => t.tribeId === 'T1')?.subtotal).toBe(490);
+    expect((await TestBed.inject(ApiService).getStandings()).tribes.find((t) => t.tribeId === 'T1')?.subtotal).toBe(542);
 
     // ---- Cards: any order, rounds by hand, a response, undo ----
     await harness.navigateByUrl('/cards');
@@ -132,8 +133,8 @@ describe('smoke: v1.1 flows on the mock', () => {
     // A response does not count as the tribe's play for the round.
     await untilText('0 of 4 tribes have played');
     let s = await TestBed.inject(ApiService).getStandings();
-    expect(s.tribes.find((t) => t.tribeId === 'T1')?.subtotal).toBe(490);
-    expect(s.tribes.find((t) => t.tribeId === 'T3')?.subtotal).toBe(408);
+    expect(s.tribes.find((t) => t.tribeId === 'T1')?.subtotal).toBe(542);
+    expect(s.tribes.find((t) => t.tribeId === 'T3')?.subtotal).toBe(475);
 
     // Back to round 1, a tribe plays out of order; then undo it.
     await tap('Round 1', q('.pills'));
@@ -146,19 +147,19 @@ describe('smoke: v1.1 flows on the mock', () => {
     await tap('Send this play');
     await untilText('Sent: Mighty Wind played Photosynthesis.');
     await untilText('2 of 4 tribes have played');
-    // 20 seeds for a grape: the fruit count and the bonus change.
+    // 50 seeds for a peach: the fruit count and the bonus change.
     let mw = await tribe('T4');
-    expect(mw.grapes).toBe(before.grapes + 1);
-    expect(mw.subtotal).toBe(before.subtotal - 20);
+    expect(mw.peaches).toBe(before.peaches + 1);
+    expect(mw.subtotal).toBe(before.subtotal - PHOTOSYNTHESIS_COST);
     expect(mw.fruitBonus).not.toBe(before.fruitBonus);
     await tap('Undo last play');
     await untilText('Undone: the last play.');
     await untilText('1 of 4 tribes have played');
     mw = await tribe('T4');
     expect(mw.cards).toBe(0);
-    expect(mw.grapes).toBe(before.grapes);
+    expect(mw.peaches).toBe(before.peaches);
 
-    // Thorn Trap: Firm Foundation only holds grapes, so the grape is chosen without a tap.
+    // Thorn Trap: Firm Foundation only holds peaches, so the peach is chosen without a tap.
     await tap('Mighty Wind', q('section.top'));
     await tap('Thorn Trap', q('.card-list'));
     await untilText('Choose a tribe first');
@@ -166,28 +167,28 @@ describe('smoke: v1.1 flows on the mock', () => {
     await untilText('Which fruit does Firm Foundation lose?');
     await tap('Send this play');
     await untilText('Sent: Mighty Wind played Thorn Trap.');
-    expect((await tribe('T3')).grapes).toBe(1);
-    expect((await tribe('T4')).grapes).toBe(1);
+    expect((await tribe('T3')).peaches).toBe(1);
+    expect((await tribe('T4')).peaches).toBe(1);
     await tap('Undo last play');
     await untilText('Undone: the last play.');
-    expect((await tribe('T3')).grapes).toBe(2);
+    expect((await tribe('T3')).peaches).toBe(2);
 
-    // Fruitful Exchange: Mighty Wind gives its watermelon (the only one) and takes Living Water's apple.
+    // Fruitful Exchange: Mighty Wind gives its orange (the only one) and takes Living Water's strawberry.
     await tap('Mighty Wind', q('section.top'));
     await tap('Fruitful Exchange', q('.card-list'));
     await tap('Living Water', q('.panel'));
     await untilText('Which fruit do you give?');
     await untilText('Choose a fruit first');
-    await tap('Apple', q('.panel'));
+    await tap('Strawberry', q('.panel'));
     await tap('Send this play');
     await untilText('Sent: Mighty Wind played Fruitful Exchange.');
     mw = await tribe('T4');
     const lw = await tribe('T1');
-    expect([mw.apples, mw.watermelons]).toEqual([1, 0]);
-    expect([lw.apples, lw.watermelons]).toEqual([0, 1]);
+    expect([mw.strawberries, mw.oranges]).toEqual([1, 0]);
+    expect([lw.strawberries, lw.oranges]).toEqual([0, 1]);
     await tap('Undo last play');
     await untilText('Undone: the last play.');
-    expect((await tribe('T4')).watermelons).toBe(1);
+    expect((await tribe('T4')).oranges).toBe(1);
 
     // ---- Board: Live on, a simulated play shows once ----
     await harness.navigateByUrl('/board');

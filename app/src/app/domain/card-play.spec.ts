@@ -19,12 +19,12 @@ import {
 // Subtotals before the fruit bonus, seeds earned today, and fruit held.
 const TOTALS = { T1: 490, T2: 370, T3: 408, T4: 380 };
 const TODAY = { T1: 200, T2: 120, T3: 90, T4: 0 };
-const NONE: FruitCounts = { grape: 0, apple: 0, watermelon: 0 };
+const NONE: FruitCounts = { peach: 0, strawberry: 0, orange: 0 };
 const FRUIT: Record<string, FruitCounts> = {
-  T1: { grape: 2, apple: 1, watermelon: 0 },
-  T2: { grape: 0, apple: 1, watermelon: 0 },
+  T1: { peach: 2, strawberry: 1, orange: 0 },
+  T2: { peach: 0, strawberry: 1, orange: 0 },
   T3: NONE,
-  T4: { grape: 0, apple: 0, watermelon: 3 },
+  T4: { peach: 0, strawberry: 0, orange: 3 },
 };
 const NAMES: Record<string, string> = { T1: 'Living Water', T2: 'Spiritual Fervour', T3: 'Firm Foundation', T4: 'Mighty Wind' };
 const nameOf = (id: string) => NAMES[id];
@@ -61,20 +61,22 @@ describe('suggestEffects', () => {
     });
   });
 
-  it('Storms takes 15 from each other tribe for the player', () => {
+  it('Storms takes 30 from each other tribe for the player', () => {
     expect(sug('Storms', 'T3', null).lines).toEqual([
-      { tribeId: 'T3', seeds: 45 },
-      { tribeId: 'T1', seeds: -15 },
-      { tribeId: 'T2', seeds: -15 },
-      { tribeId: 'T4', seeds: -15 },
+      { tribeId: 'T3', seeds: 90 },
+      { tribeId: 'T1', seeds: -30 },
+      { tribeId: 'T2', seeds: -30 },
+      { tribeId: 'T4', seeds: -30 },
     ]);
   });
 
-  it('Rains of Blessings gives the player and the chosen tribe 8 each', () => {
+  it('Rains of Blessings gives the player and the chosen tribe 50 each', () => {
     expect(sug('Rains of Blessings', 'T4', 'T1').lines).toEqual([
-      { tribeId: 'T4', seeds: 8 },
-      { tribeId: 'T1', seeds: 8 },
+      { tribeId: 'T4', seeds: 50 },
+      { tribeId: 'T1', seeds: 50 },
     ]);
+    // The server's name carries the tag.
+    expect(sug('Rains of Blessings (+50)', 'T4', 'T1').rule).toBe('both_gain');
   });
 
   it('Soil cards give 5, 10 and 15% of what the player earned today', () => {
@@ -105,10 +107,10 @@ describe('suggestEffects', () => {
     expect(sug('Living Waters', 'T4', null, today).lines).toEqual([{ tribeId: 'T4', seeds: 0 }]);
   });
 
-  it('Photosynthesis turns 20 seeds into 1 grape', () => {
+  it('Photosynthesis turns 50 seeds into 1 peach', () => {
     const s = sug('Photosynthesis', 'T2', null);
-    expect(s.lines).toEqual([{ tribeId: 'T2', seeds: -20 }]);
-    expect(s.fruits).toEqual([{ tribeId: 'T2', fruit: 'grape', delta: 1 }]);
+    expect(s.lines).toEqual([{ tribeId: 'T2', seeds: -50 }]);
+    expect(s.fruits).toEqual([{ tribeId: 'T2', fruit: 'peach', delta: 1 }]);
   });
 
   it('Small Wither takes 10% of what the target earned today, to nobody', () => {
@@ -117,24 +119,24 @@ describe('suggestEffects', () => {
 
   it('Thorn Trap moves the chosen fruit from the target to the player, no seeds', () => {
     expect(sug('Thorn Trap', 'T2', 'T1').rule).toBe('needs_fruit');
-    expect(sug('Thorn Trap', 'T2', 'T1', [], { take: 'apple' })).toEqual({
+    expect(sug('Thorn Trap', 'T2', 'T1', [], { take: 'strawberry' })).toEqual({
       lines: [],
       fruits: [
-        { tribeId: 'T1', fruit: 'apple', delta: -1 },
-        { tribeId: 'T2', fruit: 'apple', delta: 1 },
+        { tribeId: 'T1', fruit: 'strawberry', delta: -1 },
+        { tribeId: 'T2', fruit: 'strawberry', delta: 1 },
       ],
       rule: 'fruit_steal',
     });
     // Only one fruit to take: chosen without a tap.
-    expect(sug('Thorn Trap', 'T1', 'T4').fruits?.[0]).toEqual({ tribeId: 'T4', fruit: 'watermelon', delta: -1 });
+    expect(sug('Thorn Trap', 'T1', 'T4').fruits?.[0]).toEqual({ tribeId: 'T4', fruit: 'orange', delta: -1 });
   });
 
   it('Fruitful Exchange gives one fruit and takes one', () => {
-    expect(sug('Fruitful Exchange', 'T1', 'T4', [], { give: 'grape' }).fruits).toEqual([
-      { tribeId: 'T1', fruit: 'grape', delta: -1 },
-      { tribeId: 'T4', fruit: 'grape', delta: 1 },
-      { tribeId: 'T4', fruit: 'watermelon', delta: -1 },
-      { tribeId: 'T1', fruit: 'watermelon', delta: 1 },
+    expect(sug('Fruitful Exchange', 'T1', 'T4', [], { give: 'peach' }).fruits).toEqual([
+      { tribeId: 'T1', fruit: 'peach', delta: -1 },
+      { tribeId: 'T4', fruit: 'peach', delta: 1 },
+      { tribeId: 'T4', fruit: 'orange', delta: -1 },
+      { tribeId: 'T1', fruit: 'orange', delta: 1 },
     ]);
     expect(sug('Fruitful Exchange', 'T1', 'T4').rule).toBe('needs_fruit');
   });
@@ -146,7 +148,7 @@ describe('suggestEffects', () => {
   });
 
   it('accepts card ids, and names with the tag after them', () => {
-    expect(sug('photosynthesis', 'T4', null).lines).toEqual([{ tribeId: 'T4', seeds: -20 }]);
+    expect(sug('photosynthesis', 'T4', null).lines).toEqual([{ tribeId: 'T4', seeds: -50 }]);
     expect(sug('Good Soil (+5%)', 'T2', null).lines).toEqual([{ tribeId: 'T2', seeds: 6 }]);
   });
 });
@@ -185,17 +187,17 @@ describe('suggestResponse', () => {
 
 describe('fruit cards', () => {
   it('offers the fruits each side holds', () => {
-    expect(fruitOptions('Thorn Trap', 'T2', 'T1', FRUIT)).toEqual({ take: ['grape', 'apple'], give: [] });
-    expect(fruitOptions('Fruitful Exchange', 'T1', 'T4', FRUIT)).toEqual({ take: ['watermelon'], give: ['grape', 'apple'] });
+    expect(fruitOptions('Thorn Trap', 'T2', 'T1', FRUIT)).toEqual({ take: ['peach', 'strawberry'], give: [] });
+    expect(fruitOptions('Fruitful Exchange', 'T1', 'T4', FRUIT)).toEqual({ take: ['orange'], give: ['peach', 'strawberry'] });
     expect(fruitOptions('Fruitful Exchange', 'T1', null, FRUIT)).toEqual({ take: [], give: [] });
     expect(fruitOptions('Storms', 'T1', null, FRUIT)).toEqual({ take: [], give: [] });
   });
 
   it('picks the only option, or the tapped one if offered', () => {
-    expect(chosenFruit(['apple'], null)).toBe('apple');
-    expect(chosenFruit(['grape', 'apple'], null)).toBeNull();
-    expect(chosenFruit(['grape', 'apple'], 'apple')).toBe('apple');
-    expect(chosenFruit(['grape'], 'apple')).toBe('grape');
+    expect(chosenFruit(['strawberry'], null)).toBe('strawberry');
+    expect(chosenFruit(['peach', 'strawberry'], null)).toBeNull();
+    expect(chosenFruit(['peach', 'strawberry'], 'strawberry')).toBe('strawberry');
+    expect(chosenFruit(['peach'], 'strawberry')).toBe('peach');
   });
 
   it('says why a fruit card cannot be sent', () => {
@@ -206,47 +208,47 @@ describe('fruit cards', () => {
     expect(block('Fruitful Exchange', 'T3', 'T1')).toBe('Firm Foundation has no fruit to give. This play cannot be sent.');
     expect(block('Thorn Trap', 'T1', 'T4')).toBeNull();
     expect(block('Thorn Trap', 'T1', null)).toBeNull();
-    expect(block('Photosynthesis', 'T2', null, { ...TOTALS, T2: 19 })).toBe(
-      'Spiritual Fervour needs at least 20 seeds for Photosynthesis. This play cannot be sent.',
+    expect(block('Photosynthesis', 'T2', null, { ...TOTALS, T2: 49 })).toBe(
+      'Spiritual Fervour needs at least 50 seeds for Photosynthesis. This play cannot be sent.',
     );
-    expect(block('Photosynthesis', 'T2', null, { ...TOTALS, T2: 20 })).toBeNull();
+    expect(block('Photosynthesis', 'T2', null, { ...TOTALS, T2: 50 })).toBeNull();
   });
 
   it('finds a fruit a tribe would lose but does not hold', () => {
-    expect(missingFruit([{ tribeId: 'T2', fruit: 'apple', delta: -1 }], FRUIT)).toBeNull();
-    expect(missingFruit([{ tribeId: 'T2', fruit: 'grape', delta: -1 }], FRUIT)).toEqual({ tribeId: 'T2', fruit: 'grape', delta: -1 });
+    expect(missingFruit([{ tribeId: 'T2', fruit: 'strawberry', delta: -1 }], FRUIT)).toBeNull();
+    expect(missingFruit([{ tribeId: 'T2', fruit: 'peach', delta: -1 }], FRUIT)).toEqual({ tribeId: 'T2', fruit: 'peach', delta: -1 });
     expect(
-      missingFruit([{ tribeId: 'T2', fruit: 'apple', delta: -1 }, { tribeId: 'T2', fruit: 'apple', delta: -1 }], FRUIT),
-    ).toEqual({ tribeId: 'T2', fruit: 'apple', delta: -2 });
+      missingFruit([{ tribeId: 'T2', fruit: 'strawberry', delta: -1 }, { tribeId: 'T2', fruit: 'strawberry', delta: -1 }], FRUIT),
+    ).toEqual({ tribeId: 'T2', fruit: 'strawberry', delta: -2 });
   });
 
   it('puts a fruit on the tribe seed row, else its own row', () => {
     expect(
-      toEffects([{ tribeId: 'T2', seeds: -20, suggestedSeeds: -20 }], [{ tribeId: 'T2', fruit: 'grape', delta: 1 }]),
-    ).toEqual([{ tribeId: 'T2', seeds: -20, suggestedSeeds: -20, fruit: 'grape', fruitDelta: 1 }]);
-    expect(toEffects([], [{ tribeId: 'T1', fruit: 'apple', delta: -1 }, { tribeId: 'T2', fruit: 'apple', delta: 1 }])).toEqual([
-      { tribeId: 'T1', seeds: 0, suggestedSeeds: 0, fruit: 'apple', fruitDelta: -1 },
-      { tribeId: 'T2', seeds: 0, suggestedSeeds: 0, fruit: 'apple', fruitDelta: 1 },
+      toEffects([{ tribeId: 'T2', seeds: -20, suggestedSeeds: -20 }], [{ tribeId: 'T2', fruit: 'peach', delta: 1 }]),
+    ).toEqual([{ tribeId: 'T2', seeds: -20, suggestedSeeds: -20, fruit: 'peach', fruitDelta: 1 }]);
+    expect(toEffects([], [{ tribeId: 'T1', fruit: 'strawberry', delta: -1 }, { tribeId: 'T2', fruit: 'strawberry', delta: 1 }])).toEqual([
+      { tribeId: 'T1', seeds: 0, suggestedSeeds: 0, fruit: 'strawberry', fruitDelta: -1 },
+      { tribeId: 'T2', seeds: 0, suggestedSeeds: 0, fruit: 'strawberry', fruitDelta: 1 },
     ]);
   });
 
   it('Shield of Faith gives a stolen fruit back; Reap passes the theft on', () => {
     const thorn = play({ tribeId: 'T2', card: 'Thorn Trap', round: 1, targetTribeId: 'T1',
       effects: [
-        { tribeId: 'T1', seeds: 0, suggestedSeeds: 0, fruit: 'apple', fruitDelta: -1 },
-        { tribeId: 'T2', seeds: 0, suggestedSeeds: 0, fruit: 'apple', fruitDelta: 1 },
+        { tribeId: 'T1', seeds: 0, suggestedSeeds: 0, fruit: 'strawberry', fruitDelta: -1 },
+        { tribeId: 'T2', seeds: 0, suggestedSeeds: 0, fruit: 'strawberry', fruitDelta: 1 },
       ] });
     expect(suggestResponse('Shield of Faith', thorn, 'T1', null)).toEqual({
       lines: [],
       rule: 'block_attack',
       fruits: [
-        { tribeId: 'T1', fruit: 'apple', delta: 1 },
-        { tribeId: 'T2', fruit: 'apple', delta: -1 },
+        { tribeId: 'T1', fruit: 'strawberry', delta: 1 },
+        { tribeId: 'T2', fruit: 'strawberry', delta: -1 },
       ],
     });
     expect(suggestResponse('Reap What You Sow', thorn, 'T1', 'T4').fruits).toEqual([
-      { tribeId: 'T1', fruit: 'apple', delta: 1 },
-      { tribeId: 'T4', fruit: 'apple', delta: -1 },
+      { tribeId: 'T1', fruit: 'strawberry', delta: 1 },
+      { tribeId: 'T4', fruit: 'strawberry', delta: -1 },
     ]);
   });
 });

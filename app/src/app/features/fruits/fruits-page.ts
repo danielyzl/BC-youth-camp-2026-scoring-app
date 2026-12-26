@@ -80,11 +80,11 @@ export class FruitsPage {
   protected readonly kind = signal<Kind>(this.saved?.kind ?? 'one');
 
   // ---- One award ----
-  /** Games that can give fruit: games and stations (not the race parent), and the finale. */
+  /** Games that can give fruit: the scorable games (as on Scores: no race container or stations), and the finale. */
   protected readonly games = computed(() =>
     this.store
       .games()
-      .filter((g) => (g.category === 'game' && g.rowType !== 'container') || g.category === 'finale')
+      .filter((g) => (g.category === 'game' && g.rowType === 'item' && !g.parentId) || g.category === 'finale')
       .sort((a, b) => a.day - b.day || a.sort - b.sort),
   );
   protected readonly gameId = linkedSignal(() => {
@@ -114,7 +114,7 @@ export class FruitsPage {
     const t = this.standings.standings()?.tribes.find((x) => x.tribeId === id);
     if (!id || !rates || !t) return 'Choose a tribe and a fruit to see the effect on its total.';
     if (!fruit) return `${t.name}: ${t.subtotal} seeds before the fruit bonus, fruit bonus +${t.fruitBonus}.`;
-    const counts = { grape: t.grapes, apple: t.apples, watermelon: t.watermelons };
+    const counts = { peach: t.peaches, strawberry: t.strawberries, orange: t.oranges };
     return oneAwardPreview(t.name, t.subtotal, t.finale, counts, fruit, this.count(), rates);
   });
 
@@ -252,7 +252,7 @@ export class FruitsPage {
     this.resetDay4();
   }
 
-  /** One awardFruits call: 1st a grape, 2nd an apple, 3rd a watermelon, the category in the note. */
+  /** One awardFruits call: 1st a peach, 2nd a strawberry, 3rd an orange, the category in the note. */
   async awardDay4(): Promise<void> {
     if (this.d4Problem() || this.d4Busy()) return;
     const gameId = this.day4GameId();

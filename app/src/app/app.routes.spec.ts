@@ -58,12 +58,12 @@ describe('routes on the mock adapter', () => {
       user: { username: 'grace', displayName: 'Grace' },
     });
     expect(await textOf('/scores', 'Spiritual Fervour')).toContain('Adjust points');
-    expect(await textOf('/fruits', 'Grape')).toContain('+5%');
+    expect(await textOf('/fruits', 'Peach')).toContain('+5%');
     expect(await textOf('/cards', 'Fruitful Exchange')).toContain('Not yet this round');
-    expect(await textOf('/tally', 'Firm Foundation')).toContain('449');
+    expect(await textOf('/tally', 'Firm Foundation')).toContain('523');
     expect(await textOf('/games', 'Coming soon')).toContain('Coming soon');
     const board = await textOf('/board', 'Just in');
-    expect(board).toContain('529');
+    expect(board).toContain('585');
     expect(board).toContain('Live off');
   }, 20_000);
 });

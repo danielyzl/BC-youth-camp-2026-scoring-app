@@ -154,7 +154,7 @@ export class CardsPage {
     Object.fromEntries(
       (this.standingsStore.standings()?.tribes ?? []).map((t) => [
         t.tribeId,
-        { grape: t.grapes, apple: t.apples, watermelon: t.watermelons },
+        { peach: t.peaches, strawberry: t.strawberries, orange: t.oranges },
       ]),
     ),
   );
@@ -251,7 +251,7 @@ export class CardsPage {
           ? `Gives back ${s.percent}% of the ${s.base} seeds ${who} lost to attacks today.`
           : `${who} has lost no seeds to attacks today, so nothing comes back. Check the numbers.`;
       case 'seeds_to_fruit':
-        return `Turns ${Math.abs(s.lines[0]?.seeds ?? 0)} seeds into 1 ${s.fruits?.[0]?.fruit ?? 'grape'}.`;
+        return `Turns ${Math.abs(s.lines[0]?.seeds ?? 0)} seeds into 1 ${s.fruits?.[0]?.fruit ?? 'peach'}.`;
       case 'cut_percent':
         return `Takes ${s.percent}% of the ${s.base ?? 0} seeds ${target} earned today. Check the numbers.`;
       case 'fruit_steal':
@@ -501,7 +501,7 @@ export class CardsPage {
     return cardIdOf(this.card() ?? '') === 'thorn';
   }
 
-  /** "Apple (+3%)", "Living Water holds 2". */
+  /** "Strawberry (+3%)", "Living Water holds 2". */
   private fruitTiles(fruits: readonly Fruit[], holder: string | null): ChoiceOption[] {
     const rates = this.store.fruitRates();
     const held = holder ? this.fruitByTribe()[holder] : undefined;

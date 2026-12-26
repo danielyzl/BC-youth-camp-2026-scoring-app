@@ -76,7 +76,7 @@ export class CardOverlay implements OnDestroy {
   protected readonly seedLine = computed(() => {
     const s = this.queue.current();
     if (!s) return '';
-    // "Living Water +20 seeds, Firm Foundation −20 seeds"; fruit cards add "Mighty Wind +1 apple".
+    // "Living Water +20 seeds, Firm Foundation −20 seeds"; fruit cards add "Mighty Wind +1 strawberry".
     const parts = [
       ...s.play.effects.filter((e) => e.seeds !== 0).map((e) => `${this.name(e.tribeId)} ${signedSeeds(e.seeds)} seeds`),
       ...s.play.effects

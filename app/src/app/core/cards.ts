@@ -19,6 +19,8 @@ export interface CardJson {
 const CARDS = cardsJson as CardJson[];
 const BY_NAME = new Map(CARDS.map((c) => [c.name, c]));
 const BY_ID = new Map(CARDS.map((c) => [c.id, c]));
+/** By name without its tag: "Rains of Blessings (+50)" and "Rains of Blessings" are the same card. */
+const BY_BASE = new Map(CARDS.map((c) => [baseName(c.name), c]));
 
 /** A plain card outline for a card with no art. */
 export const FALLBACK_ICON = 'M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z';
@@ -34,7 +36,7 @@ export const DEFENSIVE_CARD_IDS: readonly string[] = ['shield', 'reap'];
  * Unknown cards give the name back unchanged.
  */
 export function cardIdOf(card: string): string {
-  return (BY_NAME.get(card) ?? BY_NAME.get(baseName(card)))?.id ?? card;
+  return (BY_NAME.get(card) ?? BY_BASE.get(baseName(card)))?.id ?? card;
 }
 
 /** "Good Soil (+5%)" -> "Good Soil": the backend's card list writes the tag after some names. */
@@ -48,7 +50,7 @@ export function isDefensive(card: string): boolean {
 
 /** Placeholder art and corner tag for a card (by name or id). */
 export function cardArt(card: string): CardJson | undefined {
-  return BY_NAME.get(card) ?? BY_ID.get(card) ?? BY_NAME.get(baseName(card));
+  return BY_NAME.get(card) ?? BY_ID.get(card) ?? BY_BASE.get(baseName(card));
 }
 
 export function cardIcon(card: string): string {

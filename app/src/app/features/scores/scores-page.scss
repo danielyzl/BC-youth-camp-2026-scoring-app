@@ -54,53 +54,6 @@ select {
   color: var(--hint);
 }
 
-// Amazing Race station strip and sums.
-.race {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.race-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-}
-.race-head h2 {
-  margin: 0;
-  font-size: 17px;
-  font-weight: 800;
-}
-.stations {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 8px;
-}
-.stations button {
-  height: 48px;
-  border-radius: 12px;
-  font-size: 17px;
-  font-weight: 800;
-  border: 1.5px solid var(--dashed);
-  background: var(--surface);
-  color: var(--ink);
-}
-.stations button.done {
-  border-color: var(--divider);
-  background: var(--track);
-  color: var(--muted);
-}
-.stations button[aria-pressed='true'] {
-  border: 3px solid var(--ink);
-  background: var(--ink);
-  color: var(--on-dark);
-}
-.race-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px 12px;
-}
-
 // Seed rows: same fixed order as the tiles.
 .rows {
   display: flex;
@@ -167,7 +120,7 @@ select {
   background: transparent;
 }
 
-// Tribe totals (group mode) and race sums.
+// Tribe totals (group mode).
 .sums {
   display: flex;
   flex-direction: column;

@@ -115,11 +115,11 @@ describe('ApiService', () => {
 
   it('sends fruit awards as one list', async () => {
     await TestBed.inject(ApiService).awardFruits(
-      { gameId: 'D4_FINALE', awards: [{ tribeId: 'T1', fruit: 'grape', count: 1 }], note: 'Cheers & Energy' },
+      { gameId: 'D4_FINALE', awards: [{ tribeId: 'T1', fruit: 'peach', count: 1 }], note: 'Cheers & Energy' },
       'r5',
     );
     expect(sent[0]).toEqual({
-      action: 'awardFruits', gameId: 'D4_FINALE', awards: [{ tribeId: 'T1', fruit: 'grape', count: 1 }],
+      action: 'awardFruits', gameId: 'D4_FINALE', awards: [{ tribeId: 'T1', fruit: 'peach', count: 1 }],
       note: 'Cheers & Energy', requestId: 'r5', token: 'tok',
     });
   });
