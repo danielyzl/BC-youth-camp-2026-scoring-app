@@ -7,7 +7,7 @@ import { API_ADAPTER } from './core/api/api-adapter';
 import { ApiService } from './core/api/api.service';
 import { MockApiAdapter } from './core/api/mock-api.adapter';
 import { routes } from './app.routes';
-import { PHOTOSYNTHESIS_COST } from './domain/card-play';
+import { DEFAULT_CARD_VALUES } from './domain/card-play';
 
 /**
  * Smoke test on the mock adapter, through the real screens:
@@ -147,17 +147,17 @@ describe('smoke: v1.1 flows on the mock', () => {
     await tap('Send this play');
     await untilText('Sent: Mighty Wind played Photosynthesis.');
     await untilText('2 of 4 tribes have played');
-    // 50 seeds for an orange: the fruit count and the bonus change.
+    // 25 seeds for a peach (the default; the mock's cards have no amounts): the fruit count and the bonus change.
     let mw = await tribe('T4');
-    expect(mw.oranges).toBe(before.oranges + 1);
-    expect(mw.subtotal).toBe(before.subtotal - PHOTOSYNTHESIS_COST);
+    expect(mw.peaches).toBe(before.peaches + 1);
+    expect(mw.subtotal).toBe(before.subtotal - DEFAULT_CARD_VALUES.photosynthesis);
     expect(mw.fruitBonus).not.toBe(before.fruitBonus);
     await tap('Undo last play');
     await untilText('Undone: the last play.');
     await untilText('1 of 4 tribes have played');
     mw = await tribe('T4');
     expect(mw.cards).toBe(0);
-    expect(mw.oranges).toBe(before.oranges);
+    expect(mw.peaches).toBe(before.peaches);
 
     // Thorn Trap: Firm Foundation only holds peaches, so the peach is chosen without a tap.
     await tap('Mighty Wind', q('section.top'));

@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { environment } from '../../../environments/environment';
 import { computeTotals } from '../../domain/totals';
 import { competitionRanks } from '../../domain/placings';
-import { FRUITS, suggestEffects, toEffects } from '../../domain/card-play';
+import { FRUITS, cardValuesFrom, suggestEffects, toEffects } from '../../domain/card-play';
 import { FRUIT_PLURALS } from '../../domain/fruits';
 import {
   ACTIONS,
@@ -132,7 +132,7 @@ export class MockApiAdapter implements ApiAdapter {
     const fruit = Object.fromEntries(rows.map((t) => [t.tribeId, this.fruitCounts(t.tribeId)]));
     const def = this.state.cards.find((d) => d.card === card);
     const needsTarget = def?.targetType === 'pick' || def?.targetType === 'other';
-    const sug = suggestEffects(card, tribeId, needsTarget ? target : null, totals, today, fruit);
+    const sug = suggestEffects(card, tribeId, needsTarget ? target : null, totals, today, fruit, [], {}, cardValuesFrom(this.state.cards));
     const effects = toEffects(sug.lines.map((l) => ({ ...l, suggestedSeeds: l.seeds })), sug.fruits);
     const play = this.playCard({ tribeId, card, targetTribeId: needsTarget ? target : undefined, effects }, 'demo');
     this.save();

@@ -68,11 +68,11 @@ function build() {
   add('Standings', H('tribe_id,tribe,games,daily,cards,adjustments,subtotal,peaches,strawberries,oranges,multiplier,fruit_bonus,finale,total,rank,sort_key'), [['T1'], ['T2'], ['T3'], ['T4']].map(r => r.concat(new Array(15).fill(''))));
   add('Presets', H('game_id,mode,place,seeds'));
   add('Ledger', H('entry_id,timestamp,day,category,game_id,batch_id,tribe_id,group_id,seeds,fruit,fruit_count,status,entered_by,note,suggested_seeds,supersedes'));
-  const defs = [['Living Waters', 'power', 'none', 'end_of_day', 'Restore 50%', 'n', 'livingwater', 'ok'], ['Photosynthesis', 'power', 'none', 'end_of_day', 'Convert 20 seeds into 1 fruit.', 'n', 'photosynthesis', 'ok'],
-    ['Shield of Faith', 'power', 'none', 'reactive', 'Block any one attack.', 'n', 'shield', 'ok'], ['Reap What You Sow', 'power', 'other', 'reactive', 'Another team receives the same attack you received.', 'n', 'reap', 'ok'],
-    ['Bird Is Hungry', 'attack', 'other', 'attack', 'Steal 5%', 'n', 'bird', 'ok'], ['Thorn Trap', 'attack', 'other', 'attack', 'Steal 1 fruit', 'n', 'thorn', 'ok'],
-    ['Fruitful Exchange', 'attack', 'other', 'attack', 'Exchange 1 fruit', 'n', 'fruitful', 'ok'], ['Storms', 'attack', 'all', 'attack', 'All give 15', 'n', 'storms', 'ok'], ['Rains of Blessings (+8)', 'power', 'pick', 'end_of_day', 'Pick a team', 'n', 'rains', 'ok']];
-  add('CardDefs', H('card,kind,target_type,timing,effect_text,notes,card_id,wording'), defs);
+  const defs = [['Living Waters', 'power', 'none', 'end_of_day', 'Restore all', 'n', 'livingwater', 'ok', 100, ''], ['Photosynthesis', 'power', 'none', 'end_of_day', 'Convert 25 seeds into 1 peach.', 'n', 'photosynthesis', 'ok', 25, 'Peach'],
+    ['Shield of Faith', 'power', 'none', 'reactive', 'Block any one attack.', 'n', 'shield', 'ok', '', ''], ['Reap What You Sow', 'power', 'other', 'reactive', 'Another team receives the same attack you received.', 'n', 'reap', 'ok', '', ''],
+    ['Bird Is Hungry', 'attack', 'other', 'attack', 'Steal 5%', 'n', 'bird', 'ok', 5, ''], ['Thorn Trap', 'attack', 'other', 'attack', 'Steal 1 fruit', 'n', 'thorn', 'ok', '', ''],
+    ['Fruitful Exchange', 'attack', 'other', 'attack', 'Exchange 1 fruit', 'n', 'fruitful', 'ok', '', ''], ['Storms', 'attack', 'all', 'attack', 'All give 20', 'n', 'storms', 'ok', 'twenty', ''], ['Rains of Blessings (+50)', 'power', 'pick', 'end_of_day', 'Pick a team', 'n', 'rains', 'ok', '50', 'grape']];
+  add('CardDefs', H('card,kind,target_type,timing,effect_text,notes,card_id,wording,amount,fruit'), defs);
   add('CardPlays', H('play_id,round,timestamp,day,tribe_id,card,target_tribe_id,status,entered_by,responds_to_play_id'));
   add('CardDays', H('day,current_round,set_by,set_at'), [[1, 1, '', ''], [2, 1, '', ''], [3, 1, '', ''], [4, 1, '', '']]);
   add('Events', H('event_id,at,by,type,label,ref_id,play_json'));

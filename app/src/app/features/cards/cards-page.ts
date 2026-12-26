@@ -12,6 +12,7 @@ import {
   FruitCounts,
   Suggestion,
   chosenFruit,
+  cardValuesFrom,
   fruitBlockMessage,
   fruitChange,
   fruitOptions,
@@ -130,6 +131,8 @@ export class CardsPage {
   });
 
   private readonly defs = this.store.cardDefs;
+  /** Card amounts from the Sheet (CardDefs amount and fruit), with the app's defaults for blank cells. */
+  private readonly cardValues = computed(() => cardValuesFrom(this.defs()));
   protected readonly def = computed<CardDef | undefined>(() => this.defs().find((d) => d.card === this.card()));
   protected readonly responding = computed(() => !!this.card() && isDefensive(this.card() as string));
   protected readonly needsTarget = computed(() => {
@@ -174,10 +177,17 @@ export class CardsPage {
       const original = this.plays().find((p) => p.playId === this.respTo());
       return original ? suggestResponse(card, original, this.who(), target) : { lines: [], rule: 'recorded_only' };
     }
-    return suggestEffects(card, this.who(), target, this.totals(), this.todaySeeds(), this.fruitByTribe(), this.plays(), {
-      take: this.takePicked(),
-      give: this.givePicked(),
-    });
+    return suggestEffects(
+      card,
+      this.who(),
+      target,
+      this.totals(),
+      this.todaySeeds(),
+      this.fruitByTribe(),
+      this.plays(),
+      { take: this.takePicked(), give: this.givePicked() },
+      this.cardValues(),
+    );
   });
 
   /** Why the play cannot be sent (a fruit that does not exist, too few seeds), shown in red; or ''. */
@@ -185,7 +195,7 @@ export class CardsPage {
     const card = this.card();
     if (!card) return '';
     const name = (id: string) => this.store.tribeName(id);
-    const msg = fruitBlockMessage(card, this.who(), this.targetOrNull(), this.fruitByTribe(), this.totals(), name);
+    const msg = fruitBlockMessage(card, this.who(), this.targetOrNull(), this.fruitByTribe(), this.totals(), name, this.cardValues());
     if (msg) return msg;
     const missing = missingFruit(this.suggestion()?.fruits ?? [], this.fruitByTribe());
     return missing ? `${name(missing.tribeId)} has no ${missing.fruit} to lose. This play cannot be sent.` : '';
@@ -251,7 +261,7 @@ export class CardsPage {
           ? `Gives back ${s.percent}% of the ${s.base} seeds ${who} lost to attacks today.`
           : `${who} has lost no seeds to attacks today, so nothing comes back. Check the numbers.`;
       case 'seeds_to_fruit':
-        return `Turns ${Math.abs(s.lines[0]?.seeds ?? 0)} seeds into 1 ${s.fruits?.[0]?.fruit ?? 'orange'}.`;
+        return `Turns ${Math.abs(s.lines[0]?.seeds ?? 0)} seeds into 1 ${s.fruits?.[0]?.fruit ?? 'fruit'}.`;
       case 'cut_percent':
         return `Takes ${s.percent}% of the ${s.base ?? 0} seeds ${target} earned today. Check the numbers.`;
       case 'fruit_steal':

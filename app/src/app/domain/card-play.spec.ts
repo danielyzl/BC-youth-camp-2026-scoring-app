@@ -4,6 +4,8 @@ import {
   FruitCounts,
   FruitPicks,
   chosenFruit,
+  DEFAULT_CARD_VALUES,
+  cardValuesFrom,
   fruitBlockMessage,
   fruitOptions,
   missingFruit,
@@ -61,12 +63,12 @@ describe('suggestEffects', () => {
     });
   });
 
-  it('Storms takes 30 from each other tribe for the player', () => {
+  it('Storms takes 20 from each other tribe for the player', () => {
     expect(sug('Storms', 'T3', null).lines).toEqual([
-      { tribeId: 'T3', seeds: 90 },
-      { tribeId: 'T1', seeds: -30 },
-      { tribeId: 'T2', seeds: -30 },
-      { tribeId: 'T4', seeds: -30 },
+      { tribeId: 'T3', seeds: 60 },
+      { tribeId: 'T1', seeds: -20 },
+      { tribeId: 'T2', seeds: -20 },
+      { tribeId: 'T4', seeds: -20 },
     ]);
   });
 
@@ -86,7 +88,7 @@ describe('suggestEffects', () => {
     expect(sug('Best Soil', 'T4', null).lines).toEqual([{ tribeId: 'T4', seeds: 0 }]);
   });
 
-  it('Living Waters gives back half of what attacks took today', () => {
+  it('Living Waters gives back all that attacks took today', () => {
     const today = [
       play({ tribeId: 'T2', card: 'Bird Is Hungry', round: 1, targetTribeId: 'T1',
         effects: [{ tribeId: 'T2', seeds: 25, suggestedSeeds: 25 }, { tribeId: 'T1', seeds: -25, suggestedSeeds: -25 }] }),
@@ -99,22 +101,41 @@ describe('suggestEffects', () => {
     ];
     expect(seedsLostToAttacks(today, 'T1')).toBe(40);
     expect(sug('Living Waters', 'T1', null, today)).toEqual({
-      lines: [{ tribeId: 'T1', seeds: 20 }],
+      lines: [{ tribeId: 'T1', seeds: 40 }],
       rule: 'restore_lost',
-      percent: 50,
+      percent: 100,
       base: 40,
     });
     expect(sug('Living Waters', 'T4', null, today).lines).toEqual([{ tribeId: 'T4', seeds: 0 }]);
   });
 
-  it('Photosynthesis turns 50 seeds into 1 orange', () => {
+  it('Photosynthesis turns 25 seeds into 1 peach', () => {
     const s = sug('Photosynthesis', 'T2', null);
-    expect(s.lines).toEqual([{ tribeId: 'T2', seeds: -50 }]);
-    expect(s.fruits).toEqual([{ tribeId: 'T2', fruit: 'orange', delta: 1 }]);
+    expect(s.lines).toEqual([{ tribeId: 'T2', seeds: -25 }]);
+    expect(s.fruits).toEqual([{ tribeId: 'T2', fruit: 'peach', delta: 1 }]);
   });
 
-  it('Small Wither takes 10% of what the target earned today, to nobody', () => {
-    expect(sug('Small Wither', 'T2', 'T1').lines).toEqual([{ tribeId: 'T1', seeds: -20 }]);
+  it('Small Wither takes 15% of what the target earned today, to nobody', () => {
+    expect(sug('Small Wither', 'T2', 'T1').lines).toEqual([{ tribeId: 'T1', seeds: -30 }]);
+  });
+
+  it('uses the Sheet card values when given, the defaults for blank or wrong cells', () => {
+    const v = cardValuesFrom([
+      { cardId: 'storms', amount: 25 },
+      { cardId: 'photosynthesis', amount: 40, fruit: 'strawberry' },
+      { cardId: 'wither', amount: null },
+      { cardId: 'livingwater', amount: -5 },
+      { cardId: 'shield', amount: 99 },
+    ]);
+    expect(v).toEqual({ ...DEFAULT_CARD_VALUES, storms: 25, photosynthesis: 40, photosynthesisFruit: 'strawberry' });
+    expect(cardValuesFrom(undefined)).toEqual(DEFAULT_CARD_VALUES);
+    expect(cardValuesFrom([{ cardId: 'photosynthesis', fruit: 'grape' }]).photosynthesisFruit).toBe('peach');
+    const s = suggestEffects('Storms', 'T3', null, TOTALS, TODAY, FRUIT, [], {}, v);
+    expect(s.lines[0]).toEqual({ tribeId: 'T3', seeds: 75 });
+    expect(suggestEffects('Photosynthesis', 'T2', null, TOTALS, TODAY, FRUIT, [], {}, v).fruits).toEqual([
+      { tribeId: 'T2', fruit: 'strawberry', delta: 1 },
+    ]);
+    expect(fruitBlockMessage('Photosynthesis', 'T2', null, FRUIT, { ...TOTALS, T2: 39 }, nameOf, v)).toContain('at least 40 seeds');
   });
 
   it('Thorn Trap moves the chosen fruit from the target to the player, no seeds', () => {
@@ -148,7 +169,7 @@ describe('suggestEffects', () => {
   });
 
   it('accepts card ids, and names with the tag after them', () => {
-    expect(sug('photosynthesis', 'T4', null).lines).toEqual([{ tribeId: 'T4', seeds: -50 }]);
+    expect(sug('photosynthesis', 'T4', null).lines).toEqual([{ tribeId: 'T4', seeds: -25 }]);
     expect(sug('Good Soil (+5%)', 'T2', null).lines).toEqual([{ tribeId: 'T2', seeds: 6 }]);
   });
 });
@@ -208,10 +229,10 @@ describe('fruit cards', () => {
     expect(block('Fruitful Exchange', 'T3', 'T1')).toBe('Firm Foundation has no fruit to give. This play cannot be sent.');
     expect(block('Thorn Trap', 'T1', 'T4')).toBeNull();
     expect(block('Thorn Trap', 'T1', null)).toBeNull();
-    expect(block('Photosynthesis', 'T2', null, { ...TOTALS, T2: 49 })).toBe(
-      'Spiritual Fervour needs at least 50 seeds for Photosynthesis. This play cannot be sent.',
+    expect(block('Photosynthesis', 'T2', null, { ...TOTALS, T2: 24 })).toBe(
+      'Spiritual Fervour needs at least 25 seeds for Photosynthesis. This play cannot be sent.',
     );
-    expect(block('Photosynthesis', 'T2', null, { ...TOTALS, T2: 50 })).toBeNull();
+    expect(block('Photosynthesis', 'T2', null, { ...TOTALS, T2: 25 })).toBeNull();
   });
 
   it('finds a fruit a tribe would lose but does not hold', () => {

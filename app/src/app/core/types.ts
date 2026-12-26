@@ -169,6 +169,11 @@ export interface CardDef {
   effectText: string;
   note: string;
   wording: CardWording;
+  /** CardDefs `amount`: the card's number (a percentage for Bird, Soil, Living Waters and Small Wither; seeds for
+   * Storms, Rains and Photosynthesis). Null when blank or not a number; the app then uses its default. */
+  amount?: number | null;
+  /** CardDefs `fruit`: the fruit Photosynthesis gives. Null when blank or not a fruit. */
+  fruit?: Fruit | null;
 }
 
 export interface Config {

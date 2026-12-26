@@ -646,6 +646,18 @@ function totalsOf_(r) {
 // ---------------------------------------------------------------------------
 // Read actions
 // ---------------------------------------------------------------------------
+/** CardDefs `amount` (optional column at the end): a number of 0 or more, else null (the app uses its default). */
+function cardAmount_(v) {
+  if (v === '' || v === null || v === undefined) return null;
+  var n = Number(v);
+  return isFinite(n) && n >= 0 ? n : null;
+}
+/** CardDefs `fruit` (optional column at the end): peach, strawberry or orange, else null. */
+function cardFruit_(v) {
+  var f = String(v === null || v === undefined ? '' : v).trim().toLowerCase();
+  return FRUITS.indexOf(f) >= 0 ? f : null;
+}
+
 function getConfig_(req, user) {
   var cache = CacheService.getScriptCache();
   var c = cache.get('cfg');
@@ -657,7 +669,8 @@ function getConfig_(req, user) {
     var cards = table_('CardDefs').rows.map(function (r) {
       return {
         cardId: String(r.card_id), card: String(r.card), kind: String(r.kind), targetType: String(r.target_type),
-        timing: String(r.timing), effectText: String(r.effect_text), note: String(r.notes || ''), wording: String(r.wording || 'ok')
+        timing: String(r.timing), effectText: String(r.effect_text), note: String(r.notes || ''), wording: String(r.wording || 'ok'),
+        amount: cardAmount_(r.amount), fruit: cardFruit_(r.fruit)
       };
     });
     var presets = table_('Presets').rows.map(function (r) {
