@@ -304,6 +304,8 @@ export interface ActivityEntry {
   refId: string;
   /** Camp day of the entry, when the server sends one. */
   day?: number;
+  /** Awards and fruit awards: the game they were for. */
+  gameId?: string;
   /** Adjustments: the tribe, the signed amount and the reason. Fruit: the first tribe. */
   tribeId?: TribeId;
   delta?: number;

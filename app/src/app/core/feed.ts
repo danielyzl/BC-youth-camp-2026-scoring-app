@@ -17,6 +17,7 @@ export function toActivity(events: readonly FeedEvent[]): ActivityEntry[] {
     const entry: ActivityEntry = { eventId: e.eventId, type: e.type, at: e.at, by: e.by, label: e.label, refId };
     if (typeof e.day === 'number') entry.day = e.day;
     if (e.voided) entry.voided = true;
+    if ((e.type === 'award' || e.type === 'fruit') && typeof d['gameId'] === 'string') entry.gameId = d['gameId'];
     if (e.type === 'adjustment') {
       if (typeof d['tribeId'] === 'string') entry.tribeId = d['tribeId'];
       if (typeof d['delta'] === 'number') entry.delta = d['delta'];
