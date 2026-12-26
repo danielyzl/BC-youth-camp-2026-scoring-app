@@ -15,9 +15,9 @@
             <button type="button" class="row" [attr.aria-expanded]="open() === t.tribeId"
               [attr.aria-controls]="'breakdown-' + t.tribeId" (click)="toggle(t.tribeId)">
               <span class="line">
-                <span class="place">{{ ordinal(t.rank) }}@if (t.tied) {<small>tied</small>}</span>
-                <span class="name">{{ t.name }}<small>{{ fruit(t) }}</small></span>
-                <span class="total">{{ t.total }}</span>
+                <span class="name">{{ t.name }}<app-fruit-chips class="fruits" [tribe]="t" /></span>
+                <span class="figure seeds"><small>Seeds</small>{{ t.subtotal }}</span>
+                <span class="figure total"><small>Total</small>{{ t.total }}</span>
               </span>
               <span class="track"><span class="fill" [style.background]="t.tribeId | tribeColor" [style.width.%]="t.pct"></span></span>
             </button>

@@ -54,6 +54,8 @@ const TARGET_TEXT: Record<TargetType, string> = {
       border: 3px solid var(--hint);
       border-radius: 16px;
       background: var(--surface);
+      /* Its own text colour: on the Board overlay the page text is white, which hid the card name. */
+      color: var(--ink);
       overflow: hidden;
       display: flex;
       flex-direction: column;

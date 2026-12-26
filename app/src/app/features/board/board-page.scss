@@ -40,14 +40,6 @@ h1 {
   gap: 12px;
   margin-bottom: 8px;
 }
-.rank {
-  width: 44px;
-  display: flex;
-  flex-direction: column;
-  font-size: 34px;
-  line-height: 1;
-  font-weight: 800;
-}
 small {
   font-size: 13px;
   font-weight: 600;
@@ -63,28 +55,7 @@ small {
   font-weight: 800;
 }
 .fruits {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
   font-size: 16px;
-  font-weight: 700;
-}
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-}
-.chip b {
-  font-weight: 800;
-}
-.chip.none {
-  opacity: 0.35;
-  filter: grayscale(1);
-}
-.bonus {
-  font-size: 14px;
-  color: var(--hint);
 }
 .figure {
   display: flex;
@@ -92,6 +63,12 @@ small {
   align-items: flex-end;
   font-weight: 800;
   letter-spacing: -0.03em;
+}
+/* Figure columns as wide as the longest figure on the Board (--figure-ch digits), so they line up row to row. */
+.seeds,
+.total {
+  min-width: calc(var(--figure-ch, 3) * 1ch);
+  font-variant-numeric: tabular-nums;
 }
 .figure small {
   letter-spacing: 0;
@@ -106,9 +83,46 @@ small {
   font-size: 44px;
   line-height: 0.95;
 }
+/* Bar track: the bar, and while it moves, a faded strip over the part that changed. */
+.track {
+  position: relative;
+}
 .bar {
+  position: relative;
   height: 22px;
   border-radius: 0 11px 11px 0;
+  transition: width 1.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.ghost {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 0 999px 999px 0;
+  opacity: 0;
+  animation: ghost-down 2s ease forwards;
+}
+/* Gain: the strip shows the new length first, the bar grows into it, then the strip goes. */
+.ghost.up {
+  animation-name: ghost-up;
+}
+@keyframes ghost-up {
+  0% { opacity: 0; }
+  10% { opacity: 0.35; }
+  75% { opacity: 0.35; }
+  100% { opacity: 0; }
+}
+/* Loss: the strip holds the old length while the bar shrinks, then fades. */
+@keyframes ghost-down {
+  0% { opacity: 0.35; }
+  60% { opacity: 0.35; }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bar {
+    transition: none;
+  }
+  .ghost {
+    display: none;
+  }
 }
 .just-in {
   min-height: 52px;
@@ -184,3 +198,57 @@ small {
   color: var(--muted);
 }
 
+
+/* ---- Wide (projector / desktop, from 900 px): fills the screen, no scrolling, type scales with the window ---- */
+/* Sizes follow the height first (min(vh, vw)), so a 1080p screen with the browser bars still fits without scrolling. */
+.board.wide {
+  max-width: min(1600px, 94vw);
+  min-height: 100dvh;
+  padding: 2.5vh 3vw calc(40px + env(safe-area-inset-bottom));
+  gap: 1.8vh;
+}
+.wide header {
+  gap: 1.5vw;
+}
+.wide header img {
+  height: clamp(48px, 8vh, 120px);
+}
+.wide h1 {
+  font-size: clamp(28px, min(5vh, 4vw), 72px);
+}
+/* The rows share the free height, so four tribes fill the screen. */
+.wide .rows {
+  flex: 1;
+  justify-content: space-evenly;
+  gap: 1.5vh;
+}
+.wide .line {
+  gap: 1.2vw;
+  margin-bottom: 1.2vh;
+}
+.wide small {
+  font-size: clamp(11px, min(1.6vh, 1.2vw), 22px);
+}
+.wide .name {
+  gap: 0.6vh;
+  font-size: clamp(20px, min(4.2vh, 3vw), 60px);
+}
+.wide .fruits {
+  font-size: clamp(14px, min(2.6vh, 2vw), 36px);
+}
+.wide .seeds {
+  font-size: clamp(22px, min(4.5vh, 3.4vw), 66px);
+}
+.wide .total {
+  font-size: clamp(32px, min(7.5vh, 5.5vw), 110px);
+}
+.wide .bar {
+  height: clamp(14px, 2.8vh, 44px);
+  border-radius: 0 999px 999px 0;
+}
+.wide .just-in {
+  min-height: clamp(44px, 6vh, 96px);
+  padding: 0.8vh 1.6vw;
+  gap: 1.4vw;
+  font-size: clamp(16px, min(2.8vh, 2.1vw), 38px);
+}

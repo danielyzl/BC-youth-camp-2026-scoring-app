@@ -5,25 +5,32 @@
   </header>
 
   @if (data(); as d) {
-    <ol class="rows">
+    <ol class="rows" [style.--figure-ch]="figureDigits()">
       @for (t of rows(); track t.tribeId) {
         <li>
           <div class="line">
-            <span class="rank">{{ t.rank }}@if (t.tied) {<small>tied</small>}</span>
             <span class="name">
               {{ t.name }}
-              <span class="fruits">
-                <span class="visually-hidden">{{ fruitLabel(t) }}</span>
-                @for (f of fruitChips(t); track f.fruit) {
-                  <span class="chip" [class.none]="!f.count" aria-hidden="true">{{ f.icon }}<b>{{ f.count }}</b></span>
-                }
-                @if (t.fruitBonus) {<span class="bonus" aria-hidden="true">+{{ t.fruitBonus }}</span>}
-              </span>
+              <app-fruit-chips class="fruits" [tribe]="t" />
             </span>
             <span class="figure seeds"><small>Seeds</small>{{ t.subtotal }}</span>
             <span class="figure total"><small>Total</small>{{ t.total }}</span>
           </div>
-          <div class="bar" [style.background]="t.tribeId | tribeColor" [style.width.%]="t.pct"></div>
+          <div class="track">
+            @if (ghosts()[t.tribeId]; as g) {
+              <!-- A new key makes a new element, so the fade starts again on every change. -->
+              @for (k of [g.key]; track k) {
+                <div
+                  class="ghost"
+                  [class.up]="g.up"
+                  [style.background]="t.tribeId | tribeColor"
+                  [style.width.%]="g.pct"
+                  (animationend)="clearGhost(t.tribeId, k)"
+                ></div>
+              }
+            }
+            <div class="bar" [style.background]="t.tribeId | tribeColor" [style.width.%]="t.pct"></div>
+          </div>
         </li>
       }
     </ol>

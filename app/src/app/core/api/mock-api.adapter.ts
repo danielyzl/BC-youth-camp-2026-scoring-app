@@ -124,7 +124,7 @@ export class MockApiAdapter implements ApiAdapter {
     const tribes = this.state.tribes.map((t) => t.tribeId);
     const pick = <T>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
     const tribeId = pick(tribes);
-    const card = pick(['Bird Is Hungry', 'Storms', 'Small Wither', 'Good Soil', 'Rains of Blessings']);
+    const card = pick(['Bird Is Hungry', 'Storms', 'Small Wither', 'Good Soil', 'Rains of Blessings (+50)']);
     const target = pick(tribes.filter((t) => t !== tribeId));
     const rows = this.standingsRows();
     const totals = Object.fromEntries(rows.map((t) => [t.tribeId, t.subtotal]));

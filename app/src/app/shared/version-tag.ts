@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 
 /** The app version. Bump it with each release so the label shows which build is live. */
-export const APP_VERSION = '1.1.1';
+export const APP_VERSION = '1.1.2';
 
 /** Small version label, right-aligned at the bottom of a page (Sign in, Board). */
 @Component({
