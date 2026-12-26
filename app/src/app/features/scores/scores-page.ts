@@ -191,6 +191,17 @@ export class ScoresPage {
   protected readonly lastAward = computed<ActivityEntry | null>(
     () => this.activity()?.find((a) => a.type === 'award' && a.refId && !a.voided) ?? null,
   );
+  /** The game on screen's own latest live award: "Undo seeds for <game>" undoes this one, wherever it sits in the list. */
+  protected readonly gameAward = computed<ActivityEntry | null>(() => {
+    const gameId = this.target()?.gameId;
+    return (gameId && this.activity()?.find((a) => a.type === 'award' && a.refId && !a.voided && a.gameId === gameId)) || null;
+  });
+  /** The game "Undo last award" would undo, so its button can name it. */
+  protected readonly lastAwardGame = computed(() => {
+    const a = this.lastAward();
+    if (!a) return '';
+    return this.games().find((g) => g.gameId === a.gameId)?.name ?? a.label.replace(/^Scored /, '');
+  });
   protected readonly lastAwardMeta = computed(() => {
     const a = this.lastAward();
     return a ? activityWhen(a) : '';
@@ -277,8 +288,17 @@ export class ScoresPage {
     await this.afterWrite();
   }
 
+  /** Undo the newest award, whichever game it was for. */
   async undo(): Promise<void> {
-    const last = this.lastAward();
+    await this.undoAward(this.lastAward());
+  }
+
+  /** Undo the game on screen's own award (not necessarily the newest), so it can be scored again. */
+  async undoGame(): Promise<void> {
+    await this.undoAward(this.gameAward());
+  }
+
+  private async undoAward(last: ActivityEntry | null): Promise<void> {
     if (!last) return;
     this.message.set('');
     if (!(await this.undoAction.run((id) => this.api.undoLast({ kind: 'award', awardId: last.refId }, id)))) {

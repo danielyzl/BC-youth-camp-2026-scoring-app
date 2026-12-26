@@ -33,8 +33,12 @@
     } @else if (target(); as t) {
       @if (alreadyScored()) {
         <div class="scored-note" role="note">
-          This game is already scored: these are the saved seeds. To change them, undo
-          the last award first.
+          This game is already scored: these are the saved seeds.
+          @if (gameAward()) {
+            To change them, undo this game's seeds below, then score it again.
+          } @else {
+            To change them, undo the last award first.
+          }
         </div>
       }
 
@@ -102,6 +106,12 @@
           {{ save.busy() ? 'Awarding…' : problem() ?? 'Award seeds' }}
         </button>
 
+        @if (alreadyScored() && gameAward()) {
+          <button type="button" class="btn-secondary" [disabled]="undoAction.busy() || save.busy()" (click)="undoGame()">
+            {{ undoAction.busy() ? 'Undoing…' : 'Undo seeds for ' + t.name }}
+          </button>
+        }
+
         <div class="foot">
           <span class="last">
             @switch (tallyState()) {
@@ -122,12 +132,18 @@
             }
           </span>
           <span class="links">
-            <button type="button" class="btn-link" [disabled]="save.busy() || alreadyScored() || entry().order.length === 0" (click)="startOver()">
-              Start over
-            </button>
-            <button type="button" class="btn-link" [disabled]="!lastAward() || undoAction.busy() || save.busy()" (click)="undo()">
-              {{ undoAction.busy() ? 'Undoing…' : 'Undo last award' }}
-            </button>
+            <!-- Start over clears an unsaved entry only, so it is not offered on a scored game. -->
+            @if (!alreadyScored()) {
+              <button type="button" class="btn-link" [disabled]="save.busy() || entry().order.length === 0" (click)="startOver()">
+                Start over
+              </button>
+            }
+            <!-- Undoes the newest award of any game; named, so it is clear when that is not the game on screen. -->
+            @if (!(alreadyScored() && gameAward() && gameAward()?.refId === lastAward()?.refId)) {
+              <button type="button" class="btn-link" [disabled]="!lastAward() || undoAction.busy() || save.busy()" (click)="undo()">
+                {{ undoAction.busy() ? 'Undoing…' : lastAward() ? 'Undo last award (' + lastAwardGame() + ')' : 'Undo last award' }}
+              </button>
+            }
           </span>
         </div>
 

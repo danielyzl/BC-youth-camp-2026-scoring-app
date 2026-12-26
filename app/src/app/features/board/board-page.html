@@ -34,7 +34,13 @@
         </li>
       }
     </ol>
-    <div class="just-in" [class.gone]="!justInShown()" [attr.aria-hidden]="!justInShown()">
+    <div
+      class="just-in"
+      [class.gone]="!justInShown()"
+      [attr.aria-hidden]="!justInShown()"
+      [style.background]="justInTribeId() ? (justInTribeId() | tribeColor) : null"
+      [style.color]="justInTribeId() ? (justInTribeId() | tribeColor: 'ink') : null"
+    >
       <strong>Just in</strong><span>{{ justInLabel() }}</span>
     </div>
   }
