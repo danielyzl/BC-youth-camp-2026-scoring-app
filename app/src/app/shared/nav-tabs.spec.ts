@@ -31,7 +31,7 @@ describe('NavTabs in pullTab mode (the Board menu)', () => {
     expect(tab.getAttribute('aria-controls')).toBe('main-nav');
     expect(tab.getAttribute('aria-label')).toBe('Show menu');
     expect(bar.hasAttribute('inert')).toBe(true);
-    expect(bar.querySelectorAll('a').length).toBe(5);
+    expect(bar.querySelectorAll('a').length).toBe(6);
   });
 
   it('opens and closes on the tab', () => {
@@ -95,11 +95,11 @@ describe('NavTabs in pullTab mode (the Board menu)', () => {
     expect(tab.getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('bar mode: the five tabs, always reachable, no pull tab', () => {
+  it('bar mode: the six tabs, always reachable, no pull tab', () => {
     const { tab, bar } = create('bar');
     expect(tab).toBeNull();
     expect(bar.hasAttribute('inert')).toBe(false);
-    expect(bar.querySelectorAll('a').length).toBe(5);
+    expect(bar.querySelectorAll('a').length).toBe(6);
   });
 
   it('none mode: nothing shows', () => {

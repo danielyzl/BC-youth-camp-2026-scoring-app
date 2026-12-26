@@ -16,7 +16,7 @@ import {
 import { RouterLink, RouterLinkActive } from '@angular/router';
 
 /**
- * How the five tabs show on a page, set per route as `data.nav` (see app.routes.ts):
+ * How the six tabs show on a page, set per route as `data.nav` (see app.routes.ts):
  * - bar: a fixed bar at the bottom (the working screens).
  * - pullTab: hidden behind a pull tab that slides the bar up (the Board).
  * - none: not shown (Welcome, Sign in).
@@ -34,6 +34,8 @@ interface Tab {
 
 const TABS: Tab[] = [] = [
     { path: '/scores', label: 'Scores', icon: 'M4 20h4L19 9l-4-4L4 16z' },
+    // Fruit is awarded ad hoc (cheers, pastors, any time), so it has its own tab.
+    { path: '/fruits', label: 'Fruits', icon: 'M12 8c-2.5-2-8-1.5-8 4.5C4 17 6.8 21 9 21c1.2 0 1.8-.6 3-.6s1.8.6 3 .6c2.2 0 5-4 5-8.5C20 6.5 14.5 6 12 8zM12 8c0-2.2 1.2-4 3.5-5' },
     { path: '/cards', label: 'Cards', icon: 'M5 7h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zM8 3h11a2 2 0 0 1 2 2v12' },
     {
       path: '/games',
@@ -45,7 +47,7 @@ const TABS: Tab[] = [] = [
   ];
 
 /**
- * The app's navigation: the five tabs (Scores, Cards, Games, Tally, Board), placed once in the shell (app.ts).
+ * The app's navigation: the six tabs (Scores, Fruits, Cards, Games, Tally, Board), placed once in the shell (app.ts).
  * pullTab mode (Board.dc.html, BoardPhoneMenu.dc.html):
  * - The tab is a real button with aria-expanded, aria-controls and "Show menu" / "Hide menu".
  * - Closes after 6 s (not while focused or hovered), on the tab, on Escape and after choosing a destination.

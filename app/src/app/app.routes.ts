@@ -6,7 +6,7 @@ const bar: { nav: NavMode } = { nav: 'bar' };
 
 /**
  * Every route except Welcome and Sign in needs a sign-in (v1.1: the Board too).
- * data.nav: how the five tabs show (NavMode). bar on the working screens, pullTab on the Board,
+ * data.nav: how the six tabs show (NavMode). bar on the working screens, pullTab on the Board,
  * and none (the default) on Welcome and Sign in.
  */
 export const routes: Routes = [
