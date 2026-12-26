@@ -16,6 +16,23 @@ import { LivePoller } from './live-poller';
 /** With Live off, the Board still refreshes the standings this often (also picks up hand edits in the Sheet). */
 export const SLOW_REFRESH_MS = 10 * 60_000;
 
+/**
+ * The tribe a Just in label is about, for the banner colour: for a card play the tribe that played (named first),
+ * otherwise the one tribe the label names. Null when it names none or several (game results, Day 4 fruits).
+ */
+export function justInTribe(
+  label: string,
+  type: string | null,
+  tribes: readonly { tribeId: string; name: string }[],
+): string | null {
+  const named = tribes
+    .map((t) => ({ id: t.tribeId, at: label.indexOf(t.name) }))
+    .filter((t) => t.at >= 0)
+    .sort((a, b) => a.at - b.at);
+  if (type === 'card') return named[0]?.id ?? null;
+  return named.length === 1 ? named[0].id : null;
+}
+
 /** A bar that moves more than this many points (of the full width) only animates its length, with no faded strip. */
 export const BIG_BAR_CHANGE = 30;
 
@@ -99,6 +116,8 @@ export class BoardPage {
   /** Just in: a new event's label, shown until it is JUST_IN_MS old (the label stays while it fades). */
   protected readonly justInLabel = signal('');
   protected readonly justInShown = signal(false);
+  /** The tribe the banner is coloured for, or null for the usual dark banner. */
+  protected readonly justInTribeId = signal<string | null>(null);
 
   private wakeLock: WakeLockSentinelLike | null = null;
 
@@ -123,6 +142,7 @@ export class BoardPage {
         return;
       }
       this.justInLabel.set(ev.label!);
+      this.justInTribeId.set(justInTribe(ev.label!, ev.type, d.tribes));
       this.justInShown.set(true);
       const timer = setTimeout(() => this.justInShown.set(false), left);
       onCleanup(() => clearTimeout(timer));
