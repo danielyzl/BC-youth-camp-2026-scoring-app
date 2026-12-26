@@ -1,7 +1,7 @@
 <div class="board" [class.wide]="wide()">
   <header>
     <img src="camp-logo.png" alt="Camp logo" height="64" />
-    <h1>Seeds so far</h1>
+    <h1>Total scores</h1>
   </header>
 
   @if (data(); as d) {
@@ -10,14 +10,26 @@
         <li>
           <div class="line">
             <span class="rank">{{ t.rank }}@if (t.tied) {<small>tied</small>}</span>
-            <span class="name">{{ t.name }}<small>{{ fruit(t) }}</small></span>
-            <span class="total">{{ t.total }}</span>
+            <span class="name">
+              {{ t.name }}
+              <span class="fruits">
+                <span class="visually-hidden">{{ fruitLabel(t) }}</span>
+                @for (f of fruitChips(t); track f.fruit) {
+                  <span class="chip" [class.none]="!f.count" aria-hidden="true">{{ f.icon }}<b>{{ f.count }}</b></span>
+                }
+                @if (t.fruitBonus) {<span class="bonus" aria-hidden="true">+{{ t.fruitBonus }}</span>}
+              </span>
+            </span>
+            <span class="figure seeds"><small>Seeds</small>{{ t.subtotal }}</span>
+            <span class="figure total"><small>Total</small>{{ t.total }}</span>
           </div>
           <div class="bar" [style.background]="t.tribeId | tribeColor" [style.width.%]="t.pct"></div>
         </li>
       }
     </ol>
-    <div class="just-in"><strong>Just in</strong><span>{{ d.latestEvent?.label ?? 'Nothing yet' }}</span></div>
+    <div class="just-in" [class.gone]="!justInShown()" [attr.aria-hidden]="!justInShown()">
+      <strong>Just in</strong><span>{{ justInLabel() }}</span>
+    </div>
   }
 
   <app-load-state [state]="loadState()" [error]="error()" what="Loading the scores" (retry)="refresh()" />

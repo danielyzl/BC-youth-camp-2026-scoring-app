@@ -47,7 +47,7 @@ function bad_(message) { return new ApiError('VALIDATION', message); }
 // Web app entry points
 // ---------------------------------------------------------------------------
 function doGet() {
-  return json_({ ok: false, build: 'deploy-test-1', error: { code: 'VALIDATION', message: 'Use POST. The public GET was retired.' } });
+  return json_({ ok: false, error: { code: 'VALIDATION', message: 'Use POST. The public GET was retired.' } });
 }
 
 function doPost(e) {

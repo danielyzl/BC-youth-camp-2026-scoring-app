@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { API_ADAPTER } from '../../core/api/api-adapter';
 import { MockApiAdapter } from '../../core/api/mock-api.adapter';
 import { ConfigStore } from '../../core/config.store';
@@ -7,6 +7,8 @@ import { rankBars } from '../../domain/placings';
 import { LoadState } from '../../shared/load-state';
 import { mediaSignal, WIDE_QUERY } from '../../shared/media';
 import { TribeColorPipe } from '../../shared/tribe-color.pipe';
+import { TribeStanding } from '../../core/types';
+import { FRUIT_ORDER } from '../../domain/fruits';
 import { clockTime, fruitLine } from '../../shared/format';
 import { VersionTag } from '../../shared/version-tag';
 import { CardOverlay } from './card-overlay';
@@ -14,6 +16,9 @@ import { LivePoller } from './live-poller';
 
 /** With Live off, the Board still refreshes the standings this often (also picks up hand edits in the Sheet). */
 export const SLOW_REFRESH_MS = 10 * 60_000;
+
+/** The Just in banner shows a new event for this long after it happened, then fades out. */
+export const JUST_IN_MS = 60_000;
 
 /** Minimal Screen Wake Lock types (not in every TS lib yet). */
 interface WakeLockSentinelLike {
@@ -74,6 +79,10 @@ export class BoardPage {
     }
   });
 
+  /** Just in: a new event's label, shown until it is JUST_IN_MS old (the label stays while it fades). */
+  protected readonly justInLabel = signal('');
+  protected readonly justInShown = signal(false);
+
   private wakeLock: WakeLockSentinelLike | null = null;
 
   constructor() {
@@ -81,6 +90,26 @@ export class BoardPage {
     // Card names, kinds and rounds for the overlay (falls back to cards.json if this fails).
     void this.store.ensure();
     const sub = this.live.changed$.subscribe(() => void this.refresh());
+    // Just in: only events that come in while the Board is open. Whatever was latest when it opened is
+    // the past and never shows. A new event shows until it is JUST_IN_MS old, by the server's clock
+    // (serverTime - at, so a wrong laptop clock does not matter; one stamped after serverTime counts as brand new).
+    let openedAt: number | null = null;
+    effect((onCleanup) => {
+      const d = this.data();
+      if (!d) return;
+      const ev = d.latestEvent;
+      openedAt ??= ev.eventId;
+      const isNew = ev.eventId > openedAt && !!ev.label && !!ev.at;
+      const left = isNew ? JUST_IN_MS - Math.max(0, Date.parse(d.serverTime) - Date.parse(ev.at!)) : 0;
+      if (!(left > 0)) {
+        this.justInShown.set(false);
+        return;
+      }
+      this.justInLabel.set(ev.label!);
+      this.justInShown.set(true);
+      const timer = setTimeout(() => this.justInShown.set(false), left);
+      onCleanup(() => clearTimeout(timer));
+    });
     // Slow timer: only while Live is off (Live mode does its own refreshing).
     effect((onCleanup) => {
       if (this.live.on()) return;
@@ -134,5 +163,14 @@ export class BoardPage {
     return this.standings.refresh();
   }
 
-  protected readonly fruit = fruitLine;
+  /** Screen-reader text for the fruit chips: "1 peach, 1 strawberry (+39)". */
+  protected readonly fruitLabel = fruitLine;
+
+  /** One chip per fruit, in the usual order, zeros included (shown dimmed). */
+  protected fruitChips(t: TribeStanding): { fruit: string; icon: string; count: number }[] {
+    const counts = { peach: t.peaches, strawberry: t.strawberries, orange: t.oranges };
+    return FRUIT_ORDER.map((f) => ({ fruit: f, icon: FRUIT_ICONS[f], count: counts[f] }));
+  }
 }
+
+const FRUIT_ICONS = { peach: '🍑', strawberry: '🍓', orange: '🍊' } as const;
