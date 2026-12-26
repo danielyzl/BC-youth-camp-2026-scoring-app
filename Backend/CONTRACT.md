@@ -30,7 +30,7 @@ Error codes in use: `VALIDATION`, `CONFLICT` (with `error.reason`), `SESSION_EXP
 Retired actions answer `VALIDATION: unknown action`: `getHands`, `drawHand`, `overwriteCard`, `getRound`, `chooseCard`, `submitRound`. No turn order, no pass, no flags (`consumeFlags` and `flag` are refused with `VALIDATION`). Card stock is not tracked: a card can be played again and again.
 
 ### CardDefs (13 cards, all `wording: ok`)
-`getConfig.cards[] = {cardId, card, kind, targetType, timing, effectText, note, wording}`. `targetType`: `none | pick | other | all`. `timing`: `end_of_day | reactive | attack`. `playCard.card` takes the card name or the `cardId`.
+`getConfig.cards[] = {cardId, card, kind, targetType, timing, effectText, note, wording, amount, fruit}`. `amount` (number or null) and `fruit` (`peach | strawberry | orange` or null) come from the optional CardDefs columns `amount` and `fruit` at the end of the tab (added 2026-12-27); a blank or wrong cell is null and the app uses its default. `amount` is a percentage for Bird Is Hungry, the Soil cards, Living Waters and Small Wither, and seeds for Storms, Rains of Blessings and Photosynthesis; `fruit` is the fruit Photosynthesis gives. `targetType`: `none | pick | other | all`. `timing`: `end_of_day | reactive | attack`. `playCard.card` takes the card name or the `cardId`.
 
 ### Actions
 - `setCardRound {day?, round}`: 1-3, any signed-in user. Reply `{day, round}`.
@@ -61,6 +61,7 @@ Retired actions answer `VALIDATION: unknown action`: `getHands`, `drawHand`, `ov
 - Tabs (14): Guide, Ledger, CardPlays, CardDays, Points, Standings, Settings, Presets, CardDefs, Users, Sessions, Events, AuditLog, Grouping. Colours: orange live, green computed, blue setup, grey logs.
 - **Ledger** = every change to seeds or fruit, one row each: `entry_id, timestamp, day, category (game|daily|finale|card|adjustment|fruit), game_id, batch_id, tribe_id, group_id, seeds, fruit, fruit_count, status (Active|Voided; blank = Active), entered_by, note, suggested_seeds, supersedes`.
 - Points (per-game view) and Standings are formulas over the Ledger.
+- CardDefs: `card, kind, target_type, timing, effect_text, notes, card_id, wording`, plus optional `amount, fruit` at the end (2026-12-27).
 - CardPlays: `play_id, round, timestamp, day, tribe_id, card, target_tribe_id, status, entered_by, responds_to_play_id`. A play's seed and fruit effects are Ledger rows with category `card` and `batch_id` = the play id.
 - Users: `username, display_name, new_pin, salt, pin_hash, active, failed_attempts, locked`. Sessions: `token_hash, username, created_at, expires_at, revoked, device`.
 - Settings: `current_day`, `event_name`, `token_hours` 120, `max_pin_tries` 10, `card_rounds_per_day` 3, plus the tribe, group and fruit bonus blocks (5% / 3% / 1%).

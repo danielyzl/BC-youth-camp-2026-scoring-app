@@ -74,6 +74,9 @@ export function cardDefsFromJson(): CardDef[] {
     effectText: c.effectText,
     note: '',
     wording: 'ok',
+    // Blank in the mock, as in a Sheet with empty cells: the app's defaults apply (domain/card-play.ts).
+    amount: null,
+    fruit: null,
   }));
 }
 

@@ -33,7 +33,7 @@ export type SuggestionRule =
   | 'percent_of_own' // Good / Better / Best Soil
   | 'both_gain' // Rains of Blessings
   | 'restore_lost' // Living Waters
-  | 'seeds_to_fruit' // Photosynthesis: 50 seeds for an orange
+  | 'seeds_to_fruit' // Photosynthesis: seeds for a fruit
   | 'cut_percent' // Small Wither
   | 'fruit_steal' // Thorn Trap
   | 'fruit_swap' // Fruitful Exchange
@@ -48,23 +48,65 @@ export interface Suggestion {
   rule: SuggestionRule;
   /** Fruit changes (v1.2 fruit cards and responses to them). */
   fruits?: FruitMove[];
-  /** For the percentage rules: the percentage used (5, 10, 15, 50). */
+  /** For the percentage rules: the percentage used (5, 10, 15, 100). */
   percent?: number;
   /** Living Waters: the seeds lost to attacks today that the percentage is taken of. */
   base?: number;
 }
 
-// Placeholder amounts (brief section 4), all editable on the screen.
-const SOIL: Record<string, number> = { goodsoil: 0.05, bettersoil: 0.1, bestsoil: 0.15 };
-const BIRD_SHARE = 0.05;
-const STORMS_EACH = 30;
-const RAINS_EACH = 50;
-const LIVING_WATERS_SHARE = 0.5;
-const WITHER_SHARE = 0.1;
-/** Photosynthesis: seeds it costs (also the minimum the tribe must have) and the fruit it gives. */
-export const PHOTOSYNTHESIS_COST = 50;
-/** The camp doc: "Convert 50 seeds into Orange fruit". */
-export const PHOTOSYNTHESIS_FRUIT: Fruit = 'orange';
+/**
+ * Card amounts. They come from the Sheet (CardDefs `amount` and `fruit`, through getConfig.cards); a blank or
+ * wrong cell falls back to these defaults (the camp doc, 2026-12-27). Every suggested number stays editable.
+ * Percent cards hold the percentage (5 = 5%); Storms, Rains and Photosynthesis hold seeds.
+ */
+export interface CardValues {
+  goodsoil: number;
+  bettersoil: number;
+  bestsoil: number;
+  bird: number;
+  storms: number;
+  rains: number;
+  livingwater: number;
+  wither: number;
+  photosynthesis: number;
+  photosynthesisFruit: Fruit;
+}
+
+export const DEFAULT_CARD_VALUES: Readonly<CardValues> = {
+  goodsoil: 5,
+  bettersoil: 10,
+  bestsoil: 15,
+  bird: 5,
+  storms: 20,
+  rains: 50,
+  livingwater: 100,
+  wither: 15,
+  photosynthesis: 25,
+  photosynthesisFruit: 'peach',
+};
+
+type NumberKey = Exclude<keyof CardValues, 'photosynthesisFruit'>;
+const NUMBER_KEYS: readonly NumberKey[] = [
+  'goodsoil', 'bettersoil', 'bestsoil', 'bird', 'storms', 'rains', 'livingwater', 'wither', 'photosynthesis',
+];
+
+/** The card values from getConfig.cards: each card's `amount` (and Photosynthesis' `fruit`), else the default. */
+export function cardValuesFrom(
+  defs: readonly { cardId: string; amount?: number | null; fruit?: string | null }[] | null | undefined,
+): CardValues {
+  const v: CardValues = { ...DEFAULT_CARD_VALUES };
+  for (const d of defs ?? []) {
+    const key = d.cardId as NumberKey;
+    if (NUMBER_KEYS.includes(key) && typeof d.amount === 'number' && Number.isFinite(d.amount) && d.amount >= 0) {
+      v[key] = d.amount;
+    }
+    if (d.cardId === 'photosynthesis' && (FRUITS as readonly string[]).includes(String(d.fruit))) {
+      v.photosynthesisFruit = d.fruit as Fruit;
+    }
+  }
+  return v;
+}
+
 /** Highest fruit first, as the pickers list them. */
 export const FRUITS: readonly Fruit[] = ['peach', 'strawberry', 'orange'];
 
@@ -122,7 +164,7 @@ export function chosenFruit(options: readonly Fruit[], picked: Fruit | null | un
 /**
  * Why a fruit card cannot be sent, in the words the screen shows, or null.
  * Thorn Trap / Fruitful Exchange: the target (or, to swap, the player) holds no fruit.
- * Photosynthesis: the tribe has fewer than 50 seeds before the fruit bonus.
+ * Photosynthesis: the tribe has fewer seeds before the fruit bonus than the card costs.
  */
 export function fruitBlockMessage(
   card: string,
@@ -131,10 +173,12 @@ export function fruitBlockMessage(
   fruitByTribe: Record<TribeId, FruitCounts>,
   totals: Record<TribeId, number>,
   nameOf: (tribeId: TribeId) => string,
+  values: CardValues = DEFAULT_CARD_VALUES,
 ): string | null {
   const id = cardIdOf(card);
-  if (id === 'photosynthesis' && (totals[playerId] ?? 0) < PHOTOSYNTHESIS_COST) {
-    return `${nameOf(playerId)} needs at least ${PHOTOSYNTHESIS_COST} seeds for Photosynthesis. This play cannot be sent.`;
+  const cost = values.photosynthesis;
+  if (id === 'photosynthesis' && (totals[playerId] ?? 0) < cost) {
+    return `${nameOf(playerId)} needs at least ${cost} seeds for Photosynthesis. This play cannot be sent.`;
   }
   if ((id === 'thorn' || id === 'fruitful') && targetId) {
     const opts = fruitOptions(card, playerId, targetId, fruitByTribe);
@@ -166,6 +210,7 @@ export function missingFruit(moves: readonly FruitMove[], fruitByTribe: Record<T
  * - `todaySeeds`: what each tribe earned today (Soil, Small Wither).
  * - `fruitByTribe` and `picks`: for Thorn Trap and Fruitful Exchange.
  * - `todaysPlays`: for Living Waters.
+ * - `values`: the card amounts (cardValuesFrom(getConfig.cards)).
  */
 export function suggestEffects(
   card: string,
@@ -176,8 +221,10 @@ export function suggestEffects(
   fruitByTribe: Record<TribeId, FruitCounts>,
   todaysPlays: readonly CardPlay[] = [],
   picks: FruitPicks = {},
+  values: CardValues = DEFAULT_CARD_VALUES,
 ): Suggestion {
   const id = cardIdOf(card);
+  const pct = (n: number) => n / 100;
   const others = Object.keys(totals).filter((t) => t !== playerId);
   const seedsOf = (t: TribeId) => totals[t] ?? 0;
   const todayOf = (t: TribeId) => todaySeeds[t] ?? 0;
@@ -185,21 +232,21 @@ export function suggestEffects(
   switch (id) {
     case 'bird': {
       if (!targetId) return { lines: [], rule: 'needs_target' };
-      const n = percentOf(seedsOf(targetId), BIRD_SHARE);
+      const n = percentOf(seedsOf(targetId), pct(values.bird));
       return {
         lines: [
           { tribeId: playerId, seeds: n },
           { tribeId: targetId, seeds: -n },
         ],
         rule: 'steal_percent',
-        percent: BIRD_SHARE * 100,
+        percent: values.bird,
       };
     }
     case 'storms':
       return {
         lines: [
-          { tribeId: playerId, seeds: STORMS_EACH * others.length },
-          ...others.map((t) => ({ tribeId: t, seeds: -STORMS_EACH })),
+          { tribeId: playerId, seeds: values.storms * others.length },
+          ...others.map((t) => ({ tribeId: t, seeds: -values.storms })),
         ],
         rule: 'from_each_other',
       };
@@ -207,8 +254,8 @@ export function suggestEffects(
       if (!targetId) return { lines: [], rule: 'needs_target' };
       return {
         lines: [
-          { tribeId: playerId, seeds: RAINS_EACH },
-          { tribeId: targetId, seeds: RAINS_EACH },
+          { tribeId: playerId, seeds: values.rains },
+          { tribeId: targetId, seeds: values.rains },
         ],
         rule: 'both_gain',
       };
@@ -216,32 +263,32 @@ export function suggestEffects(
     case 'bettersoil':
     case 'bestsoil':
       return {
-        lines: [{ tribeId: playerId, seeds: percentOf(todayOf(playerId), SOIL[id]) }],
+        lines: [{ tribeId: playerId, seeds: percentOf(todayOf(playerId), pct(values[id])) }],
         rule: 'percent_of_own',
-        percent: Math.round(SOIL[id] * 100),
+        percent: values[id],
         base: todayOf(playerId),
       };
     case 'livingwater': {
       const lost = seedsLostToAttacks(todaysPlays, playerId);
       return {
-        lines: [{ tribeId: playerId, seeds: percentOf(lost, LIVING_WATERS_SHARE) }],
+        lines: [{ tribeId: playerId, seeds: percentOf(lost, pct(values.livingwater)) }],
         rule: 'restore_lost',
-        percent: LIVING_WATERS_SHARE * 100,
+        percent: values.livingwater,
         base: lost,
       };
     }
     case 'photosynthesis':
       return {
-        lines: [{ tribeId: playerId, seeds: -PHOTOSYNTHESIS_COST }],
-        fruits: [{ tribeId: playerId, fruit: PHOTOSYNTHESIS_FRUIT, delta: 1 }],
+        lines: [{ tribeId: playerId, seeds: -values.photosynthesis }],
+        fruits: [{ tribeId: playerId, fruit: values.photosynthesisFruit, delta: 1 }],
         rule: 'seeds_to_fruit',
       };
     case 'wither':
       if (!targetId) return { lines: [], rule: 'needs_target' };
       return {
-        lines: [{ tribeId: targetId, seeds: -percentOf(todayOf(targetId), WITHER_SHARE) }],
+        lines: [{ tribeId: targetId, seeds: -percentOf(todayOf(targetId), pct(values.wither)) }],
         rule: 'cut_percent',
-        percent: WITHER_SHARE * 100,
+        percent: values.wither,
         base: todayOf(targetId),
       };
     case 'thorn':
@@ -321,7 +368,7 @@ export function suggestResponse(
 
 /**
  * The effect rows to send: one per seed line, with each fruit move put on that tribe's seed row
- * when it has one without a fruit yet (Photosynthesis: seeds -50 and +1 orange on one row), else
+ * when it has one without a fruit yet (Photosynthesis: seeds lost and +1 fruit on one row), else
  * on its own row with 0 seeds.
  */
 export function toEffects(
