@@ -33,7 +33,7 @@ export type SuggestionRule =
   | 'percent_of_own' // Good / Better / Best Soil
   | 'both_gain' // Rains of Blessings
   | 'restore_lost' // Living Waters
-  | 'seeds_to_fruit' // Photosynthesis: 50 seeds for a peach
+  | 'seeds_to_fruit' // Photosynthesis: 50 seeds for an orange
   | 'cut_percent' // Small Wither
   | 'fruit_steal' // Thorn Trap
   | 'fruit_swap' // Fruitful Exchange
@@ -63,7 +63,8 @@ const LIVING_WATERS_SHARE = 0.5;
 const WITHER_SHARE = 0.1;
 /** Photosynthesis: seeds it costs (also the minimum the tribe must have) and the fruit it gives. */
 export const PHOTOSYNTHESIS_COST = 50;
-export const PHOTOSYNTHESIS_FRUIT: Fruit = 'peach';
+/** The camp doc: "Convert 50 seeds into Orange fruit". */
+export const PHOTOSYNTHESIS_FRUIT: Fruit = 'orange';
 /** Highest fruit first, as the pickers list them. */
 export const FRUITS: readonly Fruit[] = ['peach', 'strawberry', 'orange'];
 
@@ -320,7 +321,7 @@ export function suggestResponse(
 
 /**
  * The effect rows to send: one per seed line, with each fruit move put on that tribe's seed row
- * when it has one without a fruit yet (Photosynthesis: seeds -50 and +1 peach on one row), else
+ * when it has one without a fruit yet (Photosynthesis: seeds -50 and +1 orange on one row), else
  * on its own row with 0 seeds.
  */
 export function toEffects(

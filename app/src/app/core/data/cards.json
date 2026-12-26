@@ -15,7 +15,7 @@
     "kind": "power",
     "name": "Photosynthesis",
     "tag": "",
-    "effectText": "Convert 50 seeds into 1 fruit.",
+    "effectText": "Convert 50 seeds into 1 orange.",
     "playTimingText": "Play at end of day",
     "targetType": "none",
     "wordingStatus": "final",

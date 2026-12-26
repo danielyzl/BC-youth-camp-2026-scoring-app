@@ -107,10 +107,10 @@ describe('suggestEffects', () => {
     expect(sug('Living Waters', 'T4', null, today).lines).toEqual([{ tribeId: 'T4', seeds: 0 }]);
   });
 
-  it('Photosynthesis turns 50 seeds into 1 peach', () => {
+  it('Photosynthesis turns 50 seeds into 1 orange', () => {
     const s = sug('Photosynthesis', 'T2', null);
     expect(s.lines).toEqual([{ tribeId: 'T2', seeds: -50 }]);
-    expect(s.fruits).toEqual([{ tribeId: 'T2', fruit: 'peach', delta: 1 }]);
+    expect(s.fruits).toEqual([{ tribeId: 'T2', fruit: 'orange', delta: 1 }]);
   });
 
   it('Small Wither takes 10% of what the target earned today, to nobody', () => {

@@ -131,7 +131,11 @@
           </span>
         </div>
 
-        <a class="btn-secondary" routerLink="/fruits" [queryParams]="{ gameId: t.gameId }">Award fruit for this game</a>
+        @if (cheerDayOf(t.gameId); as cd) {
+          <a class="btn-secondary" routerLink="/fruits" [queryParams]="{ reason: 'cheers' + cd }">Award cheer fruit</a>
+        } @else {
+          <a class="btn-secondary" routerLink="/fruits">Award fruit</a>
+        }
       </div>
     }
   }

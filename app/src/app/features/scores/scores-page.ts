@@ -8,6 +8,7 @@ import { FEED_LIMIT, toActivity } from '../../core/feed';
 import { sortForTiles } from '../../core/tribe-style';
 import { ActivityEntry, GameRow, ScoringMode, Tally } from '../../core/types';
 import { WriteAction } from '../../core/write-action';
+import { cheerDayOfGame } from '../../domain/fruits';
 import { ordinal } from '../../domain/placings';
 import {
   EMPTY_ENTRY,
@@ -67,6 +68,8 @@ export class ScoresPage {
   protected readonly store = inject(ConfigStore);
   private readonly drafts = inject(DraftStore);
   protected readonly adjust = ADJUST;
+  /** A cheer row's day: its fruit link opens the Fruits form on that day's cheers. No other game gives fruit (camp doc). */
+  protected readonly cheerDayOf = cheerDayOfGame;
 
   /**
    * Games that can be picked: scorable games only. The Amazing Race is scored as one total placing
