@@ -9,6 +9,7 @@ import { SignOutService } from '../../core/sign-out.service';
 import { StandingsStore } from '../../core/standings.store';
 import { signOutWhen } from '../../shared/format';
 import { VerseBlock } from '../../shared/verse-block';
+import { VersionTag } from '../../shared/version-tag';
 
 /**
  * Camp PINs are 4 digits. Kept as a string, so a leading zero stays (the server accepts 4-12 characters).
@@ -22,7 +23,7 @@ export const PIN_LENGTH = 4;
  */
 @Component({
   selector: 'app-sign-in-page',
-  imports: [RouterLink, VerseBlock],
+  imports: [RouterLink, VerseBlock, VersionTag],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './sign-in-page.html',
   styleUrl: './sign-in-page.scss',

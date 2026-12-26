@@ -8,6 +8,7 @@ import { LoadState } from '../../shared/load-state';
 import { mediaSignal, WIDE_QUERY } from '../../shared/media';
 import { TribeColorPipe } from '../../shared/tribe-color.pipe';
 import { clockTime, fruitLine } from '../../shared/format';
+import { VersionTag } from '../../shared/version-tag';
 import { CardOverlay } from './card-overlay';
 import { LivePoller } from './live-poller';
 
@@ -30,7 +31,7 @@ interface WakeLockLike {
  */
 @Component({
   selector: 'app-board-page',
-  imports: [CardOverlay, LoadState, TribeColorPipe],
+  imports: [CardOverlay, LoadState, TribeColorPipe, VersionTag],
   providers: [LivePoller],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './board-page.html',
