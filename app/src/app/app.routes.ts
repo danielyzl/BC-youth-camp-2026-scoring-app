@@ -21,7 +21,7 @@ export const routes: Routes = [
       { path: 'cards', title: 'Cards', data: bar, loadComponent: () => import('./features/cards/cards-page').then((m) => m.CardsPage) },
       { path: 'games', title: 'Games', data: bar, loadComponent: () => import('./features/games/games-page').then((m) => m.GamesPage) },
       { path: 'tally', title: 'Tally', data: bar, loadComponent: () => import('./features/tally/tally-page').then((m) => m.TallyPage) },
-      { path: 'board', title: 'Seeds so far', data: { nav: 'pullTab' }, loadComponent: () => import('./features/board/board-page').then((m) => m.BoardPage) },
+      { path: 'board', title: 'Total scores', data: { nav: 'pullTab' }, loadComponent: () => import('./features/board/board-page').then((m) => m.BoardPage) },
     ],
   },
   { path: '**', redirectTo: '' },
