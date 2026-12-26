@@ -2,7 +2,7 @@
 
 Camp runs 27 to 30 December 2026. During camp, changes are asked for from a phone (Claude Code cloud sessions), with no VS Code. Claude makes the change and reports it. **Commit, push and open a pull request only when the user specifically asks** (for example "commit it", "raise a PR"); a request to make a change is not a request to commit. When asked, Claude picks the files and opens the PR itself; the user reviews and merges on GitHub.
 
-**Merging into `main` deploys the live site** (`.github/workflows/deploy.yml`: unit tests, build, GitHub Pages at https://danielyzl.github.io/BC-youth-camp-2026-scoring-app/). The production build talks to the live Apps Script backend.
+**Merging into `main` deploys the live site** (`.github/workflows/deploy.yml`: unit tests, build, GitHub Pages at https://danielyzl.github.io/BC-youth-camp-2026-scoring-app/). The production build talks to the live Apps Script backend. **A merge that changes `Backend/Code.gs` or `Backend/appsscript.json` also deploys the backend** (`.github/workflows/deploy-backend.yml`: backend tests, `clasp push`, redeploy of the existing deployment, same `/exec` URL).
 
 ## Every change, step by step
 
@@ -21,8 +21,8 @@ Steps 1 to 3 for every change; steps 4 to 6 only when the user specifically asks
 - Only files that belong to the change. Leave unrelated edits out, even if they show in `git status`.
 - Never commit: `.claude/settings.local.json`, `.env*`, keys (`*.pem`, `*.key`), `app/dist/`, `node_modules/`, `app/.angular/`, `app/.vscode/`, `Brief/seed-cards-print.pdf`, screenshots or scratch files.
 - `app/src/environments/environment.ts` and `environment.development.ts`: keep `useMock: false` and the `apiUrl` as they are unless the user asks. Switching to the mock to try something is fine locally, but never commit `useMock: true`.
-- `Backend/Code.gs` runs in Google Apps Script: merging does NOT deploy it. A PR that changes it must say, at the top, that the user has to paste `Code.gs` into the Apps Script editor and deploy a new version of the existing deployment (Deploy > Manage deployments > Edit > Version: New version), so the `/exec` URL stays the same. Keep `Backend/CONTRACT.md`, `app/src/app/core/types.ts` and the mock (`core/api/mock-api.adapter.ts`, `mock-seed.ts`) in step with any contract change.
-- If a change needs something only the user can do (edit the Google Sheet, change PINs, deploy Apps Script), put it in the PR description under "To do by hand".
+- `Backend/Code.gs` runs in Google Apps Script and merging deploys it straight to the live backend. A PR that changes it must say so at the top ("Merging this deploys the backend"). Never change `DEPLOYMENT_ID` in `deploy-backend.yml` or the `scriptId` in `.clasp.json` unless the user asks. Never commit `.clasprc.json`. Keep `Backend/CONTRACT.md`, `app/src/app/core/types.ts` and the mock (`core/api/mock-api.adapter.ts`, `mock-seed.ts`) in step with any contract change.
+- If a change needs something only the user can do (edit the Google Sheet, change PINs, renew the `CLASPRC_JSON` secret), put it in the PR description under "To do by hand".
 
 ## Commit messages
 

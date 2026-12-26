@@ -31,7 +31,8 @@ Games is a "Coming soon" placeholder by design.
 | `Backend/` | Apps Script backend (`Code.gs`), API contract (`CONTRACT.md`), design decisions, setup guide and tests |
 | `CLAUDE.md` | How Claude makes changes: branch, change, test only major changes, and only when asked, commit the needed files and open a PR |
 | `Brief/` | Build brief (`BUILD.md`), design prototypes and page notes, card data, logo |
-| `.github/workflows/` | GitHub Pages deploy |
+| `.github/workflows/` | `deploy.yml`: GitHub Pages deploy of the front end. `deploy-backend.yml`: Apps Script deploy of the backend |
+| `.clasp.json`, `.claspignore` | Which Apps Script project clasp pushes to, and which files (only `Backend/Code.gs` and `Backend/appsscript.json`) |
 
 ## Run it locally
 
@@ -55,13 +56,39 @@ Other commands (in `app/`):
 | `npm run build` | Production build into `app/dist/seed-scorekeeper/browser/` |
 | `node ../Backend/test/run.js` | Backend tests (against a mock of the Sheet) |
 
-## Deploy (GitHub Pages)
+## Deploy
+
+Repo: `danielyzl/BC-youth-camp-2026-scoring-app`. A merge into `main` deploys both halves; no PC is needed.
+
+| What | Workflow | Runs when | Deploys to |
+|---|---|---|---|
+| Front end | `deploy.yml` | every push to `main` | GitHub Pages |
+| Backend | `deploy-backend.yml` | a push to `main` that changes `Backend/Code.gs`, `Backend/appsscript.json`, `.clasp.json`, `.claspignore` or the workflow itself | The Apps Script project bound to the Sheet |
+
+### Front end (GitHub Pages)
+
 
 Every push to `main` (so every merged PR) runs `.github/workflows/deploy.yml`: install, unit tests, build with the repo's base path, add a `404.html` fallback, publish. It takes about a minute; if a unit test fails, nothing is published and the old site stays up. Progress: the repo's **Actions** tab.
 
 Site: https://danielyzl.github.io/BC-youth-camp-2026-scoring-app/
 
-The backend is **not** deployed by this. After a change to `Backend/Code.gs`, paste it into the Apps Script editor and deploy a new version of the existing deployment (Deploy → Manage deployments → Edit → Version: New version), so the `/exec` URL stays the same.
+### Backend (Apps Script, through clasp)
+
+`deploy-backend.yml` runs the backend tests, then `clasp push --force` (replaces the script's code with `Backend/Code.gs` and `Backend/appsscript.json`), then `clasp deploy -i <deployment ID>`, which makes a new version and points the **existing** deployment at it, so the `/exec` URL never changes.
+
+- Script ID: `1vo24eS1IM2PUZG4ITfiAcKcWIY95Rb6Mp3g2ispbruXImPZ2ySf994EK` (in `.clasp.json`)
+- Deployment ID (the one the app calls, named v1.4.5 in Manage deployments): `AKfycbxrttoLx9TpsWYJXkSQE9Durf4hthPbp2x1ZGgtKbZvqiWh5vOu54O40EItcAeKbMum`
+- Login: the repo secret `CLASPRC_JSON` holds the contents of `~/.clasprc.json` from `npx @google/clasp login`. Never commit `.clasprc.json` (it is in `.gitignore`).
+
+**The repo is the only source of truth for the backend.** Do not edit code in the Apps Script editor, and do not use Deploy > New deployment there: the next push overwrites editor edits, and a new deployment has a new URL the app does not call.
+
+### If a deploy fails
+
+1. On GitHub (phone browser or app): the repo's **Actions** tab, open the red run, open the failed step. Or ask Claude: `gh run list` and `gh run view <id> --log-failed`.
+2. Nothing is published when a step fails before the last one: a failed test leaves the old site or the old backend in place.
+3. Common causes: a failing unit or backend test (fix the code); `invalid_grant` or `Request had insufficient authentication scopes` in the clasp steps (the login expired or was revoked: on a PC run `npx @google/clasp login`, then `gh secret set CLASPRC_JSON < ~/.clasprc.json`); `User has not enabled the Apps Script API` (turn it on at script.google.com/home/usersettings).
+4. To run a deploy again without a new commit: Actions tab, pick the workflow, **Run workflow** (or `gh workflow run deploy-backend.yml`).
+5. Emergency rollback of the backend from the editor: Deploy > Manage deployments > v1.4.5 > Edit > pick the previous version > Deploy.
 
 ## Changes during camp
 
@@ -69,4 +96,4 @@ Ask Claude Code (phone app or claude.ai/code, this repo). It follows `CLAUDE.md`
 
 ## Backend connection
 
-`app/src/environments/environment.ts` (production) and `environment.development.ts` (`npm start`) hold the Apps Script `/exec` URL with `useMock: false`. If the backend is deployed as a new deployment (a new URL), update `apiUrl` in both. Never put usernames, PINs or tokens in these files: sign-in is checked on the backend only. Setting up the Sheet and the Apps Script: `Backend/README.md`.
+`app/src/environments/environment.ts` (production) and `environment.development.ts` (`npm start`) hold the Apps Script `/exec` URL with `useMock: false`. If the backend is ever deployed as a new deployment (a new URL), update `apiUrl` in both and `DEPLOYMENT_ID` in `.github/workflows/deploy-backend.yml`. Never put usernames, PINs or tokens in these files: sign-in is checked on the backend only. Setting up the Sheet and the Apps Script: `Backend/README.md`.
