@@ -33,7 +33,7 @@ export type SuggestionRule =
   | 'percent_of_own' // Good / Better / Best Soil
   | 'both_gain' // Rains of Blessings
   | 'restore_lost' // Living Waters
-  | 'seeds_to_fruit' // Photosynthesis: 20 seeds for a grape
+  | 'seeds_to_fruit' // Photosynthesis: 50 seeds for a peach
   | 'cut_percent' // Small Wither
   | 'fruit_steal' // Thorn Trap
   | 'fruit_swap' // Fruitful Exchange
@@ -57,15 +57,15 @@ export interface Suggestion {
 // Placeholder amounts (brief section 4), all editable on the screen.
 const SOIL: Record<string, number> = { goodsoil: 0.05, bettersoil: 0.1, bestsoil: 0.15 };
 const BIRD_SHARE = 0.05;
-const STORMS_EACH = 15;
-const RAINS_EACH = 8;
+const STORMS_EACH = 30;
+const RAINS_EACH = 50;
 const LIVING_WATERS_SHARE = 0.5;
 const WITHER_SHARE = 0.1;
 /** Photosynthesis: seeds it costs (also the minimum the tribe must have) and the fruit it gives. */
-export const PHOTOSYNTHESIS_COST = 20;
-export const PHOTOSYNTHESIS_FRUIT: Fruit = 'grape';
+export const PHOTOSYNTHESIS_COST = 50;
+export const PHOTOSYNTHESIS_FRUIT: Fruit = 'peach';
 /** Highest fruit first, as the pickers list them. */
-export const FRUITS: readonly Fruit[] = ['grape', 'apple', 'watermelon'];
+export const FRUITS: readonly Fruit[] = ['peach', 'strawberry', 'orange'];
 
 /** One function for rounding a percentage of seeds, so the rule can change in one place. */
 export function percentOf(seeds: number, share: number): number {
@@ -121,7 +121,7 @@ export function chosenFruit(options: readonly Fruit[], picked: Fruit | null | un
 /**
  * Why a fruit card cannot be sent, in the words the screen shows, or null.
  * Thorn Trap / Fruitful Exchange: the target (or, to swap, the player) holds no fruit.
- * Photosynthesis: the tribe has fewer than 20 seeds before the fruit bonus.
+ * Photosynthesis: the tribe has fewer than 50 seeds before the fruit bonus.
  */
 export function fruitBlockMessage(
   card: string,
@@ -320,7 +320,7 @@ export function suggestResponse(
 
 /**
  * The effect rows to send: one per seed line, with each fruit move put on that tribe's seed row
- * when it has one without a fruit yet (Photosynthesis: seeds -20 and +1 grape on one row), else
+ * when it has one without a fruit yet (Photosynthesis: seeds -50 and +1 peach on one row), else
  * on its own row with 0 seeds.
  */
 export function toEffects(
@@ -336,7 +336,7 @@ export function toEffects(
   return rows;
 }
 
-/** "+1 apple" / "−1 grape". */
+/** "+1 strawberry" / "−1 peach". */
 export function fruitChange(delta: number, fruit: Fruit): string {
   return `${delta > 0 ? '+' : '−'}${Math.abs(delta)} ${fruit}`;
 }

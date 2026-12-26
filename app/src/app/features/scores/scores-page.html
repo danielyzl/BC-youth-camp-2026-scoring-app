@@ -23,7 +23,7 @@
       @if (!isAdjust() && game(); as g) {
         <div class="meta">
           <span class="page-sub">{{ dayLine() }}</span>
-          <app-status-pill [status]="g.scored" [detail]="stationDetail()" />
+          <app-status-pill [status]="g.scored" />
         </div>
       }
     </div>
@@ -31,43 +31,9 @@
     @if (isAdjust()) {
       <app-adjust-points />
     } @else if (target(); as t) {
-      @if (isRace()) {
-        <section class="race" aria-labelledby="race-title">
-          <div class="race-head">
-            <h2 id="race-title">Station {{ stationIndex() + 1 }}</h2>
-            <span class="note">{{ stationsDone() }} of {{ stations().length }} scored</span>
-          </div>
-          <div class="stations" role="group" aria-label="Station">
-            @for (s of stations(); track s.gameId; let i = $index) {
-              <button type="button" [class.done]="s.scored === 'full'" [attr.aria-pressed]="s.gameId === stationId()"
-                [attr.aria-label]="stationAria(s, i)" [disabled]="save.busy()" (click)="pickStation(s.gameId)">
-                {{ i + 1 }}
-              </button>
-            }
-          </div>
-          <div class="panel sums">
-            <span class="sums-title">Amazing Race so far</span>
-            @if (tallyState() === 'ready') {
-              <div class="race-grid">
-                @for (q of raceSums(); track q.tribeId) {
-                  <span class="sum-line">
-                    <span class="swatch-sm" [style.background]="q.tribeId | tribeColor"></span>
-                    <span class="sum-name">{{ q.name }}</span>
-                    <strong>{{ q.sum }}</strong>
-                  </span>
-                }
-              </div>
-            } @else {
-              <app-load-state [state]="tallyState()" [error]="tallyError()" what="Loading the race totals" (retry)="loadTally()" />
-            }
-          </div>
-          <p class="note">Each station is scored on its own. The race total is the sum of its stations. Filled grey = already scored.</p>
-        </section>
-      }
-
       @if (alreadyScored()) {
         <div class="scored-note" role="note">
-          This {{ isRace() ? 'station' : 'game' }} is already scored: these are the saved seeds. To change them, undo
+          This game is already scored: these are the saved seeds. To change them, undo
           the last award first.
         </div>
       }

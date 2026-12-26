@@ -1,4 +1,5 @@
 // Types for backend contract v1.4 (Backend/CONTRACT.md, the source of truth; checked against Backend/Code.gs).
+// Includes the 2026-12-26 changes: fruits are peach | strawberry | orange (fields peaches, strawberries, oranges).
 // Names and shapes match the Apps Script replies exactly. Every action name lives in ACTIONS below and every
 // field in these types, so a contract change is a change here and in the mock adapter only.
 // Ids (awardId "AW57", fruit awardId "FR58", adjustmentId "ADJ59", playId "P12") are opaque strings.
@@ -10,7 +11,7 @@ export type EntityId = TribeId | GroupId;
 export type ScoringMode = 'tribe' | 'group';
 export type ScoredStatus = 'none' | 'partial' | 'full';
 export type GameCategory = 'game' | 'daily' | 'finale';
-export type Fruit = 'grape' | 'apple' | 'watermelon';
+export type Fruit = 'peach' | 'strawberry' | 'orange';
 export type CardKind = 'power' | 'attack';
 export type TargetType = 'none' | 'pick' | 'other' | 'all';
 /** Still in the contract; every card is "ok" (final wording) and the app shows no tag. */
@@ -201,9 +202,9 @@ export interface TribeStanding {
   /** Today's game and daily seeds (the base for the Soil cards and Small Wither). */
   todaySeeds: number;
   /** Fruit awards plus fruit changes from card plays. */
-  grapes: number;
-  apples: number;
-  watermelons: number;
+  peaches: number;
+  strawberries: number;
+  oranges: number;
   multiplier: number;
   fruitBonus: number;
   finale: number;
@@ -345,9 +346,9 @@ export interface AwardFruitsRequest {
 }
 
 export interface FruitTotals {
-  grapes: number;
-  apples: number;
-  watermelons: number;
+  peaches: number;
+  strawberries: number;
+  oranges: number;
   multiplier: number;
   fruitBonus: number;
   total: number;
@@ -439,9 +440,9 @@ export interface CardDayTribe {
   /** Before the fruit bonus. */
   subtotal: number;
   todaySeeds: number;
-  grapes: number;
-  apples: number;
-  watermelons: number;
+  peaches: number;
+  strawberries: number;
+  oranges: number;
 }
 
 export interface CardDay {

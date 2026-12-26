@@ -3,6 +3,7 @@ import { environment } from '../../../environments/environment';
 import { computeTotals } from '../../domain/totals';
 import { competitionRanks } from '../../domain/placings';
 import { FRUITS, suggestEffects, toEffects } from '../../domain/card-play';
+import { FRUIT_PLURALS } from '../../domain/fruits';
 import {
   ACTIONS,
   ApiErrorBody,
@@ -315,7 +316,7 @@ export class MockApiAdapter implements ApiAdapter {
   }
 
   private rates(): FruitRates {
-    const r: FruitRates = { grape: 0, apple: 0, watermelon: 0 };
+    const r: FruitRates = { peach: 0, strawberry: 0, orange: 0 };
     for (const f of this.state.fruits) r[f.fruit] = f.bonusPerFruit;
     return r;
   }
@@ -373,7 +374,7 @@ export class MockApiAdapter implements ApiAdapter {
   }
 
   private fruitCounts(tribeId: string): Record<Fruit, number> {
-    const out: Record<Fruit, number> = { grape: 0, apple: 0, watermelon: 0 };
+    const out: Record<Fruit, number> = { peach: 0, strawberry: 0, orange: 0 };
     for (const r of this.active().filter((x) => x.tribeId === tribeId && x.fruit)) {
       out[r.fruit.toLowerCase() as Fruit] += r.fruitCount;
     }
@@ -410,9 +411,9 @@ export class MockApiAdapter implements ApiAdapter {
         ...parts,
         subtotal: totals.subtotal,
         todaySeeds: today[t.tribeId] ?? 0,
-        grapes: fruits.grape,
-        apples: fruits.apple,
-        watermelons: fruits.watermelon,
+        peaches: fruits.peach,
+        strawberries: fruits.strawberry,
+        oranges: fruits.orange,
         multiplier: Math.round(totals.multiplier * 10000) / 10000,
         fruitBonus: totals.bonus,
         total: totals.total,
@@ -527,7 +528,7 @@ export class MockApiAdapter implements ApiAdapter {
       rounds: s.cardRoundsPerDay,
       tribes: this.standingsRows().map((r) => ({
         tribeId: r.tribeId, subtotal: r.subtotal, todaySeeds: today[r.tribeId] ?? 0,
-        grapes: r.grapes, apples: r.apples, watermelons: r.watermelons,
+        peaches: r.peaches, strawberries: r.strawberries, oranges: r.oranges,
       })),
       plays: s.plays.filter((p) => p.day === day).map((p) => this.playRow(p)),
     };
@@ -661,11 +662,11 @@ export class MockApiAdapter implements ApiAdapter {
       const f = `awards[${i}]`;
       const tribeId = this.mustTribe(a?.tribeId, `${f}.tribeId`);
       const fruit = String(a.fruit ?? '').toLowerCase() as Fruit;
-      if (!FRUITS.includes(fruit)) bad(`${f}.fruit must be grape, apple or watermelon`);
+      if (!FRUITS.includes(fruit)) bad(`${f}.fruit must be peach, strawberry or orange`);
       const count = this.int(a.count, `${f}.count`, { nonZero: true });
       counts[tribeId][fruit] += count;
       if (counts[tribeId][fruit] < 0) {
-        conflict('NO_FRUIT', `${this.tribeName(tribeId)} does not have that many ${fruit}s`, { tribeId, fruit });
+        conflict('NO_FRUIT', `${this.tribeName(tribeId)} does not have that many ${FRUIT_PLURALS[fruit]}`, { tribeId, fruit });
       }
       return { tribeId, fruit, count };
     });
@@ -680,7 +681,7 @@ export class MockApiAdapter implements ApiAdapter {
     this.addEvent('fruit', label, user, awardId, { awardId, gameId, awards: list }, day);
     const tribes = Object.fromEntries(
       this.standingsRows().map((r) => [r.tribeId, {
-        grapes: r.grapes, apples: r.apples, watermelons: r.watermelons, multiplier: r.multiplier, fruitBonus: r.fruitBonus, total: r.total,
+        peaches: r.peaches, strawberries: r.strawberries, oranges: r.oranges, multiplier: r.multiplier, fruitBonus: r.fruitBonus, total: r.total,
       }]),
     );
     return { awardId, gameId, awards: list, tribes };
@@ -732,7 +733,7 @@ export class MockApiAdapter implements ApiAdapter {
       if (hasF !== hasD) bad(`${f} needs both fruit and fruitDelta`);
       if (hasF) {
         const fruit = String(e['fruit']).toLowerCase() as Fruit;
-        if (!FRUITS.includes(fruit)) bad(`${f}.fruit must be grape, apple or watermelon`);
+        if (!FRUITS.includes(fruit)) bad(`${f}.fruit must be peach, strawberry or orange`);
         o.fruit = fruit;
         o.fruitDelta = this.int(e['fruitDelta'], `${f}.fruitDelta`, { nonZero: true });
         counts[et][fruit] += o.fruitDelta;

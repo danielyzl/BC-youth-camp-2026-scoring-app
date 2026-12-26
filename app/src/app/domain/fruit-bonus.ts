@@ -4,7 +4,7 @@ export type FruitCounts = Record<Fruit, number>;
 
 /** multiplier = 1 + sum(count x rate) over fruits. Rates are fractions (0.05 = 5%). */
 export function fruitMultiplier(counts: FruitCounts, rates: FruitRates): number {
-  const extra = counts.grape * rates.grape + counts.apple * rates.apple + counts.watermelon * rates.watermelon;
+  const extra = counts.peach * rates.peach + counts.strawberry * rates.strawberry + counts.orange * rates.orange;
   // Round away float noise (0.05 * 3 + 0.03 = 0.18000000000000002).
   return Math.round((1 + extra) * 1e9) / 1e9;
 }

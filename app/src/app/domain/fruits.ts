@@ -3,24 +3,26 @@
 import { Fruit, FruitRates } from '../core/types';
 import { FruitCounts, fruitBonus } from './fruit-bonus';
 
-export const FRUIT_LABELS: Record<Fruit, string> = { grape: 'Grape', apple: 'Apple', watermelon: 'Watermelon' };
-export const FRUIT_ORDER: readonly Fruit[] = ['grape', 'apple', 'watermelon'];
+export const FRUIT_LABELS: Record<Fruit, string> = { peach: 'Peach', strawberry: 'Strawberry', orange: 'Orange' };
+/** Plural forms: "2 peaches", "3 strawberries". */
+export const FRUIT_PLURALS: Record<Fruit, string> = { peach: 'peaches', strawberry: 'strawberries', orange: 'oranges' };
+export const FRUIT_ORDER: readonly Fruit[] = ['peach', 'strawberry', 'orange'];
 
 export const COUNT_MIN = 1;
 export const COUNT_MAX = 9;
 
-/** Day 4: three categories, ranked. 1st gets a grape, 2nd an apple, 3rd a watermelon, last gets none. */
+/** Day 4: three categories, ranked. 1st gets a peach, 2nd a strawberry, 3rd an orange, last gets none. */
 export const DAY4_CATEGORIES: readonly string[] = ['Spiritual Engagement', 'Cheers & Energy', 'Discipline'];
-export const DAY4_PRIZES: readonly Fruit[] = ['grape', 'apple', 'watermelon'];
+export const DAY4_PRIZES: readonly Fruit[] = ['peach', 'strawberry', 'orange'];
 
 /** "+5%" from a rate of 0.05. */
 export function ratePct(rate: number): string {
   return `+${Math.round(rate * 1000) / 10}%`;
 }
 
-/** "1 grape", "2 apples". */
+/** "1 peach", "2 strawberries". */
 export function fruitCount(count: number, fruit: Fruit): string {
-  return `${count} ${fruit}${count === 1 ? '' : 's'}`;
+  return `${count} ${count === 1 ? fruit : FRUIT_PLURALS[fruit]}`;
 }
 
 /** Why Award fruit is off, in the words the button shows, or null when it can be sent. */

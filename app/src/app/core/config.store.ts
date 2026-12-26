@@ -29,7 +29,7 @@ export class ConfigStore {
   readonly fruitRates = computed<FruitRates | null>(() => {
     const list = this.config()?.fruits;
     if (!list) return null;
-    const rates: FruitRates = { grape: 0, apple: 0, watermelon: 0 };
+    const rates: FruitRates = { peach: 0, strawberry: 0, orange: 0 };
     for (const f of list) rates[f.fruit] = f.bonusPerFruit;
     return rates;
   });

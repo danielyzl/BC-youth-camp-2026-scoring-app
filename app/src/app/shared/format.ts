@@ -44,12 +44,12 @@ function count(n: number, one: string, many: string): string {
   return n ? `${n} ${n === 1 ? one : many}` : '';
 }
 
-/** "1 grape, 1 apple (+39)" or "No fruits yet". */
-export function fruitLine(t: Pick<TribeStanding, 'grapes' | 'apples' | 'watermelons' | 'fruitBonus'>): string {
+/** "1 peach, 1 strawberry (+39)" or "No fruits yet". */
+export function fruitLine(t: Pick<TribeStanding, 'peaches' | 'strawberries' | 'oranges' | 'fruitBonus'>): string {
   const parts = [
-    count(t.grapes, 'grape', 'grapes'),
-    count(t.apples, 'apple', 'apples'),
-    count(t.watermelons, 'watermelon', 'watermelons'),
+    count(t.peaches, 'peach', 'peaches'),
+    count(t.strawberries, 'strawberry', 'strawberries'),
+    count(t.oranges, 'orange', 'oranges'),
   ].filter(Boolean);
   return parts.length ? `${parts.join(', ')} (+${t.fruitBonus})` : 'No fruits yet';
 }

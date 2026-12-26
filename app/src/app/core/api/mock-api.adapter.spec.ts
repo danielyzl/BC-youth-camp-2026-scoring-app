@@ -34,17 +34,17 @@ describe('MockApiAdapter (contract v1.4)', () => {
 
   it('answers ALREADY_SCORED with the entity and its seeds, and overwrites only when asked', async () => {
     const results = [{ entityId: 'T1', seeds: 50 }];
-    const refused = await call('awardSeeds', { gameId: 'D1_MASS', results });
+    const refused = await call('awardSeeds', { gameId: 'D2_DIRTY', results });
     expect(refused.error).toMatchObject({ code: 'CONFLICT', reason: 'ALREADY_SCORED', entityId: 'T1', current: 100 });
-    const done = await call<{ awardId: string; scored: string }>('awardSeeds', { gameId: 'D1_MASS', results, overwrite: true });
+    const done = await call<{ awardId: string; scored: string }>('awardSeeds', { gameId: 'D2_DIRTY', results, overwrite: true });
     expect(done.data.awardId).toMatch(/^AW\d+$/);
     expect(done.data.scored).toBe('full');
   });
 
   it('refuses to undo an award a later overwrite replaced, and brings it back when the overwrite is undone', async () => {
-    const tally = async () => (await call<{ games: { gameId: string; points: Record<string, number> }[] }>('getTally')).data.games.find((g) => g.gameId === 'D1_MASS');
-    const over = await call<{ awardId: string }>('awardSeeds', { gameId: 'D1_MASS', results: [{ entityId: 'T1', seeds: 1 }], overwrite: true });
-    const older = (await call<FeedData>('getFeed', { limit: 100 })).data.events.find((e) => e.label === 'Scored Mass Game' && (e.detail as { awardId: string }).awardId !== over.data.awardId);
+    const tally = async () => (await call<{ games: { gameId: string; points: Record<string, number> }[] }>('getTally')).data.games.find((g) => g.gameId === 'D2_DIRTY');
+    const over = await call<{ awardId: string }>('awardSeeds', { gameId: 'D2_DIRTY', results: [{ entityId: 'T1', seeds: 1 }], overwrite: true });
+    const older = (await call<FeedData>('getFeed', { limit: 100 })).data.events.find((e) => e.label === 'Scored Dirty Games' && (e.detail as { awardId: string }).awardId !== over.data.awardId);
     const olderId = (older?.detail as { awardId: string }).awardId;
     const refused = await call('undoLast', { kind: 'award', awardId: olderId });
     expect(refused.error).toMatchObject({ reason: 'LATER_AWARD_EXISTS', awardId: over.data.awardId });
@@ -55,18 +55,18 @@ describe('MockApiAdapter (contract v1.4)', () => {
   });
 
   it('undoes a fruit award with {kind, awardId, voided} and refuses fruit below 0', async () => {
-    const award = await call<{ awardId: string }>('awardFruits', { awards: [{ tribeId: 'T4', fruit: 'apple', count: 2 }] });
+    const award = await call<{ awardId: string }>('awardFruits', { awards: [{ tribeId: 'T4', fruit: 'strawberry', count: 2 }] });
     expect(award.data.awardId).toMatch(/^FR\d+$/);
     const undo = await call('undoLast', { kind: 'fruit' });
     expect(undo.data).toEqual({ kind: 'fruit', awardId: award.data.awardId, voided: true });
-    const below = await call('awardFruits', { awards: [{ tribeId: 'T4', fruit: 'grape', count: -1 }] });
-    expect(below.error).toMatchObject({ reason: 'NO_FRUIT', tribeId: 'T4', fruit: 'grape' });
+    const below = await call('awardFruits', { awards: [{ tribeId: 'T4', fruit: 'peach', count: -1 }] });
+    expect(below.error).toMatchObject({ reason: 'NO_FRUIT', tribeId: 'T4', fruit: 'peach' });
   });
 
   it('checks NOT_ENOUGH_SEEDS on the effect row (seeds spent for a fruit)', async () => {
     const r = await call('playCard', {
       tribeId: 'T1', card: 'Photosynthesis',
-      effects: [{ tribeId: 'T1', seeds: -100000, suggestedSeeds: -20, fruit: 'grape', fruitDelta: 1 }],
+      effects: [{ tribeId: 'T1', seeds: -100000, suggestedSeeds: -20, fruit: 'peach', fruitDelta: 1 }],
     });
     expect(r.error).toMatchObject({ code: 'CONFLICT', reason: 'NOT_ENOUGH_SEEDS', tribeId: 'T1', needed: 100000 });
   });
