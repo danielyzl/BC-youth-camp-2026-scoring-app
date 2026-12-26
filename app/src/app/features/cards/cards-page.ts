@@ -251,7 +251,7 @@ export class CardsPage {
           ? `Gives back ${s.percent}% of the ${s.base} seeds ${who} lost to attacks today.`
           : `${who} has lost no seeds to attacks today, so nothing comes back. Check the numbers.`;
       case 'seeds_to_fruit':
-        return `Turns ${Math.abs(s.lines[0]?.seeds ?? 0)} seeds into 1 ${s.fruits?.[0]?.fruit ?? 'peach'}.`;
+        return `Turns ${Math.abs(s.lines[0]?.seeds ?? 0)} seeds into 1 ${s.fruits?.[0]?.fruit ?? 'orange'}.`;
       case 'cut_percent':
         return `Takes ${s.percent}% of the ${s.base ?? 0} seeds ${target} earned today. Check the numbers.`;
       case 'fruit_steal':

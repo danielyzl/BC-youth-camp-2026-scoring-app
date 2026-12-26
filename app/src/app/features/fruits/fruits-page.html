@@ -9,70 +9,54 @@
   <app-load-state [state]="store.state()" [error]="store.error()" what="Loading the games" (retry)="store.reload()" />
 
   @if (store.config()) {
-    <app-segmented label="Kind of award" [options]="kinds" [value]="kind()" (valueChange)="setKind($event)" />
-
+    <p class="hint">Award fruit here whenever it is given out. Seeds are always awarded on Scores.</p>
     <p class="msg-ok" role="status" aria-live="polite">{{ message() }}</p>
     @if (error()) {
       <p class="msg-error" role="alert">{{ error() }}</p>
     }
 
-    @if (kind() === 'one') {
-      <div class="field">
-        <label class="label" for="fr-game">Game</label>
-        <select id="fr-game" class="select" [value]="gameId()" (change)="pickGame(selectValue($event))">
-          @for (g of games(); track g.gameId) {
-            <option [value]="g.gameId" [selected]="g.gameId === gameId()">Day {{ g.day }}: {{ g.name }}</option>
-          }
-        </select>
-      </div>
-
-      <div class="field">
-        <span class="label">Which tribe gets it?</span>
-        <app-choice-tiles label="Which tribe gets it?" [options]="tribeTiles()" [selected]="tribeId()" (picked)="pickTribe($event)" />
-      </div>
-
-      <div class="field">
-        <span class="label">Which fruit?</span>
-        <app-choice-tiles label="Which fruit?" [options]="fruitTiles()" [selected]="fruit()" (picked)="pickFruit($event)" />
-      </div>
-
-      <div class="count">
-        <span class="label" id="fr-count">How many?</span>
-        <span class="stepper" role="group" aria-labelledby="fr-count">
-          <button type="button" aria-label="One fewer" [disabled]="count() <= countMin" (click)="step(-1)">−</button>
-          <span class="count-num" aria-live="polite">{{ count() }}</span>
-          <button type="button" aria-label="One more" [disabled]="count() >= countMax" (click)="step(1)">+</button>
-        </span>
-      </div>
-
-      <div class="panel preview">{{ preview() }}</div>
-
-      <button type="button" class="btn-primary" [disabled]="!!problem() || save.busy()" (click)="awardOne()">
-        {{ save.busy() ? 'Awarding…' : problem() ?? 'Award fruit' }}
-      </button>
-    } @else {
-      <div class="field">
-        <label class="label" for="fr-cat">Category</label>
-        <select id="fr-cat" class="select" [value]="category()" [disabled]="d4Busy()" (change)="pickCategory(selectValue($event))">
-          @for (c of categories; track c) {
-            <option [value]="c" [selected]="c === category()">{{ c }}</option>
-          }
-        </select>
-      </div>
-      <p class="hint">Tap the tribes from best to worst. 1st gets a peach, 2nd a strawberry, 3rd an orange. The last tribe gets no fruit.</p>
-      <div class="tiles">
-        @for (t of d4Tiles(); track t.tribeId) {
-          <app-tribe-tile [entityId]="t.tribeId" [name]="t.name" [sub]="t.sub" [place]="t.place" size="small"
-            [disabled]="d4Busy()" (tapped)="tapDay4(t.tribeId)" />
+    <div class="field">
+      <label class="label" for="fr-reason">What is it for?</label>
+      <select id="fr-reason" class="select" [value]="reasonId()" (change)="pickReason(selectValue($event))">
+        @for (r of reasons; track r.id) {
+          <option [value]="r.id" [selected]="r.id === reasonId()">{{ r.label }}</option>
         }
+      </select>
+      <p class="hint">{{ reason().hint }}</p>
+    </div>
+
+    @if (reason().id === 'other') {
+      <div class="field">
+        <label class="label" for="fr-other">Say what it is for (required)</label>
+        <input id="fr-other" class="text" type="text" [attr.maxlength]="otherMax" placeholder="Example: helped clean up"
+          [value]="otherText()" (input)="setOtherText(inputValue($event))" />
       </div>
-      <button type="button" class="btn-primary" [disabled]="!!d4Problem() || d4Busy()" (click)="awardDay4()">
-        {{ d4Busy() ? 'Awarding…' : d4Problem() ?? 'Award fruits' }}
-      </button>
-      <button type="button" class="btn-link start-over" [disabled]="d4Busy() || order().length === 0" (click)="startOverDay4()">
-        Start over
-      </button>
     }
+
+    <div class="field">
+      <span class="label">Which tribe gets it?</span>
+      <app-choice-tiles label="Which tribe gets it?" [options]="tribeTiles()" [selected]="tribeId()" (picked)="pickTribe($event)" />
+    </div>
+
+    <div class="field">
+      <span class="label">Which fruit?</span>
+      <app-choice-tiles label="Which fruit?" [options]="fruitTiles()" [selected]="fruit()" (picked)="pickFruit($event)" />
+    </div>
+
+    <div class="count">
+      <span class="label" id="fr-count">How many?</span>
+      <span class="stepper" role="group" aria-labelledby="fr-count">
+        <button type="button" aria-label="One fewer" [disabled]="count() <= countMin" (click)="step(-1)">−</button>
+        <span class="count-num" aria-live="polite">{{ count() }}</span>
+        <button type="button" aria-label="One more" [disabled]="count() >= countMax" (click)="step(1)">+</button>
+      </span>
+    </div>
+
+    <div class="panel preview">{{ preview() }}</div>
+
+    <button type="button" class="btn-primary" [disabled]="!!problem() || save.busy()" (click)="awardOne()">
+      {{ save.busy() ? 'Awarding…' : problem() ?? 'Award fruit' }}
+    </button>
 
     <app-activity-list
       heading="Recent fruit awards"
@@ -80,7 +64,7 @@
       empty="No fruit awards yet."
       [items]="loadState() === 'ready' ? recent() : null"
       [busy]="undoAction.busy()"
-      [disabled]="save.busy() || d4Busy()"
+      [disabled]="save.busy()"
       (undo)="undo()"
     >
       <app-load-state [state]="loadState()" [error]="loadError()" what="Loading the fruit awards" (retry)="load()" />

@@ -147,9 +147,9 @@ describe('smoke: v1.1 flows on the mock', () => {
     await tap('Send this play');
     await untilText('Sent: Mighty Wind played Photosynthesis.');
     await untilText('2 of 4 tribes have played');
-    // 50 seeds for a peach: the fruit count and the bonus change.
+    // 50 seeds for an orange: the fruit count and the bonus change.
     let mw = await tribe('T4');
-    expect(mw.peaches).toBe(before.peaches + 1);
+    expect(mw.oranges).toBe(before.oranges + 1);
     expect(mw.subtotal).toBe(before.subtotal - PHOTOSYNTHESIS_COST);
     expect(mw.fruitBonus).not.toBe(before.fruitBonus);
     await tap('Undo last play');
@@ -157,7 +157,7 @@ describe('smoke: v1.1 flows on the mock', () => {
     await untilText('1 of 4 tribes have played');
     mw = await tribe('T4');
     expect(mw.cards).toBe(0);
-    expect(mw.peaches).toBe(before.peaches);
+    expect(mw.oranges).toBe(before.oranges);
 
     // Thorn Trap: Firm Foundation only holds peaches, so the peach is chosen without a tap.
     await tap('Mighty Wind', q('section.top'));
@@ -216,4 +216,40 @@ describe('smoke: v1.1 flows on the mock', () => {
     expect(q('[role="dialog"]')).toBeNull();
     await tap('Live on');
   }, 30_000);
+  it('awards fruit ad hoc: a Day 2 cheer peach, then a Service 2 orange, with undo', async () => {
+    await harness.navigateByUrl('/board');
+    await untilText('Game master sign in');
+    type('#username', 'grace');
+    type('#pin', '1234');
+    (q('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    await untilText('Live off');
+    const api = TestBed.inject(ApiService);
+    const tribe = async (id: string) => (await api.getStandings()).tribes.find((t) => t.tribeId === id)!;
+    const tiles = (n: number) => root().querySelectorAll('app-choice-tiles')[n] as HTMLElement;
+    const t1 = await tribe('T1');
+
+    // ---- Cheers, Day 2 (from a cheer row's link): no fruit picked, the place decides ----
+    await harness.navigateByUrl('/fruits?reason=cheers2');
+    await untilText('1st place a peach and 2nd a strawberry');
+    expect((q('#fr-reason') as HTMLSelectElement).value).toBe('cheers2');
+    await tap('Living Water', tiles(0));
+    expect(button('Choose a fruit').disabled).toBe(true);
+    await tap('Peach', tiles(1));
+    await tap('Award fruit');
+    await untilText('Saved: 1 peach for Living Water (Cheers: Day 2).');
+    expect((await tribe('T1')).peaches).toBe(t1.peaches + 1);
+
+    // ---- Service 2 picks the orange for you ----
+    const reason = q('#fr-reason') as HTMLSelectElement;
+    reason.value = 'service2';
+    reason.dispatchEvent(new Event('change'));
+    await untilText('3 oranges during Service 2');
+    await tap('Firm Foundation', tiles(0));
+    await tap('Award fruit');
+    await untilText('Saved: 1 orange for Firm Foundation (Spiritual engagement: Day 2 Service 2).');
+    const t3 = await tribe('T3');
+    await tap('Undo last fruit award');
+    await untilText('Undone:');
+    expect((await tribe('T3')).oranges).toBe(t3.oranges - 1);
+  });
 });
