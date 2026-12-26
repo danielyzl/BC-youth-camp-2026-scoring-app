@@ -12,7 +12,8 @@ Cost: $0. Nothing to host except the static Angular build.
 
 | Path | What it is |
 |---|---|
-| `Code.gs` | The whole backend. Paste it into the Sheet's Apps Script editor. |
+| `Code.gs` | The whole backend. Deployed by `.github/workflows/deploy-backend.yml` on every merge to `main` that changes it (see the main README, Deploy). Pasting it into the editor by hand is only for first-time setup. |
+| `appsscript.json` | The script's manifest (time zone, V8, web app access). Pushed with `Code.gs`. |
 | `README.md` | This file. |
 | `test/` | A test harness that runs `Code.gs` against an in-memory copy of the Sheet. Not needed for setup. |
 

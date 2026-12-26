@@ -1,0 +1,62 @@
+# Pushes Backend/Code.gs and Backend/appsscript.json to the Apps Script project bound to the Sheet,
+# then redeploys the EXISTING web app deployment (v1.4.5), so the /exec URL the app calls never changes.
+# Needs the repo secret CLASPRC_JSON: the contents of ~/.clasprc.json after `npx @google/clasp login`.
+name: Deploy Apps Script backend
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Backend/Code.gs'
+      - 'Backend/appsscript.json'
+      - '.clasp.json'
+      - '.claspignore'
+      - '.github/workflows/deploy-backend.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One backend deploy at a time, in order: never cancel one halfway through.
+concurrency:
+  group: apps-script
+  cancel-in-progress: false
+
+env:
+  CLASP: npx -y @google/clasp@3.4.1
+  # The deployment the front end calls (environment.ts apiUrl). Never point this at another one.
+  DEPLOYMENT_ID: AKfycbxrttoLx9TpsWYJXkSQE9Durf4hthPbp2x1ZGgtKbZvqiWh5vOu54O40EItcAeKbMum
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Backend tests
+        run: node Backend/test/run.js
+
+      - name: Restore clasp login
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+        run: |
+          if [ -z "$CLASPRC_JSON" ]; then echo "::error::Repo secret CLASPRC_JSON is missing"; exit 1; fi
+          printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
+          chmod 600 ~/.clasprc.json
+
+      - name: Push code to Apps Script
+        run: $CLASP push --force
+
+      - name: Redeploy the existing web app deployment
+        run: $CLASP deploy -i "$DEPLOYMENT_ID" -d "commit ${GITHUB_SHA::7}"
+
+      - name: Show deployments
+        run: $CLASP list-deployments
+
+      - name: Remove clasp login
+        if: always()
+        run: rm -f ~/.clasprc.json

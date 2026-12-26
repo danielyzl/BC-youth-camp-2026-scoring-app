@@ -1,0 +1,4 @@
+# clasp uploads only what is NOT ignored here. Everything in Backend/ except the script and its manifest stays out.
+**/**
+!Code.gs
+!appsscript.json

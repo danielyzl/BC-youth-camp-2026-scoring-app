@@ -16,3 +16,6 @@ desktop.ini
 
 # Print files in the brief (kept locally, not in the repo)
 Brief/seed-cards-print.pdf
+
+# clasp login token (a Google credential): never commit
+.clasprc.json
