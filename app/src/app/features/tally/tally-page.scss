@@ -58,16 +58,9 @@
 .line {
   display: flex;
   width: 100%;
-  align-items: center;
+  align-items: flex-end;
   gap: 12px;
   margin-bottom: 8px;
-}
-.place {
-  width: 48px;
-  display: flex;
-  flex-direction: column;
-  font-size: 22px;
-  font-weight: 800;
 }
 small {
   font-size: 12px;
@@ -81,13 +74,30 @@ small {
   font-size: 18px;
   font-weight: 700;
 }
-.name small {
-  font-size: 13px;
-  font-weight: 400;
+.name {
+  gap: 2px;
+}
+.fruits {
+  font-size: 14px;
+}
+/* Seeds (before the fruit bonus) and Total, each with a small label above. */
+.figure {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.figure small {
+  text-transform: uppercase;
+}
+.seeds {
+  font-size: 20px;
+  color: var(--muted);
 }
 .total {
   font-size: 28px;
-  font-weight: 800;
 }
 .track {
   display: block;

@@ -2,8 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { ApiService } from '../../core/api/api.service';
 import { FEED_LIMIT, toActivity } from '../../core/feed';
 import { ActivityEntry, EventType, Tally, TribeStanding } from '../../core/types';
-import { ordinal, rankBars } from '../../domain/placings';
+import { rankBars } from '../../domain/placings';
 import { fruitLine, signedSeeds, weekdayTime } from '../../shared/format';
+import { FruitChips } from '../../shared/fruit-chips';
 import { LoadState } from '../../shared/load-state';
 import { Segmented, SegmentOption } from '../../shared/segmented';
 import { TribeColorPipe } from '../../shared/tribe-color.pipe';
@@ -44,7 +45,7 @@ interface BreakdownLine {
  */
 @Component({
   selector: 'app-tally-page',
-  imports: [LoadState, Segmented, TribeColorPipe],
+  imports: [FruitChips, LoadState, Segmented, TribeColorPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './tally-page.html',
   styleUrl: './tally-page.scss',
@@ -125,8 +126,6 @@ export class TallyPage {
     }
     return out;
   });
-  protected readonly ordinal = ordinal;
-  protected readonly fruit = fruitLine;
 
   constructor() {
     void this.load();

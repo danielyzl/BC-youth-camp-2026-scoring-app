@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { API_ADAPTER } from '../../core/api/api-adapter';
 import { MockApiAdapter } from '../../core/api/mock-api.adapter';
 import { ConfigStore } from '../../core/config.store';
@@ -7,15 +7,24 @@ import { rankBars } from '../../domain/placings';
 import { LoadState } from '../../shared/load-state';
 import { mediaSignal, WIDE_QUERY } from '../../shared/media';
 import { TribeColorPipe } from '../../shared/tribe-color.pipe';
-import { TribeStanding } from '../../core/types';
-import { FRUIT_ORDER } from '../../domain/fruits';
-import { clockTime, fruitLine } from '../../shared/format';
+import { clockTime } from '../../shared/format';
+import { FruitChips } from '../../shared/fruit-chips';
 import { VersionTag } from '../../shared/version-tag';
 import { CardOverlay } from './card-overlay';
 import { LivePoller } from './live-poller';
 
 /** With Live off, the Board still refreshes the standings this often (also picks up hand edits in the Sheet). */
 export const SLOW_REFRESH_MS = 10 * 60_000;
+
+/** A bar that moves more than this many points (of the full width) only animates its length, with no faded strip. */
+export const BIG_BAR_CHANGE = 30;
+
+/** The faded strip over the part of a bar that changed: up shows the new length, down the old one. */
+interface Ghost {
+  pct: number;
+  up: boolean;
+  key: number;
+}
 
 /** The Just in banner shows a new event for this long after it happened, then fades out. */
 export const JUST_IN_MS = 60_000;
@@ -36,7 +45,7 @@ interface WakeLockLike {
  */
 @Component({
   selector: 'app-board-page',
-  imports: [CardOverlay, LoadState, TribeColorPipe, VersionTag],
+  imports: [CardOverlay, FruitChips, LoadState, TribeColorPipe, VersionTag],
   providers: [LivePoller],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './board-page.html',
@@ -55,6 +64,10 @@ export class BoardPage {
   protected readonly loading = this.standings.loading;
   protected readonly error = this.standings.error;
   protected readonly rows = computed(() => rankBars(this.data()?.tribes ?? []));
+  /** Digits in the longest Seeds or Total figure, so the figure columns line up without spare space. */
+  protected readonly figureDigits = computed(() =>
+    Math.max(1, ...this.rows().flatMap((t) => [String(t.subtotal).length, String(t.total).length])),
+  );
   protected readonly loadState = computed(() =>
     this.loading() && !this.data() ? 'loading' : this.error() ? 'error' : 'ready',
   );
@@ -78,6 +91,10 @@ export class BoardPage {
         return this.updated() ? `Updated ${this.updated()}` : '';
     }
   });
+
+  /** Bars: the faded strip per tribe while its bar moves after a change in its total. */
+  protected readonly ghosts = signal<Record<string, Ghost>>({});
+  private ghostKey = 0;
 
   /** Just in: a new event's label, shown until it is JUST_IN_MS old (the label stays while it fades). */
   protected readonly justInLabel = signal('');
@@ -110,6 +127,23 @@ export class BoardPage {
       const timer = setTimeout(() => this.justInShown.set(false), left);
       onCleanup(() => clearTimeout(timer));
     });
+    // Bars: when a tribe's total changes, its bar animates to the new length (CSS), and a faded strip shows the
+    // part that changed: the gain ahead of the growing bar, or the loss behind the shrinking one. A big change
+    // (over BIG_BAR_CHANGE points) only animates the length. Bars that move only because the leader changed get no strip.
+    const before = new Map<string, { total: number; pct: number }>();
+    effect(() => {
+      const rows = this.rows();
+      const next = { ...untracked(this.ghosts) };
+      for (const t of rows) {
+        const old = before.get(t.tribeId);
+        if (old && old.total !== t.total) {
+          if (Math.abs(t.pct - old.pct) > BIG_BAR_CHANGE) delete next[t.tribeId];
+          else next[t.tribeId] = { pct: Math.max(t.pct, old.pct), up: t.total > old.total, key: ++this.ghostKey };
+        }
+        before.set(t.tribeId, { total: t.total, pct: t.pct });
+      }
+      this.ghosts.set(next);
+    });
     // Slow timer: only while Live is off (Live mode does its own refreshing).
     effect((onCleanup) => {
       if (this.live.on()) return;
@@ -133,6 +167,15 @@ export class BoardPage {
     };
     document.addEventListener('visibilitychange', onVisible);
     inject(DestroyRef).onDestroy(() => document.removeEventListener('visibilitychange', onVisible));
+  }
+
+  /** The strip's fade has ended: remove it (unless a newer change replaced it). */
+  protected clearGhost(tribeId: string, key: number): void {
+    this.ghosts.update((g) => {
+      if (g[tribeId]?.key !== key) return g;
+      const { [tribeId]: _, ...rest } = g;
+      return rest;
+    });
   }
 
   protected simulatePlay(): void {
@@ -162,15 +205,4 @@ export class BoardPage {
   refresh(): Promise<void> {
     return this.standings.refresh();
   }
-
-  /** Screen-reader text for the fruit chips: "1 peach, 1 strawberry (+39)". */
-  protected readonly fruitLabel = fruitLine;
-
-  /** One chip per fruit, in the usual order, zeros included (shown dimmed). */
-  protected fruitChips(t: TribeStanding): { fruit: string; icon: string; count: number }[] {
-    const counts = { peach: t.peaches, strawberry: t.strawberries, orange: t.oranges };
-    return FRUIT_ORDER.map((f) => ({ fruit: f, icon: FRUIT_ICONS[f], count: counts[f] }));
-  }
 }
-
-const FRUIT_ICONS = { peach: '🍑', strawberry: '🍓', orange: '🍊' } as const;
