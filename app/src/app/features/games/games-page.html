@@ -1,8 +1,42 @@
 <div class="page">
-  <h1 class="page-title">Games</h1>
-  <div class="soon">
-    <p class="big">Coming soon</p>
-    <p class="note">This tab is not designed yet.</p>
+  <div class="head">
+    <h1 class="page-title">Games</h1>
+    <p class="sub">Night 1 · One-Stroke Pictionary</p>
   </div>
-</div>
 
+  <p class="score" aria-live="polite">Score {{ score() }}/{{ words.length }}</p>
+
+  <div class="deck" [class.done]="isAnswered()">
+    <button type="button" class="half left" (click)="prev()" aria-label="Previous word"></button>
+    <button type="button" class="half right" (click)="next()" aria-label="Next word"></button>
+    <div class="face" aria-live="polite">
+      <p class="word">{{ word() }}</p>
+      <p class="count">Word {{ index() + 1 }} of {{ words.length }}</p>
+      @if (isAnswered()) {
+        <p class="tick">Guessed</p>
+      }
+    </div>
+  </div>
+  <p class="hint">Tap the right side for the next word, the left side to go back.</p>
+
+  <button type="button" class="mark" [class.on]="isAnswered()" (click)="toggleAnswered()" [attr.aria-pressed]="isAnswered()">
+    {{ isAnswered() ? 'Guessed ✓ (tap to undo)' : 'Mark as guessed' }}
+  </button>
+
+  <div class="dots" role="group" aria-label="Jump to a word">
+    @for (w of words; track $index) {
+      <button
+        type="button"
+        class="dot"
+        [class.filled]="answered()[$index]"
+        [class.current]="$index === index()"
+        (click)="goTo($index)"
+        [attr.aria-label]="'Word ' + ($index + 1) + (answered()[$index] ? ', guessed' : '')"
+      >
+        {{ $index + 1 }}
+      </button>
+    }
+  </div>
+
+  <button type="button" class="btn-secondary reset" (click)="reset()">Reset</button>
+</div>

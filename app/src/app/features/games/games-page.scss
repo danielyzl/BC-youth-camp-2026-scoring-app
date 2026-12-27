@@ -1,11 +1,131 @@
-.soon {
-  padding: 32px 16px;
-  border-radius: var(--radius-panel);
-  border: 1.5px dashed var(--dashed);
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sub {
+  font-size: var(--fs-small);
+  color: var(--muted);
+  font-weight: 700;
+}
+.score {
+  margin-top: 12px;
+  font-size: 34px;
+  font-weight: 800;
   text-align: center;
 }
-.big {
-  font-size: 22px;
-  font-weight: 800;
+.deck {
+  position: relative;
+  margin-top: 12px;
+  min-height: 260px;
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  border: 2px solid var(--divider);
+  overflow: hidden;
+  user-select: none;
 }
-
+.deck.done {
+  border-color: var(--logo-green);
+  background: #eef5ef;
+}
+.half {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  border: 0;
+  background: transparent;
+  z-index: 1;
+  cursor: pointer;
+}
+.half.left {
+  left: 0;
+}
+.half.right {
+  right: 0;
+}
+.half:focus-visible {
+  box-shadow: inset var(--focus);
+}
+.face {
+  position: relative;
+  min-height: 260px;
+  padding: 24px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+  pointer-events: none;
+}
+.word {
+  font-size: 44px;
+  font-weight: 800;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.count {
+  font-size: var(--fs-body);
+  color: var(--muted);
+  font-weight: 700;
+}
+.tick {
+  font-size: var(--fs-small);
+  font-weight: 800;
+  color: var(--deep-green);
+}
+.hint {
+  margin-top: 8px;
+  font-size: var(--fs-small);
+  color: var(--muted);
+  text-align: center;
+}
+.mark {
+  margin-top: 12px;
+  width: 100%;
+  min-height: var(--button-h);
+  border-radius: var(--radius-button);
+  border: 2px solid var(--logo-green);
+  background: var(--surface);
+  color: var(--deep-green);
+  font: inherit;
+  font-size: 18px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.mark.on {
+  background: var(--logo-green);
+  color: var(--on-dark);
+}
+.dots {
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 6px;
+}
+.dot {
+  min-height: var(--tap);
+  border-radius: 50%;
+  aspect-ratio: 1;
+  border: 2px solid var(--dashed);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  padding: 0;
+}
+.dot.filled {
+  background: var(--logo-green);
+  border-color: var(--logo-green);
+  color: var(--on-dark);
+}
+.dot.current {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+.reset {
+  margin-top: 20px;
+  width: 100%;
+}
