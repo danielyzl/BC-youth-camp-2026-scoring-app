@@ -188,6 +188,29 @@ describe('suggestResponse', () => {
     });
   });
 
+  it('Shield of Faith on Small Wither gives the target its seeds back and takes nothing off the attacker', () => {
+    const wither = play({ tribeId: 'T4', card: 'Small Wither', round: 1, targetTribeId: 'T1',
+      effects: [{ tribeId: 'T1', seeds: -59, suggestedSeeds: -59 }] });
+    expect(suggestResponse('Shield of Faith', wither, 'T1', null)).toEqual({
+      lines: [{ tribeId: 'T1', seeds: 59 }],
+      rule: 'block_attack',
+    });
+  });
+
+  it("Shield of Faith on Storms takes back only the shielded tribe's share", () => {
+    const storms = play({ tribeId: 'T3', card: 'Storms', round: 1,
+      effects: [
+        { tribeId: 'T3', seeds: 60, suggestedSeeds: 60 },
+        { tribeId: 'T1', seeds: -20, suggestedSeeds: -20 },
+        { tribeId: 'T2', seeds: -20, suggestedSeeds: -20 },
+        { tribeId: 'T4', seeds: -20, suggestedSeeds: -20 },
+      ] });
+    expect(suggestResponse('Shield of Faith', storms, 'T2', null).lines).toEqual([
+      { tribeId: 'T2', seeds: 20 },
+      { tribeId: 'T3', seeds: -20 },
+    ]);
+  });
+
   it('Reap What You Sow gives it back and the chosen tribe loses the same', () => {
     expect(suggestResponse('Reap What You Sow', bird, 'T3', 'T4')).toEqual({
       lines: [

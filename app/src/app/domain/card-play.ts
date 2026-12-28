@@ -350,10 +350,16 @@ export function suggestResponse(
   const other = reap ? (targetId as TribeId) : original.tribeId;
   const mine = original.effects.filter((e) => e.tribeId === responderId);
   const lost = mine.find((e) => e.seeds < 0);
+  // Shield of Faith: the attacker gives back the smaller of what it gained from the play and what the target lost.
+  // Small Wither gains the attacker nothing, so only the target's seeds come back. Reap What You Sow is unchanged.
+  const gained = original.effects
+    .filter((e) => e.tribeId === original.tribeId && e.seeds > 0)
+    .reduce((sum, e) => sum + e.seeds, 0);
+  const takeBack = lost ? (reap ? -lost.seeds : Math.min(gained, -lost.seeds)) : 0;
   const lines: SuggestedLine[] = lost
     ? [
         { tribeId: responderId, seeds: -lost.seeds },
-        { tribeId: other, seeds: lost.seeds },
+        ...(takeBack > 0 ? [{ tribeId: other, seeds: -takeBack }] : []),
       ]
     : [];
   const fruits: FruitMove[] = mine
